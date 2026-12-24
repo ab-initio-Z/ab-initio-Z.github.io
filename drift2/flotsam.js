@@ -4,7 +4,7 @@ import { TAU, randomFrom } from "../drift/models/kit.js";
 import { stonesV6 } from "../drift/models/asteroid-v6.js";
 import { dry } from "./dry.js";
 import { drifting } from "./game/rules.js";
-import { ice } from "./stand-ins.js";
+import { ice } from "./props/ice.js";
 
 export const FLOTSAM_EVERY = 48; // 每幾公尺一群
 const EACH = 3;
@@ -19,7 +19,7 @@ export function* flotsam({ seed: n, avoid, taken }) {
     const start = random() * TAU, shape = shapes[Math.floor(random() * shapes.length)], size = 0.42 + random() * 0.18;
     if (taken(key) || avoid.some((a) => Math.hypot(at.x - a.x, at.z - a.z) < a.r + 2)) continue;
     const node = new THREE.Group();
-    if (kind === "ice") node.add(ice().group);
+    if (kind === "ice") node.add(ice(random).group);
     else for (const { geometry, material, glow } of shape.parts) {
       if (glow) continue;
       const mesh = new THREE.Mesh(geometry, material);
@@ -35,7 +35,7 @@ export function* flotsam({ seed: n, avoid, taken }) {
     pieces.push({ key, kind, node, at, start });
   }
   const update = (t) => {
-    for (const { node, at, start } of pieces) if (node.parent === group) {
+    for (const { node, at, start, gone } of pieces) if (!gone) { // 被勾住的由 hook.js 移動
       node.position.y = at.y + Math.sin(t * 0.5 + start) * 0.18;
       node.rotation.set(t * 0.13 + start, t * 0.21 + start, 0);
     }

@@ -113,6 +113,15 @@ test("引導：照順序，做過就換下一個，全部做完就沒有", () =>
   assert.deepEqual(seen, ["amber", "hook", "build", "trade", "plant"]);
   assert.equal(goalOf(g.state), null);
 });
+test("引導：靠岸時、手上沒有樹苗時，說法不同", () => {
+  const g = createGame();
+  Object.assign(g.state.done, { amber: 1, hook: 1, build: 1 });
+  assert.notEqual(goalOf(g.state, true)[1], goalOf(g.state)[1]);
+  g.state.done.trade = 1;
+  const without = goalOf(g.state)[1];
+  g.state.bag.sapling = 1;
+  assert.notEqual(goalOf(g.state)[1], without);
+});
 test("資源箱：每座島開一次", () => {
   const g = createGame();
   assert.ok(g.open("0:1").stone >= 4);

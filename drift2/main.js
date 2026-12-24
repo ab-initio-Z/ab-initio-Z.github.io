@@ -5,7 +5,7 @@ import "../drift/shadow.js";
 import { createHole } from "../drift/blackhole.js";
 import { DARK, SPACE, SUN, createDust, createPlane, createRiver, createSky, setSkyScale, setTime } from "./sky.js";
 import { SPEED, darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
-import { DECK, TREE, createHome, upstairs } from "./home.js";
+import { DECK, EDGE_X, TREE, createHome, upstairs } from "./home.js";
 import { EYES, createPlayer } from "./player.js";
 import { island } from "./islands.js";
 import { ring, ruin, ruinReady } from "./ruins.js";
@@ -14,7 +14,10 @@ import { createHologram } from "./hologram.js";
 import { createPost } from "./post.js";
 import { FLOTSAM_EVERY, flotsam } from "./flotsam.js";
 import { createGarden } from "./garden.js";
-import { createHook } from "./stand-ins.js";
+import { createHook } from "./hook.js";
+import { createMist } from "./mist.js";
+import { createSound } from "./sound.js";
+import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
 import { createGame } from "./game/rules.js";
 import { ITEMS, RECIPES } from "./game/items.js";
@@ -48,7 +51,8 @@ const home = createHome(), garden = createGarden(home, game);
 const player = createPlayer(home);
 const skyScale = { value: 1 };
 const hologram = createHologram(skyScale);
-scene.add(sky.group, plane.mesh, dust, home.group, player.group);
+const mist = createMist(), gun = hookgun(); // 黑霧：持續跟在後面的敵人
+scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group);
 
 // 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
 const sunLight = new THREE.DirectionalLight(0xc6d4ff, 2.5);
@@ -204,12 +208,12 @@ function drift(dt) {
     if (next.s - s < 0.05 && docked !== next) {
       docked = next;
       waited = 0;
-      say(holding() ? "靠岸了，走過去就能上島。煉金台會發出橘色的光。" : "靠岸了，走過去就能上島。等一下會自己漂走。", 0, 7000);
+      say(holding() ? "靠岸了，走右邊的跳板上島。" : "靠岸了，走右邊的跳板上島。等一下會自己漂走。", 0, 7000);
     }
   }
   if (docked) {
     speed = 0;
-    if (!player.back && !holding()) waited += dt;
+    if (!player.back && !holding() && !onPlank()) waited += dt;
     if (waited > 24) {
       left.add(docked.key);
       docked = null;
@@ -220,6 +224,7 @@ function drift(dt) {
   setHome();
 }
 drift.speed = SPEED;
+const onPlank = () => player.at.x > EDGE_X; // 站在跳板上時先不要走
 // 第一座島：等到換過東西才離開。想先走就按「啟程」
 const holding = () => docked?.order === 0 && !game.state.done.trade;
 function depart() {
@@ -255,6 +260,7 @@ const NOTES = { // 快遇到時說一句：提早幾公尺、說什麼
 };
 const noted = new Set();
 function notice() {
+  if (docked) return; // 先不要蓋掉靠岸的提示
   for (const p of stationsNear(s, 0, 340)) {
     const [early, text] = NOTES[p.kind] ?? [];
     if (!text || noted.has(p.key) || p.s - s > early) continue;
@@ -281,6 +287,7 @@ addEventListener("keydown", (e) => {
   if (!e.repeat && !e.ctrlKey) {
     if (e.code === "KeyO") toggleFree();
     if (e.code === "KeyV") toggleView();
+    if (e.code === "KeyM") toggleQuiet();
     if (e.code === "KeyC") document.exitPointerLock?.(); // 場景檢測的面板要用滑鼠按
     if (e.code === "KeyH") showUi(document.body.classList.contains("bare"));
     if (!free.on) hud.press(e.code);
@@ -354,7 +361,7 @@ canvas.addEventListener("wheel", (e) => {
 
 /* ---------- 介面 ---------- */
 
-const ui = Object.fromEntries(["go", "places", "person", "free", "full", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(["go", "places", "person", "free", "full", "quiet", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
 for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
 
 function openPlaces(open, focus) {
@@ -493,8 +500,23 @@ for (const pad of ui.pads.querySelectorAll("button")) {
 /* ---------- 勾索、採集、建造、煉金台 ---------- */
 
 const here = new THREE.Vector3();
-const hook = createHook(scene);
-const sound = { play() {} }; // 聲音還沒接上
+const hook = createHook(scene), sound = createSound();
+const QUIET = "drift2-quiet";
+function setQuiet(on) {
+  sound.muted = on;
+  ui.quiet.textContent = on ? "開啟聲音" : "靜音";
+}
+{
+  let quiet = false;
+  try { quiet = localStorage.getItem(QUIET) === "1"; } catch { /* 記不了就預設有聲音 */ }
+  setQuiet(quiet);
+}
+function toggleQuiet() {
+  setQuiet(!sound.muted);
+  try { localStorage.setItem(QUIET, sound.muted ? "1" : "0"); } catch { /* 同上 */ }
+}
+ui.quiet.addEventListener("click", toggleQuiet);
+for (const type of ["pointerup", "keydown"]) addEventListener(type, () => sound.start(), { once: true }); // 玩家第一次操作後，瀏覽器才准出聲
 const hud = createHud(game, {
   onBuild: (item) => (hand = item),
   onPick: (name) => sound.play(name),
@@ -520,14 +542,29 @@ function lookForPrey() {
     ui.mark.style.top = `${(1 - spotted.y) * 50}%`;
   }
 }
-// 勾索從旅人的右手飛出去
-const muzzle = () => here.set(0.34, 1.15, -0.3).applyAxisAngle(aim.set(0, 1, 0), look.yaw).add(player.world);
+// 勾索槍：第一人稱在畫面右下角，第三人稱在旅人右手邊。用不到時收起來
+const SIDE = new THREE.Vector3(0.3, 1.02, -0.36), CLOSE = new THREE.Vector3(0.25, -0.23, -0.5), mouth = new THREE.Vector3();
+function holdGun() {
+  gun.group.visible = hook.busy || (canHook() && (firstPerson || !!prey));
+  if (!gun.group.visible) return;
+  if (firstPerson) gun.group.position.copy(CLOSE).applyQuaternion(camera.quaternion).add(camera.position);
+  else gun.group.position.copy(SIDE).applyAxisAngle(aim.set(0, 1, 0), look.yaw).add(player.world);
+  gun.group.quaternion.copy(camera.quaternion);
+  gun.group.scale.setScalar(firstPerson ? 0.62 : 1); // 太近時會擋住半個畫面
+  gun.hook.visible = !hook.busy;
+  gun.turning = hook.busy ? 14 : 0;
+  gun.update(clock);
+}
+const muzzle = () => mouth.copy(gun.muzzle).multiply(gun.group.scale).applyQuaternion(gun.group.quaternion).add(gun.group.position);
 function throwHook() {
   if (!prey || !canHook()) return;
   const piece = prey;
   piece.gone = true;
+  player.yaw = look.yaw - home.group.rotation.y; // 面向目標
+  holdGun();
   sound.play("hook");
   hook.fire({ from: muzzle, target: piece.node, done() {
+    piece.node.removeFromParent();
     piece.node.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); });
     game.hook(piece.key);
     sound.play("got");
@@ -552,6 +589,7 @@ function putDown() {
   if (item === "sapling") {
     const { x, z } = home.group.localToWorld(here.copy(TREE));
     plane.uniforms.uPierce.value.set(x, z, 0, 1); // 氧氣範圍擴散的光圈
+    mist.push();
     say("樹苗連上了主樹，氧氣的範圍變大了。", 0, 6000);
   }
   if (!itemsToPlace().find((i) => i.item === hand)?.ok) hand = firstToPlace();
@@ -575,8 +613,12 @@ function live(dt) {
   }
   if (got.length && !hud.busy) say(`拿到 ${got.join("、")}`, 0, 3500);
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
+  const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
+  mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger });
+  sound.mood({ danger, dark: darknessAt(s) });
+  holdGun();
   hook.update(dt);
-  hud.update(away && !free.on);
+  hud.update(away && !free.on, !!docked);
 }
 
 let dirty = false, saving = true, kept = 0;
@@ -654,7 +696,7 @@ function choose() {
     if (prey) list.push(ACTS.hook);
     if (place === home && player.grounded && firstToPlace()) list.push(ACTS.build);
     if (place !== home) list.push(ACTS.back);
-    else if (docked) list.push(ACTS.depart);
+    else if (docked && !onPlank()) list.push(ACTS.depart);
     else if (player.grounded && ruinNear()) list.push(ACTS.visit);
   }
   hud.acts(list);
@@ -693,7 +735,7 @@ function moveCamera(dt) {
     return;
   }
   const up = player.lost || player.back ? 0 : smoothstep(look.pitch, 0.08, 0.5); // 抬頭看天空時，鏡頭升到頭頂上，旅人才不會擋住赤日
-  aim.copy(player.world).y += firstPerson ? EYES : player.place === home && upstairs(player.at) ? 1.05 : 1.5 + 1.5 * up;
+  aim.copy(player.world).y += firstPerson ? EYES : player.place === home && upstairs(player.at) ? 1.05 : 1.5 + 1.5 * up + (hand ? 1.1 : 0); // 建造時從頭頂上看，旅人才不會擋住格子
   if (target.lengthSq() === 0 || target.distanceToSquared(aim) > 400) target.copy(aim);
   const drop = target.y;
   target.copy(aim).y = drop + (aim.y - drop) * ease(12, dt); // 走樓梯和跳躍時鏡頭不要跟著抖
@@ -768,7 +810,7 @@ function advance(dt) {
   near = player.place === home && !player.back ? smoothstep(4.6 - Math.hypot(player.at.x - TREE.x, player.at.z - TREE.z), 0, 1.4) : 0;
   home.update(clock, dt, near, hologram.kind === "voice" ? hologram.shown : 0);
   hologram.update(clock, dt);
-  garden.update(clock, dt);
+  garden.update(clock, dt, !!docked);
   live(dt);
   choose();
   notice();
@@ -808,7 +850,7 @@ const sight = () => [...things.values()].filter((t) => SIGHTS[t.kind]).sort((a, 
 globalThis.checkScene = {
   renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上和遺跡上的路請自己走一遍",
   get part() { return SIGHTS[sight()?.kind]?.[0]; },
-  get skip() { return [sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
+  get skip() { return [mist.group, gun.group, sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
   draw: (from) => paint(from, from === camera && !free.on ? player.world : from.position, 0),
   around() {
     const place = sight();

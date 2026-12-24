@@ -185,7 +185,13 @@ export const GOALS = [
   ["trade", "等小島靠近，用琥珀在煉金台換樹苗"],
   ["plant", "把樹苗種在地基上"],
 ];
-export const goalOf = (state) => GOALS.find(([what]) => !state.done[what]) ?? null;
+// docked：正靠著島
+export function goalOf(state, docked = false) {
+  const goal = GOALS.find(([what]) => !state.done[what]) ?? null;
+  if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
+  if (goal?.[0] === "plant" && !state.bag.sapling) return ["plant", "在煉金台換一株樹苗，種在地基上"];
+  return goal;
+}
 
 // 第 key 塊碎片是什麼
 export function drifting(key) {

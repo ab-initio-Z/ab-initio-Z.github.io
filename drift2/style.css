@@ -38,12 +38,8 @@ html, body {
 #veil.quick { transition-duration: 0.45s; }
 
 #message {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: max(15%, 104px);
   width: fit-content;
-  margin: 0 auto;
+  margin: 0;
   padding: 8px 16px;
   border-radius: 8px;
   background: var(--surface);
@@ -245,10 +241,9 @@ svg { width: 20px; height: 20px; flex: none; }
 }
 
 /* 隱藏介面：只留畫面，可以截圖當桌面 */
-.bare #top, .bare #dock, .bare #aim, .bare #mark { display: none; }
+.bare #top, .bare #dock > :not(#message), .bare #aim, .bare #mark { display: none; }
 
 @media (pointer: coarse) {
-  #message { bottom: max(15%, 168px); } /* 在按鈕上方 */
   #pads { display: flex; }
   .key { display: none; }
 }

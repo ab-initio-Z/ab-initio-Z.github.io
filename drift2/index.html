@@ -73,7 +73,6 @@
 <body>
   <canvas id="view"></canvas>
   <div id="veil"></div>
-  <p id="message" role="status">載入中…</p>
 
   <div id="top">
   <nav id="bar">
@@ -98,6 +97,7 @@
       <button class="button" id="person" type="button" aria-keyshortcuts="V">第一人稱</button>
       <button class="button" id="free" type="button" aria-keyshortcuts="O">自由鏡頭</button>
       <button class="button" id="full" type="button" hidden>全螢幕</button>
+      <button class="button" id="quiet" type="button" aria-keyshortcuts="M">靜音</button>
       <button class="button" id="hide" type="button" aria-keyshortcuts="H">隱藏介面</button>
     </div>
   </nav>
@@ -109,6 +109,7 @@
   <div id="mark" aria-hidden="true" hidden></div>
 
   <div id="dock">
+    <p id="message" role="status">載入中…</p>
     <div id="air" hidden><span></span><i></i></div>
     <div id="build" role="group" aria-label="要放的東西" hidden></div>
     <div id="acts"></div>

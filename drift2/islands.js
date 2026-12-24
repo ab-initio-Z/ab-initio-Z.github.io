@@ -7,7 +7,8 @@ import * as land from "../shard/terrain.js";
 import { KINDS } from "../shard/kinds.js";
 import { STYLES } from "../shard/styles.js";
 import { DECK, EDGE_X } from "./home.js";
-import { chest, forge } from "./stand-ins.js";
+import { alchemy } from "./props/alchemy.js";
+import { chest } from "./props/chest.js";
 
 const KINDS_OF_ISLAND = [
   { land: "whole", style: "rust", seed: 12, side: 58, rough: 0.55, pieces: 1, thick: 0.34 },
@@ -158,7 +159,7 @@ export function* island({ order, seed }) {
   group.add(inner.add(solid, shine));
   for (const g of [...body, ...glow]) g.dispose();
 
-  const props = { forge: spots.forge && forge(), chest: spots.chest && chest() };
+  const props = { forge: spots.forge && alchemy(), chest: spots.chest && chest() };
   for (const [name, prop] of Object.entries(props)) if (prop) {
     const { x, y, z, turn } = spots[name];
     prop.group.position.set(x, y - 0.03, z);

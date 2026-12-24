@@ -36,8 +36,8 @@ export function createHud(game, { onBuild, onPick }) {
     bag.replaceChildren(...items.map((i) => make("li", { title: ITEMS[i].name }, icon(i), make("span", { className: "name", textContent: ITEMS[i].name }), make("b", { textContent: has[i] }))));
     bag.hidden = !items.length;
   }
-  function drawGoal() {
-    const now = goalOf(game.state)?.[1] ?? "";
+  function drawGoal(docked) {
+    const now = goalOf(game.state, docked)?.[1] ?? "";
     if (now === shownGoal) return;
     shownGoal = now;
     goal.hidden = !now;
@@ -80,14 +80,14 @@ export function createHud(game, { onBuild, onPick }) {
       drawTrade();
       trade.showModal();
     },
-    // 現在能做的事：{ text, key, run }。同一種事永遠用同一個鍵，第一件最醒目
+    // 現在能做的事：{ text, key, run }。同一種事永遠用同一個鍵，第一件最醒目，但隨時都能做的建造不用
     acts(now) {
       list = now;
       const text = list.map((a) => a.key + a.text).join("|");
       if (text === shownActs) return;
       shownActs = text;
       acts.replaceChildren(...list.map((a, i) => {
-        const button = make("button", { type: "button", className: i ? "button" : "button main" }, make("span", { textContent: a.text }), make("span", { className: "key", textContent: a.key }));
+        const button = make("button", { type: "button", className: i || a.key === "B" ? "button" : "button main" }, make("span", { textContent: a.text }), make("span", { className: "key", textContent: a.key }));
         button.setAttribute("aria-keyshortcuts", a.key);
         button.addEventListener("click", () => { button.blur(); list.find((b) => b.key === a.key)?.run(); });
         return button;
@@ -110,9 +110,9 @@ export function createHud(game, { onBuild, onPick }) {
       }));
       if (focused) build.querySelector(`[data-item="${focused}"]`)?.focus();
     },
-    update(outside) {
+    update(outside, docked) {
       drawBag();
-      drawGoal();
+      drawGoal(docked);
       const left = game.state.air / game.airMost, show = outside || left < 0.995;
       air.hidden = !show;
       if (!show) return;

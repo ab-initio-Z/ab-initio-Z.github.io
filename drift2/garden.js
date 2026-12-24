@@ -1,10 +1,12 @@
-// 漂浮物上會改變的東西：樹上的琥珀、鋪出去的地基、種下的樹苗和裝飾
+// 漂浮物上會改變的東西：樹上的琥珀、鋪出去的地基、種下的樹苗和裝飾，還有靠岸時的跳板
 // 每一格寫成 "欄,列"。欄是中心的 x；列 0 緊接船頭，往前是正的，左舷旁邊是負的
 import * as THREE from "three";
-import { Build, roughen } from "../drift/models/kit.js";
+import { Build, PALETTE as P, roughen } from "../drift/models/kit.js";
 import { dry } from "./dry.js";
-import { DECK, TREE } from "./home.js";
-import { amber, deco, sapling } from "./stand-ins.js";
+import { DECK, EDGE_X, TREE } from "./home.js";
+import { amber } from "./props/amber.js";
+import { deco } from "./props/deco.js";
+import { sapling } from "./props/sapling.js";
 
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
 const FRONT = [-7, -5, -3, -1, 1], LEFT = [-7, -5], ROWS = 5, BACK = -8; // 右邊要靠岸，所以不往右鋪
@@ -34,6 +36,16 @@ export function createGarden(home, game) {
     return drop;
   });
 
+  /* ---------- 跳板：靠岸時從右舷伸到島上。島只有這一段離得夠近，也讓人一眼看出從哪裡上島 ---------- */
+  const PLANK = { x0: EDGE_X - 0.3, x1: EDGE_X + 1.15, z0: -2.35, z1: -0.05 }, b = new Build();
+  for (let i = 0; i < 7; i++) b.add(new THREE.BoxGeometry(1.5, 0.07, 0.3), i % 2 ? P.wood : P.woodDark, { at: [0.1, -0.02 - (i % 3) * 0.006, (i - 3) * 0.325], turn: [0, (i % 3 - 1) * 0.012, 0], top: P.woodLight });
+  for (const x of [-0.4, 0.6]) b.add(new THREE.BoxGeometry(0.12, 0.09, 2.3), P.woodDark, { at: [x, -0.1, 0], top: P.wood });
+  for (const z of [-1.1, 1.1]) b.add(new THREE.OctahedronGeometry(0.07), 0xff9a2f, { at: [0.72, 0.09, z], top: 0xffd48a, glow: true }); // 兩顆小燈標出上岸的地方
+  const plank = dry(b.group());
+  plank.visible = false;
+  group.add(plank);
+  let reach = 0; // 伸出多少
+
   /* ---------- 地基 ---------- */
   const things = new Map(); // 格子 → 種在上面的樹苗或裝飾
   function layAll() {
@@ -41,6 +53,7 @@ export function createGarden(home, game) {
     slabs.clear();
     const b = new Build(), cells = state.plates.filter((c) => ALL.includes(c));
     home.decks.length = 0;
+    if (reach > 0.7) home.decks.push(PLANK);
     for (const cell of cells) {
       const { x, z } = middleOf(cell, spot), seed = x * 7 + z;
       b.add(roughen(new THREE.BoxGeometry(1.97, 0.24, 1.97, 3, 1, 3), 0.025, seed), 0x59657f, { at: [x, DECK - 0.13, z], top: 0x97a3bb });
@@ -117,12 +130,18 @@ export function createGarden(home, game) {
       link.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 32, 0.05, 6);
       linked = 0;
     },
-    update(t, dt) {
-      const k = 1 - Math.exp(-dt * 3);
+    // docked：正靠著島
+    update(t, dt, docked) {
+      const k = 1 - Math.exp(-dt * 3), was = reach > 0.7;
+      reach = Math.min(1, Math.max(0, reach + (docked ? dt : -dt) * 1.4));
+      if (was !== reach > 0.7) was ? home.decks.splice(home.decks.indexOf(PLANK), 1) : home.decks.push(PLANK);
+      plank.visible = reach > 0;
+      plank.position.set(EDGE_X + 0.45 - 1.6 * (1 - THREE.MathUtils.smoothstep(reach, 0, 1)), DECK + 0.02 - 0.16 * (1 - reach), -1.2);
       drops.forEach((drop, i) => {
         drop.size += ((i < state.amber.ripe) - drop.size) * (i < state.amber.ripe ? k * 0.4 : k * 2);
         drop.group.visible = drop.size > 0.02;
         drop.group.scale.setScalar(Math.max(drop.size, 0.001));
+        drop.update(t + i * 2);
         drop.group.rotation.z = Math.sin(t * 1.1 + i) * 0.05;
       });
       for (const thing of things.values()) {
