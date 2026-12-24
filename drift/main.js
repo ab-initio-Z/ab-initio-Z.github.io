@@ -210,7 +210,7 @@ const pressed = (...codes) => codes.some((c) => keys.has(c));
 document.addEventListener("click", (e) => {
   if (e.detail) e.target.closest("button")?.blur();
 });
-// 按著 Ctrl 下潛時再按 W，瀏覽器會關掉分頁，網頁擋不住，只能先問一聲
+// 按著 Ctrl 下潛時再按 W，瀏覽器會關掉分頁。全螢幕時可以擋住，其他時候只能先問一聲
 window.addEventListener("beforeunload", (e) => {
   if (pressed("ControlLeft", "ControlRight")) e.preventDefault();
 });
@@ -258,7 +258,7 @@ function sayLater(text, from, until) {
 
 /* ---------- 觀察者模式與介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "row", "ray", "rayInfo", "save"]
+const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "row", "full", "ray", "rayInfo", "save"]
   .map((id) => [id, document.getElementById(id)]));
 
 function showPanel(visible) {
@@ -291,6 +291,24 @@ function toggleObserver() {
   nextPopulate = 0;
 }
 ui.observe.addEventListener("click", toggleObserver);
+
+// 全螢幕時請瀏覽器把移動用的按鍵都交給遊戲，Ctrl+W 才不會關掉分頁。只有 Chrome、Edge 這類瀏覽器做得到
+ui.full.hidden = touch || !navigator.keyboard?.lock || !document.fullscreenEnabled;
+ui.full.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) return await document.exitFullscreen();
+    await document.documentElement.requestFullscreen();
+    await navigator.keyboard.lock(MOVES);
+  } catch (e) {
+    console.warn(e);
+    say(document.fullscreenElement ? "無法鎖住按鍵，Ctrl+W 仍會關掉分頁" : "無法進入全螢幕", 0, 5000);
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const on = Boolean(document.fullscreenElement);
+  ui.full.textContent = on ? "離開全螢幕" : "全螢幕";
+  if (!on) navigator.keyboard?.unlock?.();
+});
 ui.hide.addEventListener("click", () => showPanel(false));
 
 function setSpeed(value) {

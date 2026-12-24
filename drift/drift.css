@@ -135,6 +135,11 @@ html, body {
   pointer-events: none;
 }
 
+/* 太窄時三個按鈕會換行，蓋到拍照的進度 */
+@media (max-width: 540px) {
+  #full { display: none; }
+}
+
 @media (max-width: 400px) {
   #bar .button { padding: 0 12px; }
 }
