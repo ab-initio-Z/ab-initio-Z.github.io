@@ -14,6 +14,7 @@ import { chime } from "../drift2/props/chime.js";
 import { crop } from "../drift2/props/crop.js";
 import { fence } from "../drift2/props/fence.js";
 import { hookgun } from "../drift2/props/hookgun.js";
+import { fadeRoofs, roof, wall } from "../drift2/props/house.js";
 import { ice } from "../drift2/props/ice.js";
 import { lamppost } from "../drift2/props/lamppost.js";
 import { lantern } from "../drift2/props/lantern.js";
@@ -52,6 +53,11 @@ const THINGS = {
   chime: { name: "風鈴", make: chime },
   lamppost: { name: "燈柱", make: lamppost },
   fence: { name: "圍欄", make: fence },
+  wall: { name: "蓋家：牆", make: (random) => wall("wall", random) },
+  window: { name: "蓋家：窗", make: (random) => wall("window", random), amount: ["多亮", 1, (thing, k) => thing.light(k)] },
+  door: { name: "蓋家：門", make: (random) => wall("door", random), amount: ["開多少", 0, (thing, k) => thing.open(k)], act: ["開關門", (thing) => { thing.wide = !thing.wide; $("amount").value = thing.wide ? 1 : 0; slide(); sound.play("door"); }] },
+  roof: { name: "蓋家：一格屋頂", make: (random) => roof({}, random) },
+  house: { name: "蓋家：一整間", make: houseScene, amount: ["屋頂多透明", 0, (thing, k) => thing.fade(1 - k)], act: ["換一種格局", (thing) => { thing.next(); count(); sound.play("wall"); }] },
   bottle: { name: "漂流瓶", make: bottle, lift: 0.9 },
   toolbox: { name: "舊工具箱", make: toolbox, lift: 0.9 },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
@@ -166,6 +172,38 @@ function finaleScene() {
       mist.update(dt, { home: middle, radius: 35 });
     },
   };
+}
+
+// 蓋好的房子：看牆、門、窗和屋頂接起來的樣子。字母是有地基的格子，牆自動圍在外面
+const PLANS = [["xxx", "xxx"], ["xx", "xxx", ".xx"], ["x"], ["xxxx", "x..x", "xxxx"], ["xxx", "xxx", "xxx"]];
+let plan = 0;
+function houseScene() {
+  const group = new THREE.Group();
+  let roofs = [], k = 1;
+  function build() {
+    const random = randomFrom(seed + plan * 7), rows = PLANS[plan], has = (x, z) => rows[z]?.[x] === "x", inner = new THREE.Group();
+    roofs = [];
+    let n = 0;
+    rows.forEach((row, z) => [...row].forEach((_, x) => {
+      if (!has(x, z)) return;
+      const cell = new THREE.Group();
+      cell.position.set((x - (rows[0].length - 1) / 2) * 2, 0, (z - (rows.length - 1) / 2) * 2);
+      inner.add(cell);
+      for (const [dx, dz, turn] of [[0, -1, 0], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [1, 0, -Math.PI / 2]]) if (!has(x + dx, z + dz)) {
+        const made = wall(dz === 1 && x === Math.floor(rows[0].length / 2) ? "door" : n++ % 3 === 1 ? "window" : "wall", random);
+        made.group.rotation.y = turn;
+        cell.add(made.group);
+      }
+      const top = roof({ n: has(x, z - 1), s: has(x, z + 1), e: has(x + 1, z), w: has(x - 1, z), ne: has(x + 1, z - 1), nw: has(x - 1, z - 1), se: has(x + 1, z + 1), sw: has(x - 1, z + 1) }, random);
+      cell.add(top.group);
+      roofs.push(top);
+    }));
+    group.clear();
+    group.add(inner);
+    fadeRoofs(roofs, k);
+  }
+  build();
+  return { group, update() {}, fade(to) { k = to; fadeRoofs(roofs, k); }, next() { plan = (plan + 1) % PLANS.length; build(); } };
 }
 
 // 鯤：旁邊放漂浮物，比出牠有多大
@@ -380,7 +418,7 @@ function look() {
   scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
   fill.intensity = dark ? 0.75 : 2;
   traveler.group.visible = name !== "kun" && (wide || name === "hook" || $("person").checked);
-  traveler.group.position.set(name === "finale" || name === "rain" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
+  traveler.group.position.set(name === "finale" || name === "rain" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : name === "house" ? -4.6 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
 }
 function count() {
   let triangles = 0, draws = 0;
@@ -410,7 +448,7 @@ $("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](th
 $("person").addEventListener("change", () => { look(); aim(); });
 $("space").addEventListener("change", look);
 
-const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", kunCall: "鯤的長鳴", finale: "結尾" };
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", wall: "蓋牆", door: "開關門", undo: "拆掉", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", kunCall: "鯤的長鳴", finale: "結尾" };
 for (const key of sound.names) {
   const b = document.createElement("button");
   b.type = "button";

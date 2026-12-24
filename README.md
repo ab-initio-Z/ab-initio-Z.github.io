@@ -99,6 +99,7 @@ node tools/version.mjs
 - `drift2/settlement.js` 島上的聚落：厚重、輕巧、混合三種風格，各用固定的文明（部位來自 `culture/`）。換文明、樣式、旗號改開頭的 `FACTIONS`；一座島最多 4 萬個三角形
 - `drift2/animals.js` 可以帶回家的小動物：小光魟和石背獸。選「動物：…」可以拉走路的速度、摸牠；選「琥珀標本：…」看琥珀包起來和化開。「換一個樣子」換顏色
 - `drift2/kun.js` 鯤：180 公尺長的大魚，背上長著樹。可以拉游多快、往哪邊彎、光點多亮，聽長鳴和靠近時的低頻
+- `drift2/props/house.js` 自己蓋家用的牆、窗、門和屋頂。選「蓋家：一整間」可以換格局，看屋頂怎麼自動接起來
 - `drift2/weather.js` 光雨：落下的光點、落地的光圈、天空的青綠和雨後的暖金。選「天氣：光雨」拉滑桿，可以從開始下看到放晴；什麼時候下、下多久改 `drift2/game/rain.js` 的 `RAIN`；對作物和琥珀的影響在 `drift2/game/rules.js` 的 `rainAmber`、`rainWets`。在遊戲裡試：`drift2/?from=rain`，約 15 秒後開始下
 - `drift2/hook.js` 勾索的動作、`drift2/mist.js` 黑霧、`drift2/sound.js` 音樂和音效（都用程式合成，沒有音檔），用法寫在各檔開頭
 

@@ -77,6 +77,9 @@ export function createSound() {
     open(t) { noise(t, 0.55, 0.22, 240, 620, 6); note(38, t, 0.3, 0.4, { type: "triangle", slide: 3 }); bell(69, t + 0.45, 0.12); bell(76, t + 0.55, 0.12); }, // 開箱
     trade(t) { note(57, t, 1.1, 0.12, { attack: 0.5, slide: 12 }); [74, 78, 83, 86].forEach((p, i) => bell(p, t + 0.5 + i * 0.07, 0.16, 1.5)); },            // 煉金台
     build(t) { for (const d of [0, 0.13]) { note(43, t + d, 0.14, 0.5, { type: "triangle", slide: -7 }); noise(t + d, 0.07, 0.4, 700, 300, 1); } },          // 鋪地基
+    wall(t) { for (const [d, p] of [[0, 45], [0.16, 47], [0.3, 50]]) { note(p, t + d, 0.12, 0.42, { type: "triangle", slide: -6 }); noise(t + d, 0.05, 0.34, 1500, 600, 1.2); } }, // 蓋牆和屋頂：敲三下木頭
+    door(t) { noise(t, 0.42, 0.13, 320, 760, 9); note(43, t + 0.4, 0.12, 0.3, { type: "triangle", slide: -5 }); noise(t + 0.4, 0.05, 0.22, 900, 400, 1.2); }, // 開門和關門：一聲吱呀，再碰一下
+    undo(t) { for (const [d, p] of [[0, 52], [0.12, 47]]) { note(p, t + d, 0.12, 0.34, { type: "triangle", slide: -8 }); noise(t + d, 0.1, 0.24, 900, 260, 1); } bell(69, t + 0.26, 0.09, 0.7); }, // 拆掉，材料收回來
     plant(t) { [50, 57, 62, 66, 69, 74, 81].forEach((p, i) => bell(p, t + i * 0.13, 0.17, 2.6)); noise(t + 0.2, 1.8, 0.16, 300, 2400, 0.7); },              // 種樹，光擴散出去
     harvest(t) { noise(t, 0.12, 0.25, 1800, 900, 1.2); [66, 71, 74, 78].forEach((p, i) => bell(p, t + 0.05 + i * 0.07, 0.17, 1.2)); }, // 收成
     catch(t) { noise(t, 0.3, 0.16, 2600, 700, 1.6); [81, 78, 74, 69].forEach((p, i) => bell(p, t + 0.05 + i * 0.06, 0.15, 1.4)); }, // 動物包進琥珀，音往下收
