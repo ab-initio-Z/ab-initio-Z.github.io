@@ -7,6 +7,7 @@ import * as land from "../shard/terrain.js";
 import { KINDS } from "../shard/kinds.js";
 import { STYLES } from "../shard/styles.js";
 import { DECK, EDGE_X } from "./home.js";
+import { chest, forge } from "./stand-ins.js";
 
 const KINDS_OF_ISLAND = [
   { land: "whole", style: "rust", seed: 12, side: 58, rough: 0.55, pieces: 1, thick: 0.34 },
@@ -71,6 +72,19 @@ export function* island({ order, seed }) {
   const zones = (x, z) => land.zoneAt(x, z);
 
   // 擺東西：先放一塊可以互動的符文石碑，其他照風格挑
+  // 從岸邊走得到的格子，一格半公尺。和 player.js 一樣，一步最多跨 0.5 公尺
+  const step = 0.5 / S, half = Math.ceil(0.5 / step), wide = half * 2 + 1, walked = new Uint8Array(wide * wide);
+  {
+    const todo = [[Math.round((dock.x + 1.5 / S) / step), Math.round(dock.z / step)]];
+    while (todo.length) {
+      const [i, j] = todo.pop(), k = (j + half) * wide + i + half;
+      if (Math.abs(i) > half || Math.abs(j) > half || walked[k] || rockAt(i * step, j * step) <= 0) continue;
+      walked[k] = 1;
+      const y = heightAt(i * step, j * step);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ((heightAt((i + di) * step, (j + dj) * step) - y) * S < 0.4) todo.push([i + di, j + dj]);
+    }
+  }
+  const reachable = (x, z) => walked[(Math.round(z / step) + half) * wide + Math.round(x / step) + half] === 1;
   const items = [], free = (x, z, r) => rockAt(x, z) > (r + 0.8) / S && items.every((i) => Math.hypot(i.x - x, i.z - z) * S > i.r + r + 0.7) && Math.hypot(x - dock.x, z - dock.z) * S > r + 3.5;
   const put = (kind, x, z, size, turn) => items.push({ kind, x, z, size, turn, r: KINDS[kind].radius * size, y: heightAt(x, z) });
   let stone = null;
@@ -79,8 +93,21 @@ export function* island({ order, seed }) {
     const flat = Math.abs(heightAt(x + 0.02, z) - heightAt(x - 0.02, z)) + Math.abs(heightAt(x, z + 0.02) - heightAt(x, z - 0.02));
     if (!stone && flat < 0.02 && free(x, z, 1.2)) { put("rune", x, z, 1.05, Math.PI / 2 + a * 0.5); stone = items[0]; }
   }
+  // 煉金台放在離岸不遠的地方，資源箱要多走幾步
+  const spots = {};
+  for (const [name, least, most, r] of [["forge", 4.6, 15, 1.1], ["chest", 14, 27, 0.9]]) {
+    for (let far = least; far < most && !spots[name]; far += 0.6) for (const a of [0.45, -0.45, 0.8, -0.8, 0.15, -0.15, 1.1, -1.1]) {
+      const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S, y = heightAt(x, z);
+      const flat = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => Math.abs(heightAt(x + dx / S, z + dz / S) - y))) * S;
+      if (spots[name] || flat > 0.3 || !free(x, z, r) || !reachable(x, z)) continue;
+      spots[name] = { x: x * S, y: y * S, z: z * S, r };
+      items.push({ kind: null, x, z, size: 1, turn: Math.atan2(dock.x - x, dock.z - z), r, y });
+      spots[name].turn = items.at(-1).turn; // 正面朝著岸邊
+    }
+  }
   const landmark = { rust: "arch", frost: "portal", marble: "tower", arcane: "portal", star: "arch" }[make.style];
-  for (let t = 0; t < 300 && items.length < 2; t++) {
+  const before = items.length;
+  for (let t = 0; t < 300 && items.length === before; t++) {
     const x = (random() - 0.5) * 0.6 + 0.08, z = (random() - 0.5) * 0.6;
     if (free(x, z, KINDS[landmark].radius * 1.7)) put(landmark, x, z, 1.7, random() * TAU);
   }
@@ -114,7 +141,7 @@ export function* island({ order, seed }) {
   }
   const at = new THREE.Vector3();
   for (const [n, i] of items.entries()) {
-    build(i.kind, at.set(i.x * S, i.y * S - 0.06, i.z * S), i.turn, i.size);
+    if (i.kind) build(i.kind, at.set(i.x * S, i.y * S - 0.06, i.z * S), i.turn, i.size);
     if (n % 6 === 5) yield;
   }
   yield;
@@ -131,9 +158,17 @@ export function* island({ order, seed }) {
   group.add(inner.add(solid, shine));
   for (const g of [...body, ...glow]) g.dispose();
 
-  const walls = items.filter((i) => !KINDS[i.kind].flat && i.kind !== "arch").map((i) => ({ x0: i.x * S, z0: i.z * S, x1: i.x * S, z1: i.z * S, y0: i.y * S - 1, y1: i.y * S + 2.2, r: i.r * (i.kind === "crystal" || i.kind === "rubble" ? 0.6 : 0.5) }));
+  const props = { forge: spots.forge && forge(), chest: spots.chest && chest() };
+  for (const [name, prop] of Object.entries(props)) if (prop) {
+    const { x, y, z, turn } = spots[name];
+    prop.group.position.set(x, y - 0.03, z);
+    prop.group.rotation.y = turn;
+    group.add(prop.group);
+  }
+  const blocks = Object.values(spots).map(({ x, y, z, r }) => ({ x0: x, z0: z, x1: x, z1: z, y0: y - 1, y1: y + 1.4, r: r * 0.62 }));
+  const walls = items.filter((i) => i.kind && !KINDS[i.kind].flat && i.kind !== "arch").map((i) => ({ x0: i.x * S, z0: i.z * S, x1: i.x * S, z1: i.z * S, y0: i.y * S - 1, y1: i.y * S + 2.2, r: i.r * (i.kind === "crystal" || i.kind === "rubble" ? 0.6 : 0.5) }));
   return {
-    group, walls, side: S,
+    group, walls: [...walls, ...blocks], side: S, spots, props,
     // 停好時，島在漂浮物座標裡的位置
     offset: new THREE.Vector3(EDGE_X + GAP - dock.x * S, DECK - landing * S, -1.2 - dock.z * S),
     rune: stone && new THREE.Vector3(stone.x * S, stone.y * S, stone.z * S),
@@ -161,6 +196,6 @@ export function* island({ order, seed }) {
       }
       return far;
     },
-    update() {},
+    update(t) { for (const prop of Object.values(props)) prop?.update(t); },
   };
 }

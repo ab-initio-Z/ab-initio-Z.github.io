@@ -1,0 +1,126 @@
+// 遊戲介面：引導、背包、氧氣、現在能做的事、建造列、煉金台。規則在 game/rules.js，這裡只負責顯示
+import { ITEMS } from "./game/items.js";
+import { goalOf } from "./game/rules.js";
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, props = {}, ...inside) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...inside);
+  return node;
+};
+// 物品的小圖示：形狀和顏色都不同，不會只靠顏色分辨
+const ICONS = {
+  stone: ["M3 14 6 6l6-3 6 5-1 7-6 3z", "#a9b3c8"], iron: ["M4 5h12l-2 5 2 5H4l2-5z", "#d79a6a"], ice: ["M10 2l6 8-6 8-6-8z", "#a8e4ff"],
+  amber: ["M10 2c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z", "#ffb347"], plate: ["M2 8l8-4 8 4-8 4zM2 11l8 4 8-4v2l-8 4-8-4z", "#a9b3c8"],
+  sapling: ["M9 18v-6C4 12 3 8 3 5c4 0 6 2 7 5 0-4 3-7 7-7 0 5-2 8-6 9v6z", "#ffd48a"], seed: ["M10 3c4 3 5 6 5 9a5 5 0 0 1-10 0c0-3 1-6 5-9z", "#c9e08f"],
+};
+const DECO_ICON = ["M10 2l2.4 5.4L18 8l-4 4 1 6-5-3-5 3 1-6-4-4 5.6-.6z", "#e6b8ff"];
+export function icon(item) {
+  const [d, color] = ICONS[item] ?? DECO_ICON, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", color);
+  svg.append(path);
+  return svg;
+}
+
+export function createHud(game, { onBuild, onPick }) {
+  const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result");
+  let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
+
+  function drawBag() {
+    const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), now = items.map((i) => i + has[i]).join();
+    if (now === shownBag) return;
+    shownBag = now;
+    bag.replaceChildren(...items.map((i) => make("li", { title: ITEMS[i].name }, icon(i), make("span", { className: "name", textContent: ITEMS[i].name }), make("b", { textContent: has[i] }))));
+    bag.hidden = !items.length;
+  }
+  function drawGoal() {
+    const now = goalOf(game.state)?.[1] ?? "";
+    if (now === shownGoal) return;
+    shownGoal = now;
+    goal.hidden = !now;
+    goal.lastElementChild.textContent = now;
+  }
+
+  /* ---------- 煉金台 ---------- */
+  function drawTrade() {
+    const rows = game.offers(island);
+    wallet.replaceChildren(icon("amber"), `你有 ${game.count("amber")} 顆琥珀`);
+    offers.replaceChildren(...rows.map(({ item, price, left, ok }) => {
+      const why = !left ? "這座島換完了" : ok ? `還能換 ${left} 個` : `還差 ${price - game.count("amber")} 顆琥珀`;
+      const button = make("button", { type: "button", className: "button", disabled: !ok, textContent: `${price} 顆換一個` });
+      button.setAttribute("aria-label", `用 ${price} 顆琥珀換一個${ITEMS[item].name}`);
+      button.dataset.item = item;
+      return make("li", {}, icon(item), make("div", {}, make("b", { textContent: ITEMS[item].name }), make("small", { textContent: why })), button);
+    }));
+  }
+  offers.addEventListener("click", (e) => {
+    const item = e.target.closest("button")?.dataset.item;
+    if (!item || !game.buy(island, item)) return;
+    onPick("trade");
+    result.textContent = `換到了${ITEMS[item].name}。`;
+    drawTrade();
+    (offers.querySelector(`[data-item="${item}"]:not(:disabled)`) ?? $("leave")).focus(); // 按鈕停用後，焦點不要消失
+  });
+  trade.addEventListener("click", (e) => { if (e.target === trade) trade.close(); }); // 點面板外面
+
+  /* ---------- 建造 ---------- */
+  build.addEventListener("click", (e) => {
+    const item = e.target.closest("button")?.dataset.item;
+    if (item) onBuild(item);
+  });
+
+  return {
+    get busy() { return trade.open; },
+    trade(key) {
+      island = key;
+      result.textContent = "";
+      drawTrade();
+      trade.showModal();
+    },
+    // 現在能做的事：{ text, key, run }。同一種事永遠用同一個鍵，第一件最醒目
+    acts(now) {
+      list = now;
+      const text = list.map((a) => a.key + a.text).join("|");
+      if (text === shownActs) return;
+      shownActs = text;
+      acts.replaceChildren(...list.map((a, i) => {
+        const button = make("button", { type: "button", className: i ? "button" : "button main" }, make("span", { textContent: a.text }), make("span", { className: "key", textContent: a.key }));
+        button.setAttribute("aria-keyshortcuts", a.key);
+        button.addEventListener("click", () => { button.blur(); list.find((b) => b.key === a.key)?.run(); });
+        return button;
+      }));
+    },
+    press(code) { list.find((a) => "Key" + a.key === code)?.run(); },
+    // choices：可以放的東西，held：手上的。沒有就收起來
+    build(choices, held) {
+      const text = choices ? choices.map((c) => `${c.item}${c.note}${c.ok}`).join() + held : "";
+      if (text === shownBuild) return;
+      shownBuild = text;
+      build.hidden = !choices;
+      const focused = build.contains(document.activeElement) && document.activeElement.dataset.item;
+      build.replaceChildren(...(choices ?? []).map(({ item, name, note, ok }) => {
+        const button = make("button", { type: "button", className: "button" }, icon(item), make("span", { textContent: name }), make("small", { textContent: note }));
+        button.dataset.item = item;
+        button.setAttribute("aria-pressed", item === held);
+        button.classList.toggle("off", !ok);
+        return button;
+      }));
+      if (focused) build.querySelector(`[data-item="${focused}"]`)?.focus();
+    },
+    update(outside) {
+      drawBag();
+      drawGoal();
+      const left = game.state.air / game.airMost, show = outside || left < 0.995;
+      air.hidden = !show;
+      if (!show) return;
+      const seconds = Math.ceil(game.state.air);
+      air.classList.toggle("low", outside && left < 0.3);
+      air.style.setProperty("--left", left);
+      const text = outside ? `氧氣 ${seconds} 秒` : "氧氣補充中";
+      if (air.firstElementChild.textContent !== text) air.firstElementChild.textContent = text;
+    },
+  };
+}

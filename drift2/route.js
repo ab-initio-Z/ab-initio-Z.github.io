@@ -6,7 +6,7 @@ export const SPEED = 4.5; // 每秒漂幾公尺
 const LOOP = 2400;        // 每隔這麼遠重複一輪，每一輪的島嶼和遺跡長得不一樣
 const PLAN = [
   { kind: "manta", at: 120 },
-  { kind: "island", at: 260 },
+  { kind: "island", at: 260, first: 470 }, // first：第一輪改在這裡，讓玩家先撈到東西再靠岸
   { kind: "river", at: 650 },  // 行動平面下，一長條密集的星星
   { kind: "ring", at: 900 },   // 巨大的外星遺跡：斷掉的環，會從中間穿過去
   { kind: "manta", at: 1040 },
@@ -31,8 +31,8 @@ export function poseAt(s, out = { position: new THREE.Vector3(), yaw: 0 }) {
 export function stationsNear(s, behind, ahead) {
   const list = [];
   for (let loop = Math.max(0, Math.floor((s - behind) / LOOP)); loop * LOOP < s + ahead; loop++) {
-    PLAN.forEach(({ kind, at }, n) => {
-      const here = loop * LOOP + at;
+    PLAN.forEach(({ kind, at, first }, n) => {
+      const here = loop * LOOP + (!loop && first ? first : at);
       if (here > s - behind && here < s + ahead) list.push({ key: `${loop}:${n}`, kind, s: here, seed: loop * 101 + n * 7 + 3, order: loop * PLAN.slice(0).filter((p) => p.kind === kind).length + PLAN.slice(0, n).filter((p) => p.kind === kind).length });
     });
   }

@@ -12,6 +12,12 @@ import { ring, ruin, ruinReady } from "./ruins.js";
 import { STONES_EVERY, jelly, manta, stones } from "./life.js";
 import { createHologram } from "./hologram.js";
 import { createPost } from "./post.js";
+import { FLOTSAM_EVERY, flotsam } from "./flotsam.js";
+import { createGarden } from "./garden.js";
+import { createHook } from "./stand-ins.js";
+import { createHud } from "./hud.js";
+import { createGame } from "./game/rules.js";
+import { ITEMS, RECIPES } from "./game/items.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("view"), veil = $("veil"), message = $("message");
@@ -35,7 +41,10 @@ camera.rotation.order = "YXZ";
 
 const spinHole = createHole(renderer, weak);
 const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
-const home = createHome();
+const SAVE = "drift2-save"; // 進度記在瀏覽器裡
+const saved = (() => { try { return localStorage.getItem(SAVE); } catch { return null; } })(); // 有些瀏覽器不讓網頁記東西
+const game = createGame(saved);
+const home = createHome(), garden = createGarden(home, game);
 const player = createPlayer(home);
 const skyScale = { value: 1 };
 const hologram = createHologram(skyScale);
@@ -87,8 +96,9 @@ function aimSun(middle) {
 
 /* ---------- 沿路的東西：快到時才做，漂過去就移除 ---------- */
 
+const drifters = (station) => flotsam({ ...station, taken: (key) => game.state.taken[key] });
 const river = function* ({ seed }) { return { ...createRiver(sky.band, seed, weak), walls: [] }; };
-const MAKERS = { island, manta, jelly, river, ring, ruin, stones };
+const MAKERS = { island, manta, jelly, river, ring, ruin, stones, flotsam: drifters };
 const AHEAD = { island: 850, manta: 620, jelly: 560, river: 1100, ring: 1250, ruin: 1000, stones: 700 };
 const BEHIND = { island: 380, manta: 260, jelly: 260, river: 700, ring: 420, ruin: 480, stones: 480 };
 const things = new Map(); // 做好的
@@ -99,6 +109,7 @@ ruinReady.then((ok) => (ruinHere = ok));
 function wanted(s) {
   const list = stationsNear(s, 700, 1250).filter(({ kind, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere));
   for (let n = Math.max(0, Math.floor((s - 480) / STONES_EVERY)); n * STONES_EVERY < s + 700; n++) list.push({ key: `stones:${n}`, kind: "stones", s: (n + 0.5) * STONES_EVERY, seed: n });
+  for (let n = Math.max(0, Math.floor((s - 90) / FLOTSAM_EVERY)); n * FLOTSAM_EVERY < s + 300; n++) list.push({ key: `flotsam:${n}`, kind: "flotsam", s: (n + 0.5) * FLOTSAM_EVERY, seed: n });
   return list;
 }
 // 碎石不要和島、遺跡疊在一起
@@ -119,6 +130,7 @@ function place(station, thing) {
   scene.add(group);
   const made = { ...station, ...thing };
   if (made.ground) Object.assign(made.ground, station);
+  if (made.props) made.lid = game.state.opened[station.key] ? 1 : 0; // 資源箱的蓋子
   things.set(station.key, made);
 }
 // 可以站上去的地方：島自己就是，遺跡是裡面的 ground
@@ -128,7 +140,7 @@ function buildStep(s) {
   if (!building) {
     const next = wanted(s).filter((p) => !things.has(p.key)).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
     if (!next) return false;
-    building = { station: next, work: MAKERS[next.kind]({ ...next, avoid: next.kind === "stones" ? crowded(next.s) : [] }) };
+    building = { station: next, work: MAKERS[next.kind]({ ...next, avoid: next.kind === "stones" || next.kind === "flotsam" ? crowded(next.s) : [] }) };
   }
   const { done, value } = building.work.next();
   if (done) {
@@ -150,13 +162,14 @@ function clean(s) {
     });
     things.delete(key);
   }
+  game.forget((key) => parseInt(key) * FLOTSAM_EVERY > s - 2000);
 }
 const islands = () => [...things.values()].filter((t) => t.kind === "island");
 
 /* ---------- 漂流 ---------- */
 
 let clock = 0;
-let s = 0;         // 漂了多遠
+let s = game.state.s; // 漂了多遠
 let docked = null; // 正停靠的島
 let waited = 0;
 const left = new Set(); // 已經離開的島，不再停
@@ -191,12 +204,12 @@ function drift(dt) {
     if (next.s - s < 0.05 && docked !== next) {
       docked = next;
       waited = 0;
-      say("靠岸了，走過去就能上島。等一下會自己漂走。", 0, 7000);
+      say(holding() ? "靠岸了，走過去就能上島。煉金台會發出橘色的光。" : "靠岸了，走過去就能上島。等一下會自己漂走。", 0, 7000);
     }
   }
   if (docked) {
     speed = 0;
-    if (!player.back) waited += dt;
+    if (!player.back && !holding()) waited += dt;
     if (waited > 24) {
       left.add(docked.key);
       docked = null;
@@ -207,6 +220,13 @@ function drift(dt) {
   setHome();
 }
 drift.speed = SPEED;
+// 第一座島：等到換過東西才離開。想先走就按「啟程」
+const holding = () => docked?.order === 0 && !game.state.done.trade;
+function depart() {
+  left.add(docked.key);
+  docked = null;
+  say("");
+}
 function setHome() {
   poseAt(s, pose);
   const much = calm ? 0.3 : 1;
@@ -249,12 +269,13 @@ const keys = new Set();
 const pressed = (...codes) => codes.some((c) => keys.has(c));
 const look = { yaw: 0.02, pitch: 0.62, far: 7 }; // 醒來時先看見天上的赤日
 const REST = -0.13;
-let waking = !calm, jump = false;
+let waking = !calm && !game.state.s, jump = false; // 接著玩的時候不用再醒來一次
 if (!waking) look.pitch = REST;
 const free = { on: false, speed: 24, at: new THREE.Vector3(), velocity: new THREE.Vector3() };
 
 const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Space", "ControlLeft", "ControlRight"];
 addEventListener("keydown", (e) => {
+  if (hud.busy) return; // 正在用煉金台
   if (e.metaKey || e.altKey || (e.ctrlKey && !free.on)) return; // 自由鏡頭用 Ctrl 下降，和舊版一樣
   if (e.code === "Escape" && !ui.places.hidden) return openPlaces(false, true);
   if (!e.repeat && !e.ctrlKey) {
@@ -262,7 +283,7 @@ addEventListener("keydown", (e) => {
     if (e.code === "KeyV") toggleView();
     if (e.code === "KeyC") document.exitPointerLock?.(); // 場景檢測的面板要用滑鼠按
     if (e.code === "KeyH") showUi(document.body.classList.contains("bare"));
-    if (e.code === "KeyE" && !free.on) act?.run();
+    if (!free.on) hud.press(e.code);
   }
   if (!MOVES.includes(e.code) || (e.code === "Space" && e.target.closest?.("button, a"))) return; // 按鈕上的空白鍵是按下按鈕
   e.preventDefault();
@@ -280,6 +301,7 @@ let pinch = 0, dragged = 0;
 canvas.addEventListener("pointerdown", (e) => {
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId); // 滑鼠鎖住時不能再抓
+  else if (e.button === 0) (hand ? putDown : throwHook)(); // 滑鼠鎖住時，點一下就是用手上的東西
   dragged = 0;
   pinch = 0;
   openPlaces(false);
@@ -332,15 +354,28 @@ canvas.addEventListener("wheel", (e) => {
 
 /* ---------- 介面 ---------- */
 
-const ui = Object.fromEntries(["go", "places", "person", "free", "full", "hide", "act", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(["go", "places", "person", "free", "full", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
 for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
 
 function openPlaces(open, focus) {
   ui.places.hidden = !open;
   ui.go.setAttribute("aria-expanded", open);
+  sure = false;
+  ui.again.textContent = "清掉進度，從頭開始";
   if (open) ui.places.style.maxHeight = `${Math.max(innerHeight - ui.places.getBoundingClientRect().top - 16, 120)}px`; // 放不下就捲動
   if (focus) (open ? ui.places.querySelector("button") : ui.go).focus();
 }
+let sure = false;
+ui.again.addEventListener("click", () => {
+  if (!sure) {
+    sure = true;
+    ui.again.textContent = "再按一次就清掉，不能復原";
+    return;
+  }
+  saving = false;
+  try { localStorage.removeItem(SAVE); } catch { /* 本來就沒記 */ }
+  location.reload();
+});
 ui.go.addEventListener("click", (e) => openPlaces(ui.places.hidden, !e.detail));
 
 function showUi(visible) {
@@ -438,7 +473,7 @@ async function travel(kind) {
   veil.style.opacity = 0;
   going = false;
 }
-for (const button of ui.places.querySelectorAll("button")) button.addEventListener("click", (e) => {
+for (const button of ui.places.querySelectorAll("[data-to]")) button.addEventListener("click", (e) => {
   travel(button.dataset.to);
   if (!e.detail) ui.go.focus();
 });
@@ -455,11 +490,107 @@ for (const pad of ui.pads.querySelectorAll("button")) {
   pad.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-/* ---------- 現在可以做的事（E 鍵） ---------- */
+/* ---------- 勾索、採集、建造、煉金台 ---------- */
 
-let act = null; // { text, run }
 const here = new THREE.Vector3();
-ui.act.addEventListener("click", () => act?.run());
+const hook = createHook(scene);
+const sound = { play() {} }; // 聲音還沒接上
+const hud = createHud(game, {
+  onBuild: (item) => (hand = item),
+  onPick: (name) => sound.play(name),
+});
+
+let prey = null; // 瞄準到的碎片
+const eyes = new THREE.Vector3(), ahead = new THREE.Vector3(), spotted = new THREE.Vector3();
+const canHook = () => player.place === home && !free.on && !player.lost && !player.back && !hand && !hook.busy && !hud.busy;
+function lookForPrey() {
+  prey = null;
+  let least = 0.2; // 離畫面中央多近才算瞄準到，弧度
+  if (canHook()) for (const thing of things.values()) if (thing.pieces) for (const piece of thing.pieces) {
+    if (piece.gone) continue;
+    piece.node.getWorldPosition(spotted);
+    if (spotted.distanceTo(player.world) > 34) continue;
+    const off = spotted.sub(camera.position).angleTo(ahead);
+    if (off < least) { least = off; prey = piece; }
+  }
+  ui.mark.hidden = !prey;
+  if (prey) {
+    prey.node.getWorldPosition(spotted).project(camera);
+    ui.mark.style.left = `${(spotted.x + 1) * 50}%`;
+    ui.mark.style.top = `${(1 - spotted.y) * 50}%`;
+  }
+}
+// 勾索從旅人的右手飛出去
+const muzzle = () => here.set(0.34, 1.15, -0.3).applyAxisAngle(aim.set(0, 1, 0), look.yaw).add(player.world);
+function throwHook() {
+  if (!prey || !canHook()) return;
+  const piece = prey;
+  piece.gone = true;
+  sound.play("hook");
+  hook.fire({ from: muzzle, target: piece.node, done() {
+    piece.node.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); });
+    game.hook(piece.key);
+    sound.play("got");
+  } });
+}
+
+let hand = null, cell = null; // 建造時手上的東西、瞄準的格子
+const itemsToPlace = () => {
+  const { stone } = RECIPES.plate.needs, plates = game.count("plate"), list = [{ item: "plate", name: "地基", note: plates ? `×${plates}` : `石塊 ${game.count("stone")}/${stone}`, ok: game.canLay() }];
+  for (const item of Object.keys(game.state.bag)) if (item === "sapling" || ITEMS[item].deco) list.push({ item, name: ITEMS[item].name, note: `×${game.count(item)}`, ok: true });
+  for (const one of list) one.ok &&= garden.roomFor(one.item).length > 0;
+  return list;
+};
+const firstToPlace = () => { const list = itemsToPlace().filter((i) => i.ok); return (list.find((i) => i.item === "sapling") ?? list[0])?.item ?? null; };
+function putDown() {
+  if (!hand || !cell || hud.busy) return;
+  const item = hand, done = item === "plate" ? game.lay(cell) : item === "sapling" ? game.plant(cell) : game.decorate(cell, item);
+  if (!done) return say(item === "plate" ? "石塊不夠，再勾幾塊回來。" : "這一格放不下。", 0, 3500);
+  if (item === "plate") garden.laid();
+  else garden.planted(cell, item);
+  sound.play(item === "sapling" ? "plant" : "build");
+  if (item === "sapling") {
+    const { x, z } = home.group.localToWorld(here.copy(TREE));
+    plane.uniforms.uPierce.value.set(x, z, 0, 1); // 氧氣範圍擴散的光圈
+    say("樹苗連上了主樹，氧氣的範圍變大了。", 0, 6000);
+  }
+  if (!itemsToPlace().find((i) => i.item === hand)?.ok) hand = firstToPlace();
+}
+function nextToPlace() {
+  const list = itemsToPlace(), at = list.findIndex((i) => i.item === hand);
+  hand = list[(at + 1) % list.length].item;
+}
+
+// 旅人在不在氧氣範圍外。遺跡裡還留著空氣
+const treeAt = new THREE.Vector3();
+const outside = () => !player.back && !["ruin", "ring"].includes(player.place.kind) && home.group.localToWorld(treeAt.copy(TREE)).distanceTo(player.world) > game.airRadius;
+function live(dt) {
+  if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
+  const away = outside(), got = [];
+  for (const { type, item, n } of game.tick(dt, !away || hud.busy || free.on)) {
+    dirty = true;
+    if (type === "got") got.push(`${ITEMS[item].name} ×${n}`);
+    if (type === "airLow") say("氧氣快用完了，往樹的光走回去。", 0, 6000);
+    if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
+  }
+  if (got.length && !hud.busy) say(`拿到 ${got.join("、")}`, 0, 3500);
+  for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
+  hook.update(dt);
+  hud.update(away && !free.on);
+}
+
+let dirty = false, saving = true, kept = 0;
+function keep(now) {
+  if (!saving || (now && !dirty && now - kept < 15000) || (now && now - kept < 2000)) return;
+  kept = now;
+  dirty = false;
+  game.state.s = s;
+  try { localStorage.setItem(SAVE, game.save()); } catch { saving = false; } // 記不了就算了，遊戲照常
+}
+addEventListener("pagehide", () => keep(0));
+document.addEventListener("visibilitychange", () => document.hidden && keep(0));
+
+/* ---------- 現在可以做的事 ---------- */
 
 // 給全息地圖用：接下來的路線和會遇到的東西，縮小成手掌大
 function mapAhead() {
@@ -488,27 +619,46 @@ function touchRune({ on, kind }) {
 }
 // 旁邊有沒有可以飄過去的遺跡
 const ruinNear = () => [...things.values()].find((t) => t.kind === "ruin" && t.s - s < 155 && s - t.s < 70)?.ground;
+// 同一種事永遠用同一個鍵：E 使用、R 符文、Q 餵樹或換一種、F 勾索、B 建造、G 去別的地方
+const beside = (spot) => spot && player.grounded && Math.abs(player.at.y - spot.y) < 2 && Math.hypot(player.at.x - spot.x, player.at.z - spot.z) < spot.r + 1.4;
 const ACTS = {
-  lost: { text: "回到漂浮物", run: () => { player.goBack(); say(""); } },
-  close: { text: "關閉影像", run: () => hologram.close() },
-  visit: { text: "飄到遺跡", run: () => { const ground = ruinNear(); if (ground) player.flyTo(ground, ground.entry); } },
-  rune: { text: "觸碰符文", run: () => { const rune = runeHere(); if (rune) touchRune(rune); } },
+  back: { key: "G", text: "回到漂浮物", run: () => { player.goBack(); say(""); } },
+  close: { key: "R", text: "關閉影像", run: () => hologram.close() },
+  pick: { key: "E", text: "採下琥珀", run: () => { if (game.pick()) sound.play("amber"); } },
+  feed: { key: "Q", text: "餵樹一塊冰", run: () => { if (game.feed()) say("樹吸收了冰，下一顆琥珀會早一點結出來。", 0, 5000); } },
+  forge: { key: "E", text: "使用煉金台", run: () => { document.exitPointerLock?.(); keys.clear(); hud.trade(player.place.key); } },
+  chest: { key: "E", text: "打開資源箱", run: () => { if (game.open(player.place.key)) sound.play("open"); } },
+  hook: { key: "F", text: "用勾索拉回來", run: throwHook },
+  build: { key: "B", text: "建造", run: () => { hand = firstToPlace(); } },
+  put: { key: "E", text: "放在這一格", run: putDown },
+  swap: { key: "Q", text: "換一種", run: nextToPlace },
+  stop: { key: "B", text: "結束建造", run: () => { hand = null; } },
+  depart: { key: "G", text: "啟程", run: depart },
+  visit: { key: "G", text: "飄到遺跡", run: () => { const ground = ruinNear(); if (ground) player.flyTo(ground, ground.entry); } },
+  rune: { key: "R", text: "觸碰符文", run: () => { const rune = runeHere(); if (rune) touchRune(rune); } },
 };
 let wasLost = false, lastY = 0;
 function choose() {
-  const rune = runeHere();
-  let next = null;
-  if (free.on || player.back) next = null;
-  else if (player.lost) next = ACTS.lost;
-  else if (rune && hologram.open) next = ACTS.close;
-  else if (rune) next = ACTS.rune;
-  else if (player.place !== home) next = ACTS.lost;
-  else if (player.grounded && ruinNear()) next = ACTS.visit;
-  if (next !== act) {
-    act = next;
-    ui.act.hidden = !act;
-    if (act) ui.act.firstChild.textContent = act.text;
+  const rune = runeHere(), list = [], { place } = player, { spots } = place;
+  if (free.on || player.back) list.length = 0;
+  else if (player.lost) list.push(ACTS.back);
+  else if (hand) list.push(...(cell && itemsToPlace().find((i) => i.item === hand)?.ok ? [ACTS.put] : []), ...(itemsToPlace().length > 1 ? [ACTS.swap] : []), ACTS.stop);
+  else {
+    if (place === home && rune) {
+      if (game.state.amber.ripe) list.push(ACTS.pick);
+      if (game.canFeed()) list.push(ACTS.feed);
+    }
+    if (beside(spots?.forge)) list.push(ACTS.forge);
+    else if (beside(spots?.chest) && !game.state.opened[place.key]) list.push(ACTS.chest);
+    if (rune) list.push(hologram.open ? ACTS.close : ACTS.rune);
+    if (prey) list.push(ACTS.hook);
+    if (place === home && player.grounded && firstToPlace()) list.push(ACTS.build);
+    if (place !== home) list.push(ACTS.back);
+    else if (docked) list.push(ACTS.depart);
+    else if (player.grounded && ruinNear()) list.push(ACTS.visit);
   }
+  hud.acts(list);
+  hud.build(hand ? itemsToPlace() : null, hand);
   if (free.on) return;
   if (player.lost && !wasLost) say("腳下什麼都沒有，正慢慢往下掉。", 0, 6000);
   wasLost = player.lost;
@@ -618,12 +768,19 @@ function advance(dt) {
   near = player.place === home && !player.back ? smoothstep(4.6 - Math.hypot(player.at.x - TREE.x, player.at.z - TREE.z), 0, 1.4) : 0;
   home.update(clock, dt, near, hologram.kind === "voice" ? hologram.shown : 0);
   hologram.update(clock, dt);
+  garden.update(clock, dt);
+  live(dt);
   choose();
   notice();
 }
 
 function draw(dt) {
   moveCamera(dt);
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(ahead);
+  lookForPrey();
+  cell = garden.aim(hand, camera.position, ahead);
+  ui.aim.hidden = free.on || hud.busy || !(document.pointerLockElement || firstPerson || hand);
   paint(camera, free.on ? camera.position : player.world, dt);
 }
 // 從這個鏡頭畫一張。影子只算 middle 附近
@@ -698,14 +855,15 @@ renderer.setAnimationLoop((now) => {
   if (++frame % 3 === 0) buildStep(s);
   if (frame % 60 === 0) clean(s);
   draw(dt);
+  keep(now);
   watchSpeed(dt);
 });
 
 dispatchEvent(new Event("checkscene"));
 veil.style.opacity = 0;
 message.style.opacity = 0;
-say("你在一片星海中醒來。", 1500, 6500);
+say(game.state.s ? "歡迎回來。" : "你在一片星海中醒來。", 1500, 6500);
 sayTimers.push(setTimeout(() => say(weak ? "拖曳看四周，按住「前進」走動" : "點一下畫面，用滑鼠看四周。WASD 走動，Space 跳，V 切換第一人稱", 0, 7000), 8000));
 
 // 測試用：在主控台查看或快轉
-window.drift2 = { get state() { return { s, clock, place: player.place === home ? "home" : player.place.key, at: player.at.toArray(), world: player.world.toArray(), grounded: player.grounded, docked: docked?.key, things: [...things.keys()], quality: { ...quality }, info: { ...renderer.info.render } }; }, look, player, home, camera, renderer, travel, things, grounds, keys, free, skip: (seconds) => { for (let i = 0; i < seconds * 30; i++) { advance(1 / 30); buildStep(s); } clean(s); draw(1 / 30); } };
+window.drift2 = { get state() { return { s, clock, place: player.place === home ? "home" : player.place.key, at: player.at.toArray(), world: player.world.toArray(), grounded: player.grounded, docked: docked?.key, things: [...things.keys()], quality: { ...quality }, info: { ...renderer.info.render } }; }, look, player, home, camera, renderer, travel, things, grounds, keys, free, game, garden, hook, hud, throwHook, putDown, setS: (at) => { s = at; docked = null; setHome(); }, get prey() { return prey; }, get hand() { return hand; }, get cell() { return cell; }, skip: (seconds) => { for (let i = 0; i < seconds * 30; i++) { advance(1 / 30); buildStep(s); } clean(s); draw(1 / 30); } };

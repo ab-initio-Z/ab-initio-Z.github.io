@@ -266,6 +266,7 @@ function room(from, way, far) {
   return far;
 }
 
+const decks = []; // 玩家鋪出去的地基，由 garden.js 填
 const hasUpper = (x, rz) => x > -3.25 && x < (rz > -0.6 ? 0.53 : -0.49) && rz > -2.2 && rz < 2.55;
 // 腳下最高的地面；踩空是 null。feet 是腳的高度，只算腳下和膝蓋以內的
 function groundAt(x, z, feet) {
@@ -281,6 +282,7 @@ function groundAt(x, z, feet) {
     if (x > -0.45 && x < 0.5 && rz > -3.6 && rz < -0.4) try_(DECK + THREE.MathUtils.clamp((rz + 3.6) / 2.9, 0, 1) * (UPPER - DECK));
     if (hasUpper(x, rz)) try_(UPPER);
   }
+  for (const d of decks) if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) try_(DECK);
   return best;
 }
 // 頭頂上的地板底面；頭上沒有東西是無限高
@@ -312,7 +314,7 @@ export function createHome() {
 
   let shown = 0;
   return {
-    group, walls, groundAt, ceilingAt, room, lights: [treeLight, lantern],
+    group, walls, decks, groundAt, ceilingAt, room, lights: [treeLight, lantern],
     // near：旅人離樹多近，1 是就在旁邊。dim：放出全息影像時是 1，樹光暗下來，影像才看得清楚
     update(t, dt, near, dim) {
       wind.value = t;
