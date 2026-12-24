@@ -71,9 +71,9 @@ function setLight(space) {
 
 // 太空光線的太陽固定在一邊；平常的光跟著鏡頭走，哪一面都看得清楚
 const sunAt = new THREE.Vector3();
-function moveSun() {
+function moveSun(from = camera) {
   if (state.space) sunAt.set(-0.8, 0.35, 0.5).normalize();
-  else sunAt.set(-0.6, 0.75, 1).applyQuaternion(camera.quaternion).normalize();
+  else sunAt.set(-0.6, 0.75, 1).applyQuaternion(from.quaternion).normalize();
   sun.position.copy(sunAt).multiplyScalar(land.shape.radius * 4);
 }
 
@@ -807,3 +807,29 @@ renderer.setAnimationLoop((time) => {
   mark.visible = state.chosen.length > 0;
   renderer.render(scene, camera);
 });
+
+// ---------- 場景檢測（check/） ----------
+
+globalThis.checkScene = {
+  renderer, scene, camera, skip: [ring, mark, ...sky.group.children.filter((part) => part !== sky.sea)], why: "單顆星球沒有霧",
+  draw(from) {
+    ring.visible = mark.visible = false;
+    moveSun(from);
+    renderer.render(scene, from);
+  },
+  land() {
+    refresh();
+    const wet = land.hasSea(), level = wet ? land.seaRadius() : land.shape.radius;
+    const wetNear = (p) => { // 往四個方向各走 1.5 公尺，有沒有碰到海
+      const d = p.clone().normalize();
+      lay(d);
+      return p.length() < level + 1.5 && [0, 1, 2, 3].some((n) => land.radiusAt(around(d, 1.5 / land.shape.radius, n * TAU / 4)) < level);
+    };
+    return {
+      mesh: land.mesh, out: true, base: level, floor: wet ? level - 0.3 : 0, sea: wet ? level : -Infinity, size: land.shape.radius, from: wet ? "岸邊" : "低地",
+      shore: wet ? wetNear : (p) => p.length() < level + 0.2,
+      items: props.items.map((i) => ({ kind: i.kind, at: props.place(i).position.clone(), radius: KINDS[i.kind].radius * i.size })),
+    };
+  },
+};
+dispatchEvent(new Event("checkscene"));

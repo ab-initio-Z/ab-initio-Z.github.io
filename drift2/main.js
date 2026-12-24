@@ -529,18 +529,61 @@ function advance(dt) {
 
 function draw(dt) {
   moveCamera(dt);
-  const middle = free.on ? camera.position : player.world;
+  paint(camera, free.on ? camera.position : player.world, dt);
+}
+// 從這個鏡頭畫一張。影子只算 middle 附近
+function paint(from, middle, dt) {
   aimSun(middle);
-  setDark(darknessAt(-camera.position.z));
+  setDark(darknessAt(-from.position.z));
   spinHole(clock);
-  sky.group.position.copy(camera.position);
+  sky.group.position.copy(from.position);
   const p = plane.uniforms;
   plane.mesh.position.set(home.group.position.x, 0, home.group.position.z);
   p.uHome.value.set(home.group.position.x, home.group.position.z);
-  p.uAway.value += (clamp(-Math.min(player.world.y, camera.position.y) / 14, 0, 1) - p.uAway.value) * ease(1.6, dt);
+  p.uAway.value += (clamp(-Math.min(player.world.y, from.position.y) / 14, 0, 1) - p.uAway.value) * ease(1.6, dt);
   p.uPierce.value.z += dt;
-  post.render(scene, camera, quality.full);
+  post.render(scene, from, quality.full);
 }
+
+/* ---------- 場景檢測（check/）：量離漂浮物最近的地標，沿著路線在三個地方各看一次 ---------- */
+
+const SIGHTS = { // 名稱、提早幾公尺注意到（和 NOTES 相同）、快到時還有幾公尺（要遠到看得見整個地標）
+  island: ["碎片島嶼", 150, 60], ring: ["外星遺跡：巨環", 330, 240], ruin: ["外星遺跡：哥德城", 300, 150],
+};
+// 旅人站的地方：快到時在最前面，離開後在最後面，才不會被漂浮物自己的樹和屋子擋住
+const BOW = new THREE.Vector3(3.1, DECK, -4.6), STERN = new THREE.Vector3(1.4, DECK, 8);
+const sight = () => [...things.values()].filter((t) => SIGHTS[t.kind]).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
+globalThis.checkScene = {
+  renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上的路請自己走一遍",
+  get part() { return SIGHTS[sight()?.kind]?.[0]; },
+  get skip() { return [sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
+  draw: (from) => paint(from, from === camera && !free.on ? player.world : from.position, 0),
+  around() {
+    const place = sight();
+    if (!place) return { error: "附近沒有地標。用「前往」到碎片島嶼、巨環或哥德城，再測一次。" };
+    const [, early, soon] = SIGHTS[place.kind], shown = player.group.visible;
+    player.group.visible = false; // 旅人留在原地，只移動漂浮物
+    this.done = () => {
+      player.group.visible = shown;
+      setHome();
+    };
+    return {
+      group: place.group, base: 0, floor: -Infinity, whole: true, sides: [["剛看到", 0, -early], ["快到時", 0, -soon], ["離開後", 0, soon]],
+      eye(way, { center }) { // 旅人站在漂浮物上，鏡頭在背後 7 公尺，被屋子或樹擋住就靠近一點
+        const { position, yaw } = poseAt(place.s + way.z), { group } = home;
+        group.position.copy(position);
+        group.rotation.set(0, yaw, 0);
+        group.updateMatrixWorld(true);
+        const at = (way.z < 0 ? BOW : STERN).clone();
+        at.y += 1.5;
+        const back = group.localToWorld(at.clone()).sub(center).setY(0).normalize();
+        back.y = 0.1;
+        const far = home.room(at, back.clone().applyQuaternion(group.quaternion.clone().invert()), 7);
+        return group.localToWorld(at).addScaledVector(back, far);
+      },
+    };
+  },
+};
 
 /* ---------- 開場 ---------- */
 
@@ -563,6 +606,7 @@ renderer.setAnimationLoop((now) => {
   watchSpeed(dt);
 });
 
+dispatchEvent(new Event("checkscene"));
 veil.style.opacity = 0;
 message.style.opacity = 0;
 say("你在一片星海中醒來。", 1500, 6500);

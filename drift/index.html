@@ -4,55 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>星海漂流</title>
-  <script src="../fresh.js?v=1ccb6877" async></script>
-  <link rel="stylesheet" href="drift.css?v=1ccb6877">
-  <!-- data-with：也會用到 shard/ 的模組（星球殘骸） -->
-  <script type="importmap" data-with="shard">
+  <script src="../fresh.js?v=ff3e6aed" async></script>
+  <link rel="stylesheet" href="drift.css?v=ff3e6aed">
+  <!-- data-with：也會用到 check/（場景檢測）和 shard/（星球殘骸）的模組 -->
+  <script type="importmap" data-with="check shard">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
         "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.0/build/index.module.js",
-        "./blackhole.js": "./blackhole.js?v=1ccb6877",
-        "./footing.js": "./footing.js?v=1ccb6877",
-        "./galaxy-paint.js": "./galaxy-paint.js?v=1ccb6877",
-        "./galaxy.js": "./galaxy.js?v=1ccb6877",
-        "./lift.js": "./lift.js?v=1ccb6877",
-        "./main.js": "./main.js?v=1ccb6877",
-        "./models/alive.js": "./models/alive.js?v=1ccb6877",
-        "./models/asteroid-v6-data.js": "./models/asteroid-v6-data.js?v=1ccb6877",
-        "./models/asteroid-v6.js": "./models/asteroid-v6.js?v=1ccb6877",
-        "./models/asteroid.js": "./models/asteroid.js?v=1ccb6877",
-        "./models/belt.js": "./models/belt.js?v=1ccb6877",
-        "./models/creatures.js": "./models/creatures.js?v=1ccb6877",
-        "./models/debris.js": "./models/debris.js?v=1ccb6877",
-        "./models/gothic-ruin-data.js": "./models/gothic-ruin-data.js?v=1ccb6877",
-        "./models/gothic-ruin.js": "./models/gothic-ruin.js?v=1ccb6877",
-        "./models/island.js": "./models/island.js?v=1ccb6877",
-        "./models/kit.js": "./models/kit.js?v=1ccb6877",
-        "./models/raft.js": "./models/raft.js?v=1ccb6877",
-        "./models/reef.js": "./models/reef.js?v=1ccb6877",
-        "./models/ruin.js": "./models/ruin.js?v=1ccb6877",
-        "./models/shard.js": "./models/shard.js?v=1ccb6877",
-        "./models/surface.js": "./models/surface.js?v=1ccb6877",
-        "./models/traveler.js": "./models/traveler.js?v=1ccb6877",
-        "./observer.js": "./observer.js?v=1ccb6877",
-        "./post.js": "./post.js?v=1ccb6877",
-        "./raytrace.js": "./raytrace.js?v=1ccb6877",
-        "./shadow.js": "./shadow.js?v=1ccb6877",
-        "./sky.js": "./sky.js?v=1ccb6877",
-        "./things.js": "./things.js?v=1ccb6877",
-        "./walker.js": "./walker.js?v=1ccb6877",
-        "./zones.js": "./zones.js?v=1ccb6877",
-        "../shard/kinds.js": "../shard/kinds.js?v=1ccb6877",
-        "../shard/main.js": "../shard/main.js?v=1ccb6877",
-        "../shard/placing.js": "../shard/placing.js?v=1ccb6877",
-        "../shard/props.js": "../shard/props.js?v=1ccb6877",
-        "../shard/styles.js": "../shard/styles.js?v=1ccb6877",
-        "../shard/terrain.js": "../shard/terrain.js?v=1ccb6877"
+        "../check/check.js": "../check/check.js?v=ff3e6aed",
+        "../check/picture.js": "../check/picture.js?v=ff3e6aed",
+        "../check/rules.js": "../check/rules.js?v=ff3e6aed",
+        "../check/scene.js": "../check/scene.js?v=ff3e6aed",
+        "./blackhole.js": "./blackhole.js?v=ff3e6aed",
+        "./footing.js": "./footing.js?v=ff3e6aed",
+        "./galaxy-paint.js": "./galaxy-paint.js?v=ff3e6aed",
+        "./galaxy.js": "./galaxy.js?v=ff3e6aed",
+        "./lift.js": "./lift.js?v=ff3e6aed",
+        "./main.js": "./main.js?v=ff3e6aed",
+        "./models/alive.js": "./models/alive.js?v=ff3e6aed",
+        "./models/asteroid-v6-data.js": "./models/asteroid-v6-data.js?v=ff3e6aed",
+        "./models/asteroid-v6.js": "./models/asteroid-v6.js?v=ff3e6aed",
+        "./models/asteroid.js": "./models/asteroid.js?v=ff3e6aed",
+        "./models/belt.js": "./models/belt.js?v=ff3e6aed",
+        "./models/creatures.js": "./models/creatures.js?v=ff3e6aed",
+        "./models/debris.js": "./models/debris.js?v=ff3e6aed",
+        "./models/gothic-ruin-data.js": "./models/gothic-ruin-data.js?v=ff3e6aed",
+        "./models/gothic-ruin.js": "./models/gothic-ruin.js?v=ff3e6aed",
+        "./models/island.js": "./models/island.js?v=ff3e6aed",
+        "./models/kit.js": "./models/kit.js?v=ff3e6aed",
+        "./models/raft.js": "./models/raft.js?v=ff3e6aed",
+        "./models/reef.js": "./models/reef.js?v=ff3e6aed",
+        "./models/ruin.js": "./models/ruin.js?v=ff3e6aed",
+        "./models/shard.js": "./models/shard.js?v=ff3e6aed",
+        "./models/surface.js": "./models/surface.js?v=ff3e6aed",
+        "./models/traveler.js": "./models/traveler.js?v=ff3e6aed",
+        "./observer.js": "./observer.js?v=ff3e6aed",
+        "./post.js": "./post.js?v=ff3e6aed",
+        "./raytrace.js": "./raytrace.js?v=ff3e6aed",
+        "./shadow.js": "./shadow.js?v=ff3e6aed",
+        "./sky.js": "./sky.js?v=ff3e6aed",
+        "./things.js": "./things.js?v=ff3e6aed",
+        "./walker.js": "./walker.js?v=ff3e6aed",
+        "./zones.js": "./zones.js?v=ff3e6aed",
+        "../shard/kinds.js": "../shard/kinds.js?v=ff3e6aed",
+        "../shard/main.js": "../shard/main.js?v=ff3e6aed",
+        "../shard/placing.js": "../shard/placing.js?v=ff3e6aed",
+        "../shard/props.js": "../shard/props.js?v=ff3e6aed",
+        "../shard/styles.js": "../shard/styles.js?v=ff3e6aed",
+        "../shard/terrain.js": "../shard/terrain.js?v=ff3e6aed"
       }
     }
   </script>
+  <script type="module" src="../check/check.js?v=ff3e6aed"></script>
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -60,7 +65,10 @@
   <p id="message" role="status">載入中…</p>
 
   <nav id="bar">
-    <a class="button quiet" href="../">草稿列表</a>
+    <div id="start">
+      <a class="button quiet" href="../">草稿列表</a>
+      <button class="button quiet" type="button" data-check="scene" hidden>場景檢測</button>
+    </div>
     <div id="modes">
       <button class="button quiet" id="person" type="button" aria-keyshortcuts="V">第一人稱</button>
       <button class="button quiet" id="full" type="button" hidden>全螢幕</button>
@@ -101,6 +109,6 @@
       document.getElementById("message").textContent = "場景無法載入，請檢查網路，或換一個瀏覽器試試。";
     }, true);
   </script>
-  <script type="module" src="main.js?v=1ccb6877"></script>
+  <script type="module" src="main.js?v=ff3e6aed"></script>
 </body>
 </html>

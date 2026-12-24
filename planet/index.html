@@ -4,42 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>星球設計</title>
-  <script src="../fresh.js?v=1ccb6877" async></script>
-  <link rel="stylesheet" href="planet.css?v=1ccb6877">
+  <script src="../fresh.js?v=ff3e6aed" async></script>
+  <link rel="stylesheet" href="planet.css?v=ff3e6aed">
   <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
-  <script type="importmap" data-with="drift/models">
+  <script type="importmap" data-with="check drift/models">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../drift/models/alive.js": "../drift/models/alive.js?v=1ccb6877",
-        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=1ccb6877",
-        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=1ccb6877",
-        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=1ccb6877",
-        "../drift/models/belt.js": "../drift/models/belt.js?v=1ccb6877",
-        "../drift/models/creatures.js": "../drift/models/creatures.js?v=1ccb6877",
-        "../drift/models/debris.js": "../drift/models/debris.js?v=1ccb6877",
-        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=1ccb6877",
-        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=1ccb6877",
-        "../drift/models/island.js": "../drift/models/island.js?v=1ccb6877",
-        "../drift/models/kit.js": "../drift/models/kit.js?v=1ccb6877",
-        "../drift/models/raft.js": "../drift/models/raft.js?v=1ccb6877",
-        "../drift/models/reef.js": "../drift/models/reef.js?v=1ccb6877",
-        "../drift/models/ruin.js": "../drift/models/ruin.js?v=1ccb6877",
-        "../drift/models/shard.js": "../drift/models/shard.js?v=1ccb6877",
-        "../drift/models/surface.js": "../drift/models/surface.js?v=1ccb6877",
-        "../drift/models/traveler.js": "../drift/models/traveler.js?v=1ccb6877",
-        "./color.js": "./color.js?v=1ccb6877",
-        "./kinds.js": "./kinds.js?v=1ccb6877",
-        "./look.js": "./look.js?v=1ccb6877",
-        "./main.js": "./main.js?v=1ccb6877",
-        "./models.js": "./models.js?v=1ccb6877",
-        "./picker.js": "./picker.js?v=1ccb6877",
-        "./props.js": "./props.js?v=1ccb6877",
-        "./terrain.js": "./terrain.js?v=1ccb6877"
+        "../check/check.js": "../check/check.js?v=ff3e6aed",
+        "../check/picture.js": "../check/picture.js?v=ff3e6aed",
+        "../check/rules.js": "../check/rules.js?v=ff3e6aed",
+        "../check/scene.js": "../check/scene.js?v=ff3e6aed",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=ff3e6aed",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=ff3e6aed",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=ff3e6aed",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=ff3e6aed",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=ff3e6aed",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=ff3e6aed",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=ff3e6aed",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=ff3e6aed",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=ff3e6aed",
+        "../drift/models/island.js": "../drift/models/island.js?v=ff3e6aed",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=ff3e6aed",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=ff3e6aed",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=ff3e6aed",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=ff3e6aed",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=ff3e6aed",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=ff3e6aed",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=ff3e6aed",
+        "./color.js": "./color.js?v=ff3e6aed",
+        "./kinds.js": "./kinds.js?v=ff3e6aed",
+        "./look.js": "./look.js?v=ff3e6aed",
+        "./main.js": "./main.js?v=ff3e6aed",
+        "./models.js": "./models.js?v=ff3e6aed",
+        "./picker.js": "./picker.js?v=ff3e6aed",
+        "./props.js": "./props.js?v=ff3e6aed",
+        "./terrain.js": "./terrain.js?v=ff3e6aed"
       }
     }
   </script>
+  <script type="module" src="../check/check.js?v=ff3e6aed"></script>
 </head>
 <body>
   <main id="stage">
@@ -58,6 +63,7 @@
       <div class="row">
         <button id="undo" type="button" title="Ctrl+Z">復原</button>
         <button id="redo" type="button" title="Ctrl+Y">重做</button>
+        <button type="button" data-check="scene" hidden>場景檢測</button>
       </div>
       <div id="tabs" role="tablist" aria-label="設計分類">
         <button id="tab-shape" type="button" role="tab" aria-controls="page-shape" aria-selected="true">捏塑</button>
@@ -149,6 +155,6 @@
       </section>
     </div>
   </aside>
-  <script type="module" src="main.js?v=1ccb6877"></script>
+  <script type="module" src="main.js?v=ff3e6aed"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>模型預覽</title>
-  <script src="../../fresh.js?v=1ccb6877" async></script>
+  <script src="../../fresh.js?v=ff3e6aed" async></script>
   <style>
     body { margin: 0; overflow: hidden; background: #123c50; color: #fff; font: 16px/1.5 system-ui, "Microsoft JhengHei", sans-serif; }
     canvas { display: block; }
@@ -12,56 +12,62 @@
     select, button { min-height: 44px; padding: 0 16px; font: inherit; border: 1px solid #6b8a98; border-radius: 8px; background: #0b2733; color: #fff; }
     #info { padding: 8px 12px; border-radius: 8px; background: #0b2733; }
   </style>
-  <script type="importmap" data-with="shard">
+  <script type="importmap" data-with="check shard">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../blackhole.js": "../blackhole.js?v=1ccb6877",
-        "../footing.js": "../footing.js?v=1ccb6877",
-        "../galaxy-paint.js": "../galaxy-paint.js?v=1ccb6877",
-        "../galaxy.js": "../galaxy.js?v=1ccb6877",
-        "../lift.js": "../lift.js?v=1ccb6877",
-        "../main.js": "../main.js?v=1ccb6877",
-        "./alive.js": "./alive.js?v=1ccb6877",
-        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=1ccb6877",
-        "./asteroid-v6.js": "./asteroid-v6.js?v=1ccb6877",
-        "./asteroid.js": "./asteroid.js?v=1ccb6877",
-        "./belt.js": "./belt.js?v=1ccb6877",
-        "./creatures.js": "./creatures.js?v=1ccb6877",
-        "./debris.js": "./debris.js?v=1ccb6877",
-        "./gothic-ruin-data.js": "./gothic-ruin-data.js?v=1ccb6877",
-        "./gothic-ruin.js": "./gothic-ruin.js?v=1ccb6877",
-        "./island.js": "./island.js?v=1ccb6877",
-        "./kit.js": "./kit.js?v=1ccb6877",
-        "./raft.js": "./raft.js?v=1ccb6877",
-        "./reef.js": "./reef.js?v=1ccb6877",
-        "./ruin.js": "./ruin.js?v=1ccb6877",
-        "./shard.js": "./shard.js?v=1ccb6877",
-        "./surface.js": "./surface.js?v=1ccb6877",
-        "./traveler.js": "./traveler.js?v=1ccb6877",
-        "../observer.js": "../observer.js?v=1ccb6877",
-        "../post.js": "../post.js?v=1ccb6877",
-        "../raytrace.js": "../raytrace.js?v=1ccb6877",
-        "../shadow.js": "../shadow.js?v=1ccb6877",
-        "../sky.js": "../sky.js?v=1ccb6877",
-        "../things.js": "../things.js?v=1ccb6877",
-        "../walker.js": "../walker.js?v=1ccb6877",
-        "../zones.js": "../zones.js?v=1ccb6877",
-        "../../shard/kinds.js": "../../shard/kinds.js?v=1ccb6877",
-        "../../shard/main.js": "../../shard/main.js?v=1ccb6877",
-        "../../shard/placing.js": "../../shard/placing.js?v=1ccb6877",
-        "../../shard/props.js": "../../shard/props.js?v=1ccb6877",
-        "../../shard/styles.js": "../../shard/styles.js?v=1ccb6877",
-        "../../shard/terrain.js": "../../shard/terrain.js?v=1ccb6877"
+        "../../check/check.js": "../../check/check.js?v=ff3e6aed",
+        "../../check/picture.js": "../../check/picture.js?v=ff3e6aed",
+        "../../check/rules.js": "../../check/rules.js?v=ff3e6aed",
+        "../../check/scene.js": "../../check/scene.js?v=ff3e6aed",
+        "../blackhole.js": "../blackhole.js?v=ff3e6aed",
+        "../footing.js": "../footing.js?v=ff3e6aed",
+        "../galaxy-paint.js": "../galaxy-paint.js?v=ff3e6aed",
+        "../galaxy.js": "../galaxy.js?v=ff3e6aed",
+        "../lift.js": "../lift.js?v=ff3e6aed",
+        "../main.js": "../main.js?v=ff3e6aed",
+        "./alive.js": "./alive.js?v=ff3e6aed",
+        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=ff3e6aed",
+        "./asteroid-v6.js": "./asteroid-v6.js?v=ff3e6aed",
+        "./asteroid.js": "./asteroid.js?v=ff3e6aed",
+        "./belt.js": "./belt.js?v=ff3e6aed",
+        "./creatures.js": "./creatures.js?v=ff3e6aed",
+        "./debris.js": "./debris.js?v=ff3e6aed",
+        "./gothic-ruin-data.js": "./gothic-ruin-data.js?v=ff3e6aed",
+        "./gothic-ruin.js": "./gothic-ruin.js?v=ff3e6aed",
+        "./island.js": "./island.js?v=ff3e6aed",
+        "./kit.js": "./kit.js?v=ff3e6aed",
+        "./raft.js": "./raft.js?v=ff3e6aed",
+        "./reef.js": "./reef.js?v=ff3e6aed",
+        "./ruin.js": "./ruin.js?v=ff3e6aed",
+        "./shard.js": "./shard.js?v=ff3e6aed",
+        "./surface.js": "./surface.js?v=ff3e6aed",
+        "./traveler.js": "./traveler.js?v=ff3e6aed",
+        "../observer.js": "../observer.js?v=ff3e6aed",
+        "../post.js": "../post.js?v=ff3e6aed",
+        "../raytrace.js": "../raytrace.js?v=ff3e6aed",
+        "../shadow.js": "../shadow.js?v=ff3e6aed",
+        "../sky.js": "../sky.js?v=ff3e6aed",
+        "../things.js": "../things.js?v=ff3e6aed",
+        "../walker.js": "../walker.js?v=ff3e6aed",
+        "../zones.js": "../zones.js?v=ff3e6aed",
+        "../../shard/kinds.js": "../../shard/kinds.js?v=ff3e6aed",
+        "../../shard/main.js": "../../shard/main.js?v=ff3e6aed",
+        "../../shard/placing.js": "../../shard/placing.js?v=ff3e6aed",
+        "../../shard/props.js": "../../shard/props.js?v=ff3e6aed",
+        "../../shard/styles.js": "../../shard/styles.js?v=ff3e6aed",
+        "../../shard/terrain.js": "../../shard/terrain.js?v=ff3e6aed"
       }
     }
   </script>
+  <script type="module" src="../../check/check.js?v=ff3e6aed"></script>
 </head>
 <body>
   <div id="bar">
     <select id="model" aria-label="模型"></select>
     <button id="next" type="button">換一個隨機樣子</button>
+    <button type="button" data-check="scene" hidden>場景檢測</button>
     <span id="info" role="status">載入中…</span>
   </div>
   <script type="module">
@@ -134,6 +140,7 @@
           draws++;
           if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.count ?? 1);
         });
+        dispatchEvent(new Event("checkscene"));
         $("info").textContent = `${Math.round(triangles)} 三角形｜${draws} 次繪製｜寬 ${size.x.toFixed(1)}　水面上高 ${box.max.y.toFixed(1)}`;
       } catch (e) {
         $("info").textContent = `讀不到 ${name}：${e.message}`;
@@ -150,6 +157,20 @@
     };
     addEventListener("resize", resize);
     resize();
+    // 場景檢測（check/）：從四面看這個模型
+    globalThis.checkScene = {
+      renderer, scene, camera, skip: [sea], only: ["palette"], why: "單一模型沒有遠近和路線，預覽的背景和光線也和遊戲裡不同。輪廓請看上面四張小圖",
+      get part() { return name; },
+      draw: (from) => renderer.render(scene, from),
+      around() {
+        if (!thing) return { error: "模型還沒載入，等一下再測一次。" };
+        const { min, max } = new THREE.Box3().setFromObject(thing.group), base = max.y > 0 ? Math.max(min.y, 0) : min.y;
+        return {
+          group: thing.group, base, floor: base - 0.1, sides: [["正面", 0, -1], ["左側", 1, 0], ["右側", -1, 0], ["背面", 0, 1]],
+          eye: (way, { center, radius }) => center.clone().addScaledVector(way, radius * 2.3).setY(base + radius * 0.4),
+        };
+      },
+    };
     load();
     renderer.setAnimationLoop((now) => {
       time.value = now / 1000;

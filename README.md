@@ -19,7 +19,8 @@ node tools/version.mjs
 1. 建一個資料夾，例如 `my-game/`，裡面放 `index.html`
 2. 在根目錄的 `index.html` 加一行連結
 3. 在新頁面的 `<head>` 加上 `<script src="../fresh.js" async></script>`，再執行 `node tools/version.mjs`
-4. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
+4. 加上場景檢測，做法見下面的「場景檢測」
+5. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
 
 用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理，多個資料夾用空格隔開（例子見 `block/index.html`）。
 
@@ -68,5 +69,40 @@ node tools/version.mjs
 - `main.js`：畫面、操作、復原、存檔與匯出
 - **放進星海漂流**：按「存成檔案」，把下載的檔案改名蓋掉 `drift/models/shard.json`。位置在 `drift/main.js` 的 `SHARD`，亮度和高度在 `drift/models/shard.js` 開頭
 - 調色工具和版面沿用 `planet/` 與 `block/block.css`，改這兩處時這一頁也要看過
+
+## 場景檢測（`check/`）
+
+每一頁都有「場景檢測」按鈕，也可以按 `C`。它檢查場景有沒有達到場景設計的要求：能量的由程式量，其他的由人看過再選，最後可以把結果複製到開發日誌。結果只存在自己的瀏覽器裡。
+
+- `rules.js`：要求、標準和建議的做法。**要調整標準，改開頭的 `LIMITS`**；要新增一項用眼睛看的，在 `HAND` 加一筆
+- `picture.js`：量畫面，例如輪廓、天際線、顏色
+- `scene.js`：量 3D 場景，例如哪裡看得到地標、最高的地方走不走得到
+- `check.js`：面板、紀錄與複製結果
+
+`game-zero` 用的是合成一個檔案的版本。改過 `check/` 後，執行 `node tools/check-one-file.mjs ../game-zero/check.js` 更新它。
+
+標準裡只有「縮到十分之一」來自場景設計的筆記，其他數字是起點，用過覺得太嚴或太鬆就改。
+
+### 加到新的草稿
+
+1. `<script type="importmap">` 的 `data-with` 加上 `check`（沒有 importmap 就加一個，例子見 `snake/index.html`）
+2. `<head>` 加上 `<script type="module" src="../check/check.js"></script>`
+3. 放一顆按鈕：`<button type="button" data-check="scene" hidden>場景檢測</button>`。平面的畫布把 `scene` 改成 `flat`，到這裡就完成了
+4. 3D 場景還要在程式最後準備好 `checkScene`，再通知一聲：
+
+```js
+globalThis.checkScene = {
+  renderer, scene, camera,
+  skip: [天空, 海],             // 不算在輪廓裡的東西
+  why: "這一頁為什麼有些不量",
+  draw(from) { /* 用 from 這個鏡頭畫一張 */ },
+  around() { /* 或 land()，見下面 */ },
+};
+dispatchEvent(new Event("checkscene"));
+```
+
+- `around()`：從幾個位置看同一樣東西。例子見 `drift/main.js`、`drift2/main.js`、`drift/models/preview.html`
+- `land()`：可以走的地形，會多量走不走得到。例子見 `block/main.js`、`shard/main.js`、`planet/main.js`
+- 同一頁有好幾樣東西時，加上 `get part() { return 名稱; }`，結果會分開記
 
 **這個專案和網站都是公開的**，不要放密碼、金鑰，或還不想公開的內容。正式開發在私人的 `game-zero`。

@@ -849,3 +849,24 @@ renderer.setAnimationLoop((time) => {
   mark.userData.draw(state.chosen.map((i) => ({ x: i.x, z: i.z, size: KINDS[i.kind].radius * i.size })));
   renderer.render(scene, camera);
 });
+
+// ---------- 場景檢測（check/） ----------
+
+globalThis.checkScene = {
+  renderer, scene, camera, skip: [land.sea, ring, mark], why: "單塊地形沒有霧",
+  draw(from) {
+    ring.visible = mark.visible = false;
+    renderer.render(scene, from);
+  },
+  land() {
+    refresh();
+    const { side: S, sea } = land.shape, water = land.shape.water && land.heights.some((h) => h < sea), level = water ? sea * S : 0, far = 1.5 / S;
+    const around = (p) => [[far, 0], [-far, 0], [0, far], [0, -far]].map(([x, z]) => [p.x / S + x, p.z / S + z]);
+    return {
+      mesh: land.mesh, out: false, base: level, floor: level - 0.2, sea: water ? level : -Infinity, size: S, from: water ? "岸邊" : "邊緣",
+      shore: (p) => p.y < level + (water ? 1.5 : Infinity) && around(p).some(([x, z]) => (water ? land.heightAt(x, z) < sea : !land.inside(x, z))), // 旁邊是水，或是地塊的邊緣
+      items: props.items.map((i) => ({ kind: i.kind, at: props.place(i).position.clone(), radius: KINDS[i.kind].radius * i.size })),
+    };
+  },
+};
+dispatchEvent(new Event("checkscene"));

@@ -102,6 +102,8 @@ html, body {
   pointer-events: none;
 }
 
+#start { display: flex; flex-wrap: wrap; gap: 8px; }
+
 #modes {
   display: flex;
   flex-wrap: wrap;
@@ -135,7 +137,11 @@ html, body {
   pointer-events: none;
 }
 
-/* 太窄時按鈕會換行，蓋到拍照的進度 */
+/* 太窄時左邊的按鈕疊成一行，右邊才不會換行，蓋到拍照的進度 */
+@media (max-width: 780px) {
+  #start { flex-direction: column; }
+}
+/* 全螢幕按鈕也一樣放不下 */
 @media (max-width: 660px) {
   #full { display: none; }
 }

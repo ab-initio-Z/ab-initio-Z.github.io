@@ -628,6 +628,17 @@ function advance(dt) {
   for (const thing of things.values()) thing.update(t);
 }
 
+// 從這個鏡頭畫一張。影子只算 middle 附近
+function draw(from, middle) {
+  aimSun(middle);
+  enterZone(from.position);
+  dome.position.copy(from.position);
+  dome.material.uniforms.uUnder.value = from.position.y < 0 ? 1 : 0;
+  water.position.set(from.position.x, 0, from.position.z);
+  water.material.uniforms.uBoat.value.set(boat.position.x, boat.position.z);
+  post.render(scene, from, quality.full);
+}
+
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
@@ -636,19 +647,33 @@ renderer.setAnimationLoop((now) => {
   if (!ray.busy) advance(dt); // 準備光線追蹤時先定格
   look(dt);
 
-  // 影子只算鏡頭附近
-  const middle = observer.active ? camera.position : walker.position;
-  aimSun(middle);
-
   spinHole(time.value);
-  enterZone(camera.position);
-  dome.position.copy(camera.position);
-  dome.material.uniforms.uUnder.value = camera.position.y < 0 ? 1 : 0;
-  water.position.set(camera.position.x, 0, camera.position.z);
-  water.material.uniforms.uBoat.value.set(boat.position.x, boat.position.z);
-  post.render(scene, camera, quality.full);
+  draw(camera, observer.active ? camera.position : walker.position);
   watchSpeed(dt);
 });
+
+/* ---------- 場景檢測（check/）：把木筏放到遺跡的前後左右，各看一次 ---------- */
+
+const AWAY = 150; // 離遺跡多遠，和開場一樣
+globalThis.checkScene = {
+  renderer, scene, camera, skip: [dome, water], why: "這裡只從木筏上看。遺跡和殘骸上的路請自己走一遍",
+  draw: (from) => draw(from, boat.position),
+  around() {
+    const ruin = things.get(`opening:${OPENING.indexOf(MONUMENT)}`);
+    if (!ruin) return { error: "遺跡不在附近。重新整理網頁回到起點，再測一次。" };
+    const home = boat.position.clone(), face = boat.rotation.y;
+    this.done = () => { boat.position.copy(home); boat.rotation.y = face; };
+    return {
+      group: ruin.group, base: 0, floor: 0, whole: true, sides: [["開場", 0, 1], ["左側", -1, 0], ["右側", 1, 0], ["回程", 0, -1]],
+      eye(way) { // 鏡頭在木筏後面，和開場時一樣
+        boat.position.set(MONUMENT.x + way.x * AWAY, home.y, MONUMENT.z + way.z * AWAY);
+        boat.rotation.y = Math.atan2(way.x, way.z);
+        return boat.position.clone().addScaledVector(way, 11).setY(6);
+      },
+    };
+  },
+};
+dispatchEvent(new Event("checkscene"));
 
 /* ---------- 開場 ---------- */
 

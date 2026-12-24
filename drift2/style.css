@@ -107,6 +107,7 @@ html, body {
 }
 #bar .button, #places, #act, #pads { pointer-events: auto; }
 
+#start { display: flex; flex-wrap: wrap; gap: 8px; }
 #modes {
   position: relative; /* 選單的位置以這一排為準，窄螢幕才不會超出畫面 */
   margin-left: auto;

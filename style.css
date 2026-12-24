@@ -24,3 +24,17 @@ canvas {
   background: #232733;
   touch-action: none; /* 在畫面上滑動時不要捲動頁面 */
 }
+
+[data-check] {
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 4px 16px;
+  border: 1px solid #8a90a6;
+  border-radius: 8px;
+  background: #232733;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+[data-check]:hover { border-color: #e8e8ec; }
+[data-check]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

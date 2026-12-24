@@ -954,3 +954,23 @@ renderer.setAnimationLoop((time) => {
   mark.userData.draw(state.chosen.map((i) => ({ x: i.x, z: i.z, size: KINDS[i.kind].radius * i.size, lift: floats(i.kind) ? i.lift : undefined })));
   renderer.render(scene, camera);
 });
+
+// ---------- 場景檢測（check/） ----------
+
+globalThis.checkScene = {
+  renderer, scene, camera, skip: [ring, mark], why: "殘骸漂在太空，沒有霧",
+  draw(from) {
+    ring.visible = mark.visible = false;
+    renderer.render(scene, from);
+  },
+  land() {
+    refresh();
+    const S = land.shape.side, far = 1.5 / S;
+    return {
+      mesh: land.mesh, out: false, base: 0, floor: -S, sea: -Infinity, size: S, from: "碎塊邊緣",
+      shore: (p) => [[far, 0], [-far, 0], [0, far], [0, -far]].some(([x, z]) => !land.solidAt(p.x / S + x, p.z / S + z)), // 旁邊是虛空
+      items: props.items.map((i) => ({ kind: i.kind, at: props.place(i).position.clone(), radius: KINDS[i.kind].radius * i.size })),
+    };
+  },
+};
+dispatchEvent(new Event("checkscene"));
