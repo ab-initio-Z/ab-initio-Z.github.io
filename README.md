@@ -33,6 +33,9 @@ node tools/version.mjs
 - `flotsam.js`：可以勾的碎片。`garden.js`：樹上的琥珀、地基、樹苗、裝飾和靠岸的跳板。`hud.js`：介面和煉金台
 - `home.js`：漂浮物、發亮的樹、哪裡能走和會撞到。改 `drift/models/raft.js` 的形狀時，這裡的 `walls` 要一起改
 - `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）。每座島用哪一種聚落，改 `SETTLERS`
+- 農地：種子種在一格地基上，用一塊冰澆水，長好後收成果實。果實吃了走路會變快，也可以在煉金台換琥珀。數字在 `game/rules.js` 的 `RULES`
+- 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`
+- `stand-in.js`：作物和樹頂光環的代替品，等正式模型做好會刪掉
 - `game/story.js`：每座島石碑上的紀錄。現在是示範文字；網站是公開的，還不想公開的劇情不要寫進來
 - `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
 - `hologram.js`：符文投出的全息影像和聲音
@@ -80,6 +83,7 @@ node tools/version.mjs
 
 - 決定要用的數值後，按「複製改動」，照上面寫的檔案和欄位改
 - 要多調一個數值，在 `drift2/game/knobs.js` 的 `KNOBS` 加一筆
+- 「從這裡開始玩」直接跳到某個進度，例如第二座島靠岸前、只差一個符文。要多加一個，在 `drift2/game/starts.js` 的 `STARTS` 加一筆
 - 模擬的玩家在 `drift2/game/simulate.js`，用的是遊戲真正的規則；幾秒勾到一塊、在島上待多久是猜的
 
 ## 道具預覽（`props/`）

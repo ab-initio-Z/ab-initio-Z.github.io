@@ -78,7 +78,7 @@ test("交易：琥珀不夠不能換，有數量上限，每座島固定三種�
   assert.equal(g.buy("0:8", "sapling"), true);
   assert.equal(g.count("amber"), 16); // 第一株 1 顆，第二株 3 顆
   const offers = g.offers("0:1").map((o) => o.item);
-  assert.equal(offers.length, TRADES.basic.length + TRADES.extras);
+  assert.equal(offers.length, TRADES.basic.filter((o) => !o.after).length + TRADES.extras);
   assert.equal(new Set(offers).size, offers.length);
   assert.deepEqual(offers, createGame().offers("0:1").map((o) => o.item));
   assert.equal(g.buy("0:1", "沒有這種"), false);
@@ -349,4 +349,23 @@ test("從這裡開始玩：每個開始點讀進來都一樣，沒有東西掉�
   assert.equal(last.state.read.length, RECORDS.length - 1);
   assert.deepEqual([home.state.saplings.length, home.state.crops.length, home.state.deco.length, home.state.fences.length], [2, 3, 4, 9]);
   assert.equal(home.count("plate") + home.count("sapling"), 0, "該放的都放下去了");
+});
+test("結束以後不再耗氧，果實的效果照樣會用掉", () => {
+  const g = createGame({ version: 1, done: { finale: true }, bag: { fruit: 1 } });
+  g.eat();
+  const all = types(run(g, 300, false));
+  assert.equal(g.state.air, RULES.air);
+  assert.equal(all.some((t) => t.startsWith("air")), false);
+  assert.equal(g.state.meal, 0);
+});
+test("多的果實可以換琥珀，收成過才會出現", () => {
+  const g = createGame();
+  assert.equal(g.offers("0:8").some((o) => o.pay === "fruit"), false);
+  g.state.done.harvest = true;
+  g.state.bag.fruit = 4;
+  const offer = g.offers("0:8").find((o) => o.pay === "fruit");
+  assert.equal(offer.ok, true);
+  assert.equal(g.buy("0:8", "amber"), true);
+  assert.deepEqual([g.count("fruit"), g.count("amber")], [4 - offer.price, 1]);
+  assert.equal(g.buy("0:8", "amber"), false, "果實不夠");
 });

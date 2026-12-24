@@ -1,6 +1,6 @@
 // 遊戲介面：引導、背包、氧氣、現在能做的事、建造列、煉金台。規則在 game/rules.js，這裡只負責顯示
-import { ITEMS } from "./game/items.js";
-import { goalOf } from "./game/rules.js";
+import { ITEMS, UNITS } from "./game/items.js";
+import { RULES, goalOf } from "./game/rules.js";
 import { RECORDS } from "./game/story.js";
 
 const $ = (id) => document.getElementById(id);
@@ -83,12 +83,12 @@ export function createHud(game, { onBuild, onPick, toNext }) {
   /* ---------- 煉金台 ---------- */
   function drawTrade() {
     const rows = game.offers(island);
-    wallet.replaceChildren(icon("amber"), `你有 ${game.count("amber")} 顆琥珀、${game.count("iron")} 塊鐵鎳合金`);
+    wallet.replaceChildren(icon("amber"), `你有 ${Object.entries(UNITS).filter(([item]) => item !== "fruit" || game.count(item)).map(([item, unit]) => `${game.count(item)} ${unit}`).join("、")}`);
     offers.replaceChildren(...rows.map(({ item, price, pay, left, ok }) => {
-      const unit = pay === "iron" ? "塊鐵鎳合金" : "顆琥珀";
+      const unit = UNITS[pay];
       const why = !left ? "這座島換完了" : ok ? `還能換 ${left} 個` : `還差 ${price - game.count(pay)} ${unit}`;
-      const button = make("button", { type: "button", className: "button", disabled: !ok, textContent: `${price} ${pay === "iron" ? "塊鐵鎳" : "顆"}換一個` });
-      button.setAttribute("aria-label", `用 ${price} ${unit}換一個${ITEMS[item].name}`);
+      const button = make("button", { type: "button", className: "button", disabled: !ok, textContent: `${price} ${{ iron: "塊鐵鎳", fruit: "個果實" }[pay] ?? "顆"}換一${item === "amber" ? "顆" : "個"}` });
+      button.setAttribute("aria-label", `用 ${price} ${unit}換一${item === "amber" ? "顆" : "個"}${ITEMS[item].name}`);
       button.dataset.item = item;
       return make("li", {}, icon(item), make("div", {}, make("b", { textContent: ITEMS[item].name }), make("small", { textContent: why })), button);
     }));
@@ -156,7 +156,7 @@ export function createHud(game, { onBuild, onPick, toNext }) {
       air.hidden = !show;
       if (!show) return;
       const seconds = Math.ceil(game.state.air);
-      air.classList.toggle("low", outside && left < 0.3);
+      air.classList.toggle("low", outside && left < RULES.airLow);
       air.style.setProperty("--left", left);
       const text = outside ? `氧氣 ${seconds} 秒${game.state.meal > 0 ? "，腳步輕快" : ""}` : "氧氣補充中";
       if (air.firstElementChild.textContent !== text) air.firstElementChild.textContent = text;
