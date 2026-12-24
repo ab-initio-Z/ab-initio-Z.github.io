@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>島嶼預覽</title>
+  <script src="../fresh.js" async></script>
+  <link rel="stylesheet" href="../props/props.css">
+  <link rel="stylesheet" href="islands.css">
+  <script type="importmap" data-with="check drift drift2 shard culture props">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="../check/check.js"></script>
+</head>
+<body>
+  <canvas id="view" aria-label="島嶼的 3D 畫面，拖曳可以轉動"></canvas>
+  <div id="tags" aria-hidden="true"></div>
+  <section id="panel" aria-label="設定">
+    <h1>島嶼預覽</h1>
+    <label for="which">看哪一座島</label>
+    <select id="which"></select>
+    <div class="row">
+      <button id="back" type="button">上一座</button>
+      <button id="next" type="button">下一座</button>
+    </div>
+    <h2>從哪裡看</h2>
+    <div id="views" class="row"></div>
+    <label for="air">樹的氧氣範圍 <output id="airValue" for="air"></output></label>
+    <input id="air" type="range" min="10" max="60" step="1">
+    <label class="check"><input id="marks" type="checkbox" checked> 標出東西、路線和氧氣範圍</label>
+    <label class="check"><input id="bright" type="checkbox"> 調亮，看清楚暗面</label>
+    <h2>走過去要多久</h2>
+    <ul id="walks"></ul>
+    <p id="info" role="status">載入中…</p>
+    <button type="button" data-check="scene" hidden>場景檢測</button>
+  </section>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
