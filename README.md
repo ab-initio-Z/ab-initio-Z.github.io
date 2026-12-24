@@ -36,6 +36,7 @@ node tools/version.mjs
 - 農地：種子種在一格地基上，用一塊冰澆水，長好後收成果實。果實吃了走路會變快，也可以在煉金台換琥珀。數字在 `game/rules.js` 的 `RULES`
 - 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`，光環在 `finale.js`
 - `pets.js`：島上的動物，和帶回家養的。抓一隻的價錢、甲板上最多幾隻在 `game/rules.js` 的 `RULES`（`catchFirst`、`catchMost`、`petsOut`）；哪座島有哪一種、名字和介紹、走多快在 `game/animals.js`；長相在 `animals.js`
+- 鯤：什麼時候來、走哪條路、第幾輪開始靠近，改 `game/kun.js` 的 `KUN`、`NEAR`、`FAR`。改完執行 `node --test tools/test-game.mjs`，會檢查有沒有撞到漂浮物和巨環。長相在 `kun.js`
 - `guide.js`：指路，標出「下一步」的東西在哪個方向。要指向哪裡在 `main.js` 的 `whereNext`，文字在 `game/rules.js` 的 `goalOf`
 - 漏讀的石碑：第十座以後的島會補上，所以一定找得齊十個符文
 - `game/story.js`：每座島石碑上的紀錄。現在是示範文字；網站是公開的，還不想公開的劇情不要寫進來

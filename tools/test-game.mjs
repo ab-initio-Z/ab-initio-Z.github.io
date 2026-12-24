@@ -5,6 +5,7 @@ import { ITEMS, SPECIAL, TRADES } from "../drift2/game/items.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
 import { PLAN, ROUTE } from "../drift2/game/plan.js";
 import { RAIN, weatherAt } from "../drift2/game/rain.js";
+import { KUN, kunAt } from "../drift2/game/kun.js";
 import { RECORDS } from "../drift2/game/story.js";
 import { STARTS, startAt } from "../drift2/game/starts.js";
 
@@ -480,4 +481,30 @@ test("動物：走走停停，不會走進不能走的地方，旅人靠近就�
   for (let t = 0; t < 3; t += 1 / 30) one.update(1 / 30, { x: one.x + 1, z: one.z });
   assert.equal(one.pace, 0);
   assert.ok(Math.abs(Math.sin(one.yaw) - 1) < 0.01, "臉朝旅人");
+});
+
+test("鯤：每一輪游過一次，第一輪離得遠，不會撞到漂浮物和巨環", () => {
+  const ring = PLAN.find((p) => p.kind === "ring").at, island = PLAN.find((p) => p.kind === "island");
+  assert.equal(kunAt(KUN.from - 1), null);
+  assert.equal(kunAt(KUN.to + 1), null);
+  assert.ok(KUN.from > island.first + 60, "第一座島已經離開了");
+  for (const round of [0, 1, 2]) {
+    let last = null, high = -Infinity, least = Infinity;
+    for (let at = KUN.from + 0.5; at < KUN.to; at += 0.5) {
+      const now = kunAt(round * ROUTE.loop + at);
+      assert.equal(now.near, round >= KUN.near);
+      if (last) assert.ok(Math.hypot(now.right - last.right, now.up - last.up, now.ahead - last.ahead) < 6 && Math.abs(now.yaw - last.yaw) < 0.05, `路線不平順：${at}`);
+      last = now;
+      high = Math.max(high, now.up);
+      for (let part = -KUN.length / 2; part <= KUN.length / 2; part += 10) { // 身體的每一段
+        const x = now.right - Math.sin(now.yaw) * Math.cos(now.pitch) * part, y = now.up + Math.sin(now.pitch) * part, z = now.ahead + Math.cos(now.yaw) * Math.cos(now.pitch) * part;
+        least = Math.min(least, Math.hypot(x, y, z));
+        if (Math.abs(at + z - ring) > 30) continue;
+        const out = Math.hypot(x, y - 24); // 巨環的中心在 24 公尺高，內側半徑約 109 公尺。身體連鰭半寬 36，轉彎時頭尾再多 13
+        assert.ok(out + 36 + 13 * Math.abs(now.turn) < 109 || out > 150 + 20, `撞到巨環：${at}，離中心 ${out.toFixed(0)} 公尺`);
+      }
+    }
+    if (round >= KUN.near) assert.ok(high > 10 && least > 25 + 22 && least < 70, `靠近的那次：最近 ${least.toFixed(0)} 公尺`); // 身體半高 22 公尺，表面離甲板還有 25
+    else assert.ok(high > 5 && high < 20 && least > 120 && least < 170, `遠遠經過的那次：最近 ${least.toFixed(0)} 公尺`);
+  }
 });

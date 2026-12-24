@@ -19,10 +19,12 @@ import { createGuide } from "./guide.js";
 import { createHook } from "./hook.js";
 import { createFinale } from "./finale.js";
 import { createMist } from "./mist.js";
+import { createKun } from "./kun.js";
 import { createPets } from "./pets.js";
 import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
+import { kunAt } from "./game/kun.js";
 import { weatherAt } from "./game/rain.js";
 import { createWeather, deckFloor } from "./weather.js";
 import { RULES, createGame, goalOf } from "./game/rules.js";
@@ -54,7 +56,7 @@ camera.rotation.order = "YXZ";
 
 const spinHole = createHole(renderer, weak);
 const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
-const weather = createWeather({ weak, calm });
+const weather = createWeather({ weak, calm }), kun = createKun();
 // 從調整頁（tune/）過來試玩時，網址會帶著改過的數值，或從哪裡開始（game/starts.js）。進度分開記，不會蓋掉平常玩的
 const query = new URLSearchParams(location.search), trial = query.get("tune") ?? (query.has("from") ? "" : null);
 if (trial !== null) apply(unpack(trial));
@@ -72,7 +74,7 @@ const finale = createFinale(); // 找齊符文後，樹頂的光環
 finale.group.position.copy(TREE);
 home.group.add(finale.group);
 if (game.state.done.finale) finale.set(mist.away = true);
-scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group, weather.group);
+scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group, weather.group, kun.group);
 const onDeck = deckFloor(home);
 
 // 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
@@ -606,9 +608,10 @@ function lookForPrey() {
   }
 }
 // 「下一步」的東西在哪裡：寫進 goalAt，回傳它的名字；不用指路時是 null
-const guide = createGuide($("guide")), goalAt = new THREE.Vector3();
+const guide = createGuide($("guide"), message), goalAt = new THREE.Vector3();
 function whereNext() {
   if (waking || free.on || hand || show || hud.busy || hologram.open || player.lost || player.back) return null;
+  if (swim && gazed < 1.2 && swim.k > (swim.near ? 0.42 : 0.12) && swim.k < 0.8) { goalAt.copy(kun.group.position); return STRANGE; }
   const what = goalOf(game.state, !!docked, docked?.order ?? null)?.[0], aboard = player.place === home;
   const at = (place, { x, y, z }, up, name) => { place.group.localToWorld(goalAt.set(x, y + up, z)); return name; };
   if (what === "amber" || what === "finale") return at(home, TREE, 1.9, aboard ? "樹" : "漂浮物");
@@ -625,7 +628,27 @@ function whereNext() {
 }
 function showWay() {
   const name = whereNext(), far = name ? Math.hypot(goalAt.x - player.world.x, goalAt.z - player.world.z) : 0;
-  guide.update(camera, goalAt, name && (name === "碎片" || far > 3) ? name : null, name === "碎片" ? 0 : far);
+  const plain = name === "碎片" || name === STRANGE; // 不用寫幾公尺
+  guide.update(camera, goalAt, name && (plain || far > 3) ? name : null, plain ? 0 : far);
+}
+
+// 鯤：每一輪游過一次。時間和路線在 game/kun.js
+const STRANGE = "有東西游過去", UP = new THREE.Vector3(0, 1, 0), toKun = new THREE.Vector3();
+let swim = null, called = -1, told = -1, gazed = 0; // 現在游到哪裡；第幾輪叫過、說過；這一次看著牠幾秒了
+kun.group.rotation.order = "YXZ";
+function swimBy(dt) { // 回傳牠有多近，0 到 1
+  swim = kunAt(s);
+  kun.group.visible = !!swim;
+  if (!swim) return gazed = 0;
+  const { right, up, ahead: front, yaw, pitch, near, k, glow } = swim, round = Math.floor(s / ROUTE.loop);
+  kun.group.position.set(right, up, -front).applyAxisAngle(UP, pose.yaw).add(pose.position);
+  kun.group.rotation.set(-pitch, pose.yaw + yaw + Math.PI, 0);
+  kun.update(dt, clock, swim);
+  if (k > 0.1 && called !== round) { called = round; sound.play("kunCall"); }
+  if (k > (near ? 0.26 : 0.14) && told !== round) { told = round; if (!free.on) say(near ? "底下傳來很低的聲音，有什麼游上來了。" : "左邊遠處，有很大的東西慢慢游過去。", 0, 8000); }
+  const far = toKun.copy(kun.group.position).sub(camera.position).length();
+  if (toKun.dot(ahead) / far > 0.82) gazed += dt;
+  return glow * (1 - THREE.MathUtils.smoothstep(far, 50, 260));
 }
 
 // 勾索槍：第一人稱在畫面右下角，第三人稱在旅人右手邊。用不到時收起來
@@ -749,7 +772,7 @@ function live(dt) {
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
-  sound.mood({ danger, dark: darknessAt(s), rain: today.rain });
+  sound.mood({ danger, dark: darknessAt(s), rain: today.rain, kun: swimBy(dt) });
   pets.update(dt, clock, player);
   weather.update(dt, clock, { ...today, home: home.group, player: free.on ? camera.position : player.world, floor: player.place === home ? onDeck : player.place.top ? floorHere : null });
   holdGun();
@@ -1095,7 +1118,7 @@ const sight = () => [...things.values()].filter((t) => SIGHTS[t.kind]).sort((a, 
 globalThis.checkScene = {
   renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上和遺跡上的路請自己走一遍",
   get part() { return SIGHTS[sight()?.kind]?.[0]; },
-  get skip() { return [mist.group, gun.group, weather.group, sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
+  get skip() { return [mist.group, gun.group, weather.group, kun.group, sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
   draw: (from) => paint(from, from === camera && !free.on ? player.world : from.position, 0),
   around() {
     const place = sight();

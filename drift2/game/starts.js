@@ -1,6 +1,7 @@
 // 從這裡開始玩：幾個現成的進度，不用每次從頭玩。調整頁（tune/）會列出來，遊戲網址用 ?from= 指定
 // 要多加一個，在 STARTS 加一筆
 import { PLAN, ROUTE } from "./plan.js";
+import { KUN } from "./kun.js";
 import { RAIN } from "./rain.js";
 import { GOALS, SIDES, createGame, nextTo } from "./rules.js";
 import { RECORDS } from "./story.js";
@@ -63,6 +64,13 @@ export const STARTS = [
     for (const n of [0, 1]) g.read(n);
     g.state.amber.ripe = 0;
     g.state.s = RAIN.from - 68;
+  } },
+  { id: "kun", name: "鯤游近之前", note: "第二輪，約 15 秒後從底下游上來。第一輪只會從左邊遠處經過", set(g) {
+    cozy(g);
+    all(g);
+    for (const n of [0, 1, 2]) g.read(n);
+    Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
+    g.state.s = ROUTE.loop * KUN.near + KUN.from - 68;
   } },
   { id: "pets", name: "養了動物的家", note: "甲板上兩隻動物，背包裡還有一隻。下一座島也有一隻可以帶回家", set(g) {
     cozy(g);

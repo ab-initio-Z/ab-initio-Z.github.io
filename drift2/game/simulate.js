@@ -1,12 +1,13 @@
 // 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
 import { ITEMS, RECIPES, SPECIAL, UNITS } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
+import { KUN } from "./kun.js";
 import { RAIN, weatherAt } from "./rain.js";
 import { RULES, createGame } from "./rules.js";
 
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
-const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城" };
+const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城", kun: "鯤游過" };
 const WEATHER = { rain: "下起光雨", clear: "雨停，放晴" };
 export const REPEAT = ["hook", "feed", "amber", "water", "harvest", "eat"];
 const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
@@ -17,6 +18,7 @@ export function simulate(seconds, habits = HABITS) {
   const stops = [];
   for (let loop = 0; loop * ROUTE.loop < seconds * ROUTE.speed + ROUTE.loop; loop++) PLAN.forEach(({ kind, at, first }, n) => stops.push({ kind, s: loop * ROUTE.loop + (!loop && first ? first : at), key: `${loop}:${n}` }));
   for (let s = RAIN.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "rain", s }, { kind: "clear", s: s + RAIN.to - RAIN.from });
+  for (let s = KUN.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "kun", s });
   stops.sort((a, b) => a.s - b.s);
   let next = 0, isles = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
   const act = (t, kind, takes, text) => { free = t + takes; tell(t, kind, text); };
