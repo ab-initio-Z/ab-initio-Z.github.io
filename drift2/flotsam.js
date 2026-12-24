@@ -6,6 +6,9 @@ import { dry } from "./dry.js";
 import { ROUTE } from "./game/plan.js";
 import { drifting } from "./game/rules.js";
 import { ice } from "./props/ice.js";
+import { bottle, toolbox } from "./props/stand-in.js";
+
+const SPECIAL = { bottle, toolbox }; // 偶爾漂來的特別東西
 
 const NEAR = 9.5, WIDE = 8;      // 離航線多近、往外散多寬。左邊的地基最多鋪到 8 公尺
 
@@ -19,6 +22,7 @@ export function* flotsam({ seed: n, avoid, taken }) {
     if (taken(key) || avoid.some((a) => Math.hypot(at.x - a.x, at.z - a.z) < a.r + 2)) continue;
     const node = new THREE.Group();
     if (kind === "ice") node.add(ice(random).group);
+    else if (SPECIAL[kind]) node.add(SPECIAL[kind]().group);
     else for (const { geometry, material, glow } of shape.parts) {
       if (glow) continue;
       const mesh = new THREE.Mesh(geometry, material);

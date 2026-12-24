@@ -588,16 +588,19 @@ function throwHook() {
 
 let hand = null, cell = null; // 建造時手上的東西、瞄準的格子
 const itemsToPlace = () => {
-  const { stone } = RECIPES.plate.needs, plates = game.count("plate"), list = [{ item: "plate", name: "地基", note: plates ? `×${plates}` : `石塊 ${game.count("stone")}/${stone}`, ok: game.canLay() }];
-  for (const item of Object.keys(game.state.bag)) if (item === "sapling" || ITEMS[item].deco) list.push({ item, name: ITEMS[item].name, note: `×${game.count(item)}`, ok: true });
+  // 有配方的：有現成的寫數量，沒有就寫材料夠不夠
+  const made = (item, name = ITEMS[item].name) => ({ item, name, note: game.count(item) ? `×${game.count(item)}` : Object.entries(RECIPES[item].needs).map(([need, n]) => `${need === "iron" ? "鐵鎳" : ITEMS[need].name} ${game.count(need)}/${n}`).join(" "), ok: game.canPlace(item) });
+  const list = [made("plate", "地基")];
+  if (game.state.plates.length) list.push(made("lamppost"), made("fence"));
+  for (const item of Object.keys(game.state.bag)) if (!RECIPES[item] && (item === "sapling" || ITEMS[item].deco)) list.push({ item, name: ITEMS[item].name, note: `×${game.count(item)}`, ok: true });
   for (const one of list) one.ok &&= garden.roomFor(one.item).length > 0;
   return list;
 };
 const firstToPlace = () => { const list = itemsToPlace().filter((i) => i.ok); return (list.find((i) => i.item === "sapling") ?? list[0])?.item ?? null; };
 function putDown() {
   if (!hand || !cell || hud.busy) return;
-  const item = hand, done = item === "plate" ? game.lay(cell) : item === "sapling" ? game.plant(cell) : game.decorate(cell, item);
-  if (!done) return say(item === "plate" ? "石塊不夠，再勾幾塊回來。" : "這一格放不下。", 0, 3500);
+  const item = hand, done = item === "plate" ? game.lay(cell) : item === "sapling" ? game.plant(cell) : ITEMS[item].edge ? game.fence(cell) : game.decorate(cell, item);
+  if (!done) return say(RECIPES[item] && !game.canPlace(item) ? "材料不夠，再勾幾塊回來。" : "這一格放不下。", 0, 3500);
   if (item === "plate") garden.laid();
   else garden.planted(cell, item);
   sound.play(item === "sapling" ? "plant" : "build");
@@ -627,13 +630,15 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
   const away = outside(), got = [];
-  for (const { type, item, n } of game.tick(dt, !away || hud.busy || free.on)) {
+  let found = null;
+  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on)) {
     dirty = true;
     if (type === "got") got.push(`${ITEMS[item].name} ×${n}`);
+    if (type === "found") found = name;
     if (type === "airLow") say("氧氣快用完了，往樹的光走回去。", 0, 6000);
     if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
   }
-  if (got.length && !hud.busy) say(`拿到 ${got.join("、")}`, 0, 3500);
+  if (got.length && !hud.busy) say(found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}`, 0, found ? 6000 : 3500);
   heat *= 1 - ease(0.7, dt);
   player.place.props?.forge?.work(heat);
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
@@ -709,6 +714,7 @@ const ACTS = {
   hook: { key: "F", text: "用勾索拉回來", run: throwHook },
   build: { key: "B", text: "建造", run: () => { hand = firstToPlace(); } },
   put: { key: "E", text: "放在這一格", run: putDown },
+  rail: { key: "E", text: "裝在這一邊", run: putDown },
   swap: { key: "Q", text: "換一種", run: nextToPlace },
   stop: { key: "B", text: "結束建造", run: () => { hand = null; } },
   depart: { key: "G", text: "啟程", run: depart },
@@ -720,7 +726,7 @@ function choose() {
   const rune = runeHere(), list = [], { place } = player, { spots } = place;
   if (free.on || player.back) list.length = 0;
   else if (player.lost) list.push(ACTS.back);
-  else if (hand) list.push(...(cell && itemsToPlace().find((i) => i.item === hand)?.ok ? [ACTS.put] : []), ...(itemsToPlace().length > 1 ? [ACTS.swap] : []), ACTS.stop);
+  else if (hand) list.push(...(cell && itemsToPlace().find((i) => i.item === hand)?.ok ? [ITEMS[hand].edge ? ACTS.rail : ACTS.put] : []), ...(itemsToPlace().length > 1 ? [ACTS.swap] : []), ACTS.stop);
   else {
     if (place === home && rune) {
       if (game.state.amber.ripe) list.push(ACTS.pick);

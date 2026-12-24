@@ -10,12 +10,15 @@ import { amber } from "../drift2/props/amber.js";
 import { cherry } from "../drift2/props/cherry.js";
 import { chest } from "../drift2/props/chest.js";
 import { chime } from "../drift2/props/chime.js";
+import { fence } from "../drift2/props/fence.js";
 import { hookgun } from "../drift2/props/hookgun.js";
 import { ice } from "../drift2/props/ice.js";
+import { lamppost } from "../drift2/props/lamppost.js";
 import { lantern } from "../drift2/props/lantern.js";
 import { radio } from "../drift2/props/radio.js";
 import { rug } from "../drift2/props/rug.js";
 import { sapling } from "../drift2/props/sapling.js";
+import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
 import { createSound } from "../drift2/sound.js";
@@ -36,9 +39,12 @@ const THINGS = {
   cherry: { name: "櫻花盆栽", make: cherry },
   rug: { name: "編織地毯", make: rug },
   chime: { name: "風鈴", make: chime },
+  lamppost: { name: "燈柱", make: lamppost },
+  fence: { name: "圍欄", make: fence },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
+  planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
 };
 
@@ -120,6 +126,23 @@ function mistScene() {
   };
 }
 
+// 全息影像：和遊戲裡一樣，從符文上方投出來
+const dot = { value: 1 };
+function holoScene(kind) {
+  const holo = createHologram(dot), group = new THREE.Group(), at = new THREE.Vector3(0, 2.4, 0), root = new THREE.Vector3(0, 0.05, 0);
+  let last = 0;
+  const again = () => holo.show(kind, group, at, root);
+  return {
+    group, again,
+    update(t) {
+      if (!holo.kind) { holo.update(t, 0); again(); }
+      holo.update(t, Math.min(t - last, 0.1));
+      last = t;
+    },
+    drop() { holo.close(); },
+  };
+}
+
 // 聚落：放在一塊有起伏的地上，和真的島差不多大
 function village(faction) {
   const SIDE = 62, taken = [], group = new THREE.Group();
@@ -155,6 +178,9 @@ function aim() {
   } else if (THINGS[name].big) {
     controls.target.set(0, 4, 0);
     camera.position.set(16, 17, 44).multiplyScalar(narrow());
+  } else if (THINGS[name].space) {
+    controls.target.set(0, 2.1, 0);
+    camera.position.set(1.4, 2.9, 6.6).multiplyScalar(narrow());
   } else if (name === "hook") {
     controls.target.set(0, 1, 4);
     if (camera.aspect < 1) camera.position.set(-6, 5, -11); // 畫面窄的時候從背後看，勾子才不會飛出畫面
@@ -193,8 +219,8 @@ function load() {
   dispatchEvent(new Event("checkscene"));
 }
 function look() {
-  const { wide, big } = THINGS[name], dark = wide || $("space").checked;
-  $("space").disabled = !!wide;
+  const { wide, big, space } = THINGS[name], dark = wide || space || $("space").checked;
+  $("space").disabled = !!(wide || space);
   floor.visible = !wide && !big;
   const reach = big ? 40 : 6; // 影子涵蓋多大
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 40 + reach * 3 });
@@ -214,7 +240,7 @@ function count() {
     triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.instanceCount !== Infinity && o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1);
   });
   const text = [`${Math.round(triangles).toLocaleString()} 個三角形，${draws} 次繪製`];
-  if (!THINGS[name].wide && !THINGS[name].big && name !== "hook") {
+  if (!THINGS[name].wide && !THINGS[name].big && !THINGS[name].space && name !== "hook") {
     const size = new THREE.Box3().setFromObject(thing.group).getSize(new THREE.Vector3());
     text.push(`寬 ${size.x.toFixed(2)}、高 ${size.y.toFixed(2)}、深 ${size.z.toFixed(2)} 公尺`);
   }
@@ -253,6 +279,7 @@ function resize() {
   const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
+  dot.value = renderer.domElement.height / 760; // 光點大小跟著畫面高度，和遊戲一樣
   camera.aspect = w / h;
   if (w > 640) camera.setViewOffset(w + 296, h, 0, 0, w, h); // 讓東西在面板右邊的空位中間
   else camera.setViewOffset(w, h * 1.3, 0, h * 0.37, w, h); // 手機的面板在下面，東西放在上半部
@@ -265,7 +292,7 @@ globalThis.checkScene = {
   get part() { return THINGS[name].name; },
   draw: (from) => renderer.render(scene, from),
   around() {
-    if (THINGS[name].wide || name === "hook") return { error: "這一項是動作和氣氛，不量輪廓。" };
+    if (THINGS[name].wide || THINGS[name].space || name === "hook") return { error: "這一項是動作和氣氛，不量輪廓。" };
     const base = thing.group.position.y;
     return {
       group: thing.group, base, floor: base - 0.1, sides: [["正面", 0, 1], ["左側", -1, 0], ["右側", 1, 0], ["背面", 0, -1]],

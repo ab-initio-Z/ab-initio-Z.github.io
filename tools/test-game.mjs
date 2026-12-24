@@ -1,7 +1,7 @@
 // 測試 drift2/game/ 的遊戲規則：node --test tools/test-game.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ITEMS, TRADES } from "../drift2/game/items.js";
+import { ITEMS, SPECIAL, TRADES } from "../drift2/game/items.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
 
 const types = (events) => events.map((e) => e.type);
@@ -57,14 +57,14 @@ test("氧氣：範圍內不消耗，離開才倒數，提醒和用完各一次�
 test("碎片：同一塊每次都一樣，只能勾一次", () => {
   assert.deepEqual(drifting("12:3"), drifting("12:3"));
   const g = createGame(), got = g.hook("12:3");
-  assert.equal(g.count(got.kind), got.n);
+  assert.deepEqual(g.state.bag, got.gives);
   assert.equal(g.hook("12:3"), null);
   g.forget(() => false);
   assert.deepEqual(g.state.taken, {});
 });
 test("碎片：石塊最多，每種都會出現", () => {
   const seen = {};
-  for (let i = 0; i < 3000; i++) { const { kind, n } = drifting(i); seen[kind] = (seen[kind] ?? 0) + 1; assert.ok(n >= 1 && n <= 3); }
+  for (let i = 0; i < 3000; i++) { const { kind, gives } = drifting(i), n = gives[kind]; seen[kind] = (seen[kind] ?? 0) + 1; assert.ok(n >= 1 && n <= 3); }
   assert.ok(seen.stone > seen.ice && seen.ice > seen.iron && seen.iron > 200, JSON.stringify(seen));
 });
 test("交易：琥珀不夠不能換，有數量上限，每座島固定三種裝飾", () => {
@@ -86,7 +86,7 @@ test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () =>
   g.state.bag = { stone: 8, sapling: 2, lantern: 1 };
   assert.equal(g.plant("1,0"), false);
   g.flush();
-  assert.ok(g.canLay() && g.lay("1,0")); // 直接用石塊
+  assert.ok(g.canPlace("plate") && g.lay("1,0")); // 直接用石塊
   assert.deepEqual(g.flush().filter((e) => e.type === "got"), []); // 沒有「拿到石板」
   assert.equal(g.lay("1,0"), false);
   assert.equal(g.count("stone"), 4);
@@ -104,7 +104,7 @@ test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () =>
 test("材料不夠就鋪不了，也不會扣東西", () => {
   const g = createGame();
   g.state.bag = { stone: 3 };
-  assert.equal(g.canLay(), false);
+  assert.equal(g.canPlace("plate"), false);
   assert.equal(g.lay("1,0"), false);
   assert.deepEqual([g.count("stone"), g.state.plates.length], [3, 0]);
 });
@@ -228,4 +228,48 @@ test("引導：前面都做完了，靠岸時提醒讀石碑", () => {
   assert.equal(goalOf(g.state, true, 12), null);
   g.read(1);
   assert.equal(goalOf(g.state, true, 1), null);
+});
+test("特別的東西：每隔一段固定出現，兩種輪流，東西都存在", () => {
+  const kinds = [];
+  for (let n = 0; n < 100; n++) for (let i = 0; i < 3; i++) {
+    const { kind, name, gives } = drifting(`${n}:${i}`);
+    for (const item of Object.keys(gives)) assert.ok(ITEMS[item], item);
+    if (name) kinds.push([n, kind]);
+  }
+  assert.deepEqual(kinds.slice(0, 3), [[14, "bottle"], [26, "toolbox"], [38, "bottle"]]);
+  const g = createGame();
+  g.hook("26:0");
+  assert.equal(g.count("iron"), SPECIAL.kinds.toolbox.gives.iron);
+  assert.equal(Object.keys(g.state.bag).filter((i) => ITEMS[i].deco).length, 1);
+  assert.equal(g.tick(0.01, true).some((e) => e.type === "found" && e.name === "舊工具箱"), true);
+});
+test("燈柱：沒有現成的就用石塊和鐵鎳拼", () => {
+  const g = createGame();
+  g.state.bag = { stone: 8 };
+  g.lay("1,0");
+  assert.equal(g.canPlace("lamppost"), false); // 少了鐵鎳
+  assert.equal(g.decorate("1,0", "lamppost"), false);
+  g.state.bag.iron = 1;
+  assert.equal(g.decorate("1,0", "lamppost"), true);
+  assert.deepEqual(g.state.bag, {});
+  assert.deepEqual(createGame(g.save()).state.deco, [{ item: "lamppost", cell: "1,0" }]);
+});
+test("圍欄：只裝在外圍，旁邊接上地基時拆下來還給玩家", () => {
+  const g = createGame();
+  g.state.bag = { stone: 100 };
+  g.lay("1,0"); g.lay("1,1");
+  assert.equal(g.fence("1,0/f"), false); // 隔壁就是地基
+  assert.equal(g.fence("3,0/l"), false); // 那裡沒有地基
+  assert.equal(g.fence("1,0/x"), false);
+  assert.equal(g.fence("1,0/l"), true);
+  assert.equal(g.fence("1,0/l"), false);
+  assert.equal(g.fence("1,1/f"), true);
+  assert.deepEqual(createGame(g.save()).state.fences, ["1,0/l", "1,1/f"]);
+  g.lay("-1,0"); // 接在圍欄外面
+  assert.deepEqual(g.state.fences, ["1,1/f"]);
+  assert.equal(g.count("fence"), 1);
+  const stone = g.count("stone");
+  assert.equal(g.fence("-1,0/l"), true); // 先用還回來的那一段
+  assert.equal(g.count("stone"), stone);
+  assert.deepEqual(createGame({ version: 1, plates: ["1,0"], fences: ["1,0/l", "1,0/l", "5,5/l", "1,0/toString", 3, "壞的"] }).state.fences, ["1,0/l"]);
 });

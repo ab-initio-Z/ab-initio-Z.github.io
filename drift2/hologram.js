@@ -1,11 +1,18 @@
 // 符文投出的 3D 全息影像，和一段聲音
 //   voice：一條一條起伏的聲波，上面是這片星海的立體地圖（樹的符文）
 //   globe：一顆星球裂成碎片（島上的符文石碑）
+//   planet：完整的星球，有陸地和海，慢慢裂開，然後停在那裡
 import * as THREE from "three";
 import { TAU, randomFrom } from "../drift/models/kit.js";
 
 const BARS = 84, LASTS = 16; // 幾條聲波、播幾秒
 const NAMES = { rise: 1.1, fall: 0.9 };
+// 底下那層和聲：每種影像的 [頻率, 音量]
+const CHORDS = {
+  voice: [[110, 0.22], [164.8, 0.14], [220.6, 0.10], [329.6, 0.05]],
+  globe: [[98, 0.22], [146.8, 0.14], [233.1, 0.09], [293.7, 0.05]],
+};
+CHORDS.planet = CHORDS.globe;
 
 // 聲音的起伏：一個字一個字，中間有停頓。畫面和聲音用同一個
 const syllables = (() => {
@@ -40,7 +47,7 @@ function speak(kind) {
     again.connect(audio.destination);
     const nodes = [];
     // 底下一層安靜的和聲
-    for (const [f, v] of kind === "voice" ? [[110, 0.22], [164.8, 0.14], [220.6, 0.10], [329.6, 0.05]] : [[98, 0.22], [146.8, 0.14], [233.1, 0.09], [293.7, 0.05]]) {
+    for (const [f, v] of CHORDS[kind]) {
       const o = audio.createOscillator(), g = audio.createGain();
       o.type = "sine"; o.frequency.value = f; g.gain.value = v;
       o.connect(g).connect(out); o.start(now); o.stop(now + LASTS);
@@ -120,7 +127,21 @@ export function createHologram(scaleOf) {
     const at = v.clone().multiplyScalar(r), to = at.clone().add(drifts[own]);
     globe.push([at.toArray(), to.toArray(), crack ? 1.6 : shell ? 0.75 : 0.3]);
   }
-  const planet = cloud(globe);
+  const broken = cloud(globe);
+  group.add(broken);
+  // 完整的星球：用同一組裂縫，陸地密、海很疏，海岸線最亮。裂開的幅度小，看得出原本是一顆
+  const whole = [];
+  for (let i = 0; i < 15000; i++) {
+    v.randomDirection();
+    const high = Math.sin(v.x * 2.6 + 1.3) * Math.cos(v.z * 2.3 - 0.4) + 0.5 * Math.sin(v.y * 4.1 + v.x * 3.1) + 0.22 * Math.cos(v.z * 8.1 + v.y * 6.7), coast = Math.abs(high - 0.2) < 0.045;
+    let own = 0, best = -9, second = -9;
+    seeds.forEach((s, k) => { const d = v.dot(s); if (d > best) [second, best, own] = [best, d, k]; else if (d > second) second = d; });
+    const crack = best - second < 0.022;
+    if (high < 0.2 && !coast && !crack && random() > 0.1) continue;
+    const at = v.clone().multiplyScalar(0.85);
+    whole.push([at.toArray(), at.addScaledVector(drifts[own], 0.6).toArray(), coast ? 2 : crack ? 0.9 : high > 0.2 ? 0.75 : 0.3]);
+  }
+  const planet = cloud(whole);
   group.add(planet);
 
   // 立體地圖：由 open 時傳進來的路線畫出來
@@ -168,7 +189,7 @@ export function createHologram(scaleOf) {
   const side = new THREE.Vector3(), sway = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0); // 星圖繞著 side 朝旅人傾斜，才看得到整張
   const state = {
     group, kind: null, open: false,
-    kinds: ["voice", "globe"],
+    kinds: ["voice", "globe", "planet"],
     get shown() { return uniforms.uShow.value; },
     // parent：掛在漂浮物或島上；at：影像中心；root：光從哪裡射出來
     show(kind, parent, at, root, route) {
@@ -180,7 +201,8 @@ export function createHologram(scaleOf) {
       group.position.copy(at);
       group.rotation.set(0, 0, 0);
       if (kind === "voice") drawMap(route);
-      planet.visible = kind === "globe";
+      broken.visible = kind === "globe";
+      planet.visible = kind === "planet";
       if (map) map.visible = kind === "voice";
       side.subVectors(at, root).setY(0).normalize().cross(UP).negate();
       beam.position.copy(root).sub(at);
@@ -204,10 +226,10 @@ export function createHologram(scaleOf) {
       group.visible = uniforms.uShow.value > 0.001;
       light.intensity = uniforms.uShow.value * 7;
       if (!group.visible) return;
-      planet.rotation.y = t * 0.22;
-      uniforms.uMorph.value = state.kind === "globe" ? THREE.MathUtils.smootherstep(age, 4.5, 9) * (1 + 0.03 * Math.sin(t * 0.7)) : 0;
+      broken.rotation.y = planet.rotation.y = t * 0.22;
+      uniforms.uMorph.value = state.kind === "globe" ? THREE.MathUtils.smootherstep(age, 4.5, 9) * (1 + 0.03 * Math.sin(t * 0.7)) : state.kind === "planet" ? THREE.MathUtils.smoothstep(age, 4, 12.5) : 0;
       if (map) map.quaternion.setFromAxisAngle(side, 0.6).multiply(sway.setFromAxisAngle(UP, Math.sin(t * 0.16) * 0.3));
-      const show = uniforms.uShow.value, low = state.kind === "globe" ? -1.25 : -0.62;
+      const show = uniforms.uShow.value, low = state.kind === "voice" ? -0.62 : -1.25;
       for (let i = 0; i < BARS; i++) { // 圍成一圈，聲音從中間往兩邊傳出去
         const a = i / BARS * TAU, far = Math.abs(i / BARS - 0.5) * 2;
         const loud = state.open ? voiceAt(age - far * 0.55) : 0, shape = 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.61 + age * 5));

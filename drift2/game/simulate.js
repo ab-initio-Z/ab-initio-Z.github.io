@@ -1,5 +1,5 @@
 // 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
-import { ITEMS, RECIPES } from "./items.js";
+import { ITEMS, RECIPES, SPECIAL } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
 import { createGame } from "./rules.js";
 
@@ -59,20 +59,18 @@ export function simulate(seconds, habits = HABITS) {
     // 勾索：一次一塊，只勾得到已經漂到身邊的
     piece = Math.max(piece, Math.floor(state.s / ROUTE.flotsamEvery) * ROUTE.flotsamEach); // 錯過的就漂走了
     if (t - lastHook < habits.hookEvery || piece >= (Math.floor(state.s / ROUTE.flotsamEvery) + 1) * ROUTE.flotsamEach) continue;
-    const before = { ...state.bag };
-    game.hook(`${Math.floor(piece / ROUTE.flotsamEach)}:${piece % ROUTE.flotsamEach}`);
+    const { kind } = game.hook(`${Math.floor(piece / ROUTE.flotsamEach)}:${piece % ROUTE.flotsamEach}`);
     piece++;
     hooked++;
     lastHook = t;
-    const [item] = Object.keys(state.bag).filter((k) => state.bag[k] !== before[k]);
-    act(t, "hook", 2, `勾到${ITEMS[item].name}`);
+    act(t, SPECIAL.kinds[kind] ? "find" : "hook", 2, `勾到${(SPECIAL.kinds[kind] ?? ITEMS[kind]).name}`);
   }
 
   function settle(t) { // 在漂浮物上能做的事
     if (state.amber.ripe) { game.pick(); act(t, "amber", 3, "採下琥珀"); return true; }
     const used = [...state.saplings, ...state.deco.map((d) => d.cell)], spare = state.plates.find((c) => !used.includes(c));
     if (spare && game.count("sapling")) { game.plant(spare); act(t, "plant", 3, `種下樹苗，氧氣範圍變成 ${game.airRadius} 公尺`); return true; }
-    if (!spare && game.canLay()) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
+    if (!spare && game.canPlace("plate")) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
     return false;
   }
   return { events, samples, hooked, state };

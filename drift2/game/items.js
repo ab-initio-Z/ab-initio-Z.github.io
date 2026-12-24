@@ -13,6 +13,8 @@ export const ITEMS = {
   cherry:  { name: "櫻花盆栽", from: "煉金台", deco: true },
   rug:     { name: "編織地毯", from: "煉金台", deco: true },
   chime:   { name: "風鈴",     from: "煉金台", deco: true },
+  lamppost: { name: "燈柱",    from: "用石塊和鐵鎳拼成", deco: true },
+  fence:   { name: "圍欄",     from: "用石塊拼成", edge: true }, // 裝在地基的邊上，不佔格子
 };
 
 // 漂在路上的碎片，weight 是相對的多寡，gives 是勾到一次拿到幾個（最少、最多）
@@ -22,9 +24,20 @@ export const DRIFTING = [
   { kind: "iron",  weight: 1.5, gives: [1, 1] },
 ];
 
+// 偶爾漂來的特別東西：第 from 群碎片開始，每 every 群一個，輪流出現。gives 是裡面有什麼，deco 是隨機一樣煉金台的裝飾
+export const SPECIAL = {
+  from: 14, every: 12,
+  kinds: {
+    bottle:  { name: "漂流瓶",   gives: { seed: 2 } },
+    toolbox: { name: "舊工具箱", gives: { iron: 2, deco: 1 } },
+  },
+};
+
 // 可以自己做的東西
 export const RECIPES = {
-  plate: { needs: { stone: 4 }, makes: 1 },
+  plate:    { needs: { stone: 4 }, makes: 1 },
+  lamppost: { needs: { stone: 4, iron: 1 }, makes: 1 },
+  fence:    { needs: { stone: 3 }, makes: 1 },
 };
 
 // 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格
