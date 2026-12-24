@@ -1,0 +1,186 @@
+/* 底色夠深，疊在黑洞或星帶上都讀得到 */
+:root {
+  --surface: rgb(10 14 30 / 0.9);
+  --ink: #eef2ff;
+  --line: #7f8dbd;
+  --accent: #ffd48a;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #02040a;
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+[hidden] { display: none !important; }
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#view:active { cursor: grabbing; }
+
+#veil {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  transition: opacity 3.5s ease-in-out;
+}
+#veil.quick { transition-duration: 0.45s; }
+
+#message {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(15%, 104px);
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+
+.button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 180ms;
+}
+.button.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #14182c;
+}
+.button:hover { filter: brightness(1.2); }
+.button:active { filter: brightness(0.85); }
+#go[aria-expanded="true"] { border-color: var(--accent); }
+
+.key {
+  padding: 0 8px;
+  border: 1px solid #5d5135;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.button:focus-visible, #places button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #0c1022;
+}
+
+#bar {
+  position: fixed;
+  z-index: 1; /* 選單打開時蓋在下面的按鈕上 */
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+#bar .button, #places, #act, #pads { pointer-events: auto; }
+
+#modes {
+  position: relative; /* 選單的位置以這一排為準，窄螢幕才不會超出畫面 */
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#places {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-y: auto;
+}
+#places button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#places button:hover { background: rgb(127 141 189 / 0.3); }
+
+#dock {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  pointer-events: none;
+}
+#act { min-height: 48px; }
+
+#pads {
+  justify-self: end;
+  display: none;
+  gap: 8px;
+}
+#pads .button {
+  min-width: 64px;
+  min-height: 56px;
+  padding: 0 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 隱藏介面：只留畫面，可以截圖當桌面 */
+.bare #bar, .bare #dock { display: none; }
+
+@media (pointer: coarse) {
+  #message { bottom: max(15%, 168px); } /* 在按鈕上方 */
+  #pads { display: flex; }
+  .key { display: none; }
+}
+@media (max-width: 480px) {
+  #bar .button { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #veil, #veil.quick, #message, .button { transition: none; }
+}

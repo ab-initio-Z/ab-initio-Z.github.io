@@ -1,0 +1,572 @@
+// 星海漂流 再版（真空）：畫面、操作，以及沿路生成遇到的東西
+// 依照 Notion「世界觀」「世界樣貌（再版）」。舊版在 drift/，這裡沿用它的模型，但不改它
+import * as THREE from "three";
+import "../drift/shadow.js";
+import { createHole } from "../drift/blackhole.js";
+import { DARK, SPACE, SUN, createDust, createPlane, createRiver, createSky, setSkyScale, setTime } from "./sky.js";
+import { SPEED, darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
+import { DECK, TREE, createHome, upstairs } from "./home.js";
+import { createPlayer } from "./player.js";
+import { island } from "./islands.js";
+import { gothicRuinReady, ring, ruin } from "./ruins.js";
+import { STONES_EVERY, jelly, manta, stones } from "./life.js";
+import { createHologram } from "./hologram.js";
+import { createPost } from "./post.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("view"), veil = $("veil"), message = $("message");
+const weak = matchMedia("(pointer: coarse)").matches; // 手機和平板：關掉比較重的效果
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const { clamp, smoothstep } = THREE.MathUtils;
+const ease = (k, dt) => 1 - Math.exp(-dt * k);
+
+/* ---------- 畫面 ---------- */
+
+const renderer = new THREE.WebGLRenderer({ canvas }); // 反鋸齒在 post.js 裡做
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(SPACE, 380, 1250); // 只是讓遠方的東西慢慢出現，近處完全清楚
+const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 4000);
+camera.rotation.order = "YXZ";
+
+const spinHole = createHole(renderer, weak);
+const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
+const home = createHome();
+const player = createPlayer(home);
+const skyScale = { value: 1 };
+const hologram = createHologram(skyScale);
+scene.add(sky.group, plane.mesh, dust, home.group, player.group);
+
+// 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
+const sunLight = new THREE.DirectionalLight(0xc6d4ff, 2.5);
+const starLight = new THREE.HemisphereLight(0x6f8fd0, 0x2a3560, 0.75);
+const fill = new THREE.DirectionalLight(0xffdcc0, 0.42);
+fill.position.set(-0.5, 0.35, 0.8);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
+sunLight.shadow.radius = 0.2; // 見 drift/shadow.js
+sunLight.shadow.normalBias = 0.05;
+Object.assign(sunLight.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });
+scene.add(sunLight, sunLight.target, starLight, fill);
+{
+  const maker = new THREE.PMREMGenerator(renderer);
+  scene.environment = maker.fromScene(new THREE.Scene().add(sky.group.children[0].clone()), 0, 0.1, 10).texture;
+  maker.dispose();
+}
+if (!weak) { // 樹的光會投出影子
+  const light = home.lights[0];
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+  light.shadow.camera.near = 0.6;
+  light.shadow.camera.far = 16;
+  light.shadow.normalBias = 0.05;
+  light.shadow.radius = 2.5;
+}
+const usual = [sunLight, starLight, fill].map((light) => light.intensity), least = [0.12, 0.10, 0.06]; // 極暗區域裡剩下幾成
+function setDark(k) {
+  DARK.value = k;
+  [sunLight, starLight, fill].forEach((light, i) => (light.intensity = usual[i] * (1 + (least[i] - 1) * k)));
+  scene.environmentIntensity = 1 - 0.85 * k;
+  scene.fog.color.copy(SPACE).multiplyScalar(1 - 0.8 * k);
+}
+
+// 影子的中心一次移動一整格，漂流時邊緣才不會閃
+const sunSide = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), sunTop = new THREE.Vector3().crossVectors(SUN, sunSide);
+function aimSun(middle) {
+  const cell = 76 / sunLight.shadow.mapSize.x, at = sunLight.target.position.copy(middle);
+  for (const way of [sunSide, sunTop]) {
+    const d = at.dot(way);
+    at.addScaledVector(way, Math.round(d / cell) * cell - d);
+  }
+  sunLight.position.copy(at).addScaledVector(SUN, 130);
+}
+
+/* ---------- 沿路的東西：快到時才做，漂過去就移除 ---------- */
+
+const river = function* ({ seed }) { return { ...createRiver(sky.band, seed, weak), walls: [] }; };
+const MAKERS = { island, manta, jelly, river, ring, ruin, stones };
+const AHEAD = { island: 850, manta: 620, jelly: 560, river: 1100, ring: 1250, ruin: 1000, stones: 700 };
+const BEHIND = { island: 380, manta: 260, jelly: 260, river: 700, ring: 420, ruin: 480, stones: 480 };
+const things = new Map(); // 做好的
+let building = null;      // 正在做的，一次只做一個
+let ruinHere = false;
+gothicRuinReady.then((ok) => (ruinHere = ok));
+
+function wanted(s) {
+  const list = stationsNear(s, 700, 1250).filter(({ kind, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere));
+  for (let n = Math.max(0, Math.floor((s - 480) / STONES_EVERY)); n * STONES_EVERY < s + 700; n++) list.push({ key: `stones:${n}`, kind: "stones", s: (n + 0.5) * STONES_EVERY, seed: n });
+  return list;
+}
+// 碎石不要和島、遺跡疊在一起
+const crowded = (s) => stationsNear(s, 400, 400).flatMap((p) => {
+  const { position: a } = poseAt(p.s), { position: b } = poseAt(s);
+  if (p.kind === "island") return [{ x: a.x - b.x + 38, z: a.z - b.z, r: 62 }];
+  if (p.kind === "ruin") return [{ x: a.x - b.x + (p.order % 2 ? 158 : -158), z: a.z - b.z, r: 125 }];
+  return [];
+});
+
+function place(station, thing) {
+  const { position, yaw } = poseAt(station.s), { group } = thing;
+  group.position.copy(position);
+  if (station.kind !== "stones") group.rotation.y += yaw;
+  if (thing.offset) group.position.add(thing.offset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
+  group.updateMatrixWorld(true);
+  thing.update(clock);
+  scene.add(group);
+  things.set(station.key, { ...station, ...thing });
+}
+function buildStep(s) {
+  if (!building) {
+    const next = wanted(s).filter((p) => !things.has(p.key)).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
+    if (!next) return false;
+    building = { station: next, work: MAKERS[next.kind]({ ...next, avoid: next.kind === "stones" ? crowded(next.s) : [] }) };
+  }
+  const { done, value } = building.work.next();
+  if (done) {
+    place(building.station, value);
+    building = null;
+  }
+  return true;
+}
+function clean(s) {
+  const keep = new Set(wanted(s).map((p) => p.key));
+  for (const [key, thing] of things) {
+    if (keep.has(key) || thing.group === player.place.group) continue;
+    if (hologram.group.parent === thing.group) { hologram.close(); hologram.group.removeFromParent(); }
+    scene.remove(thing.group);
+    thing.group.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (!o.userData.keep) o.geometry?.dispose();
+      if (o.material && !o.material.userData.shared) o.material.dispose();
+    });
+    things.delete(key);
+  }
+}
+const islands = () => [...things.values()].filter((t) => t.kind === "island");
+
+/* ---------- 漂流 ---------- */
+
+let clock = 0;
+let s = 0;         // 漂了多遠
+let docked = null; // 正停靠的島
+let waited = 0;
+const left = new Set(); // 已經離開的島，不再停
+const pose = { position: new THREE.Vector3(), yaw: 0 };
+
+function drift(dt) {
+  let speed = SPEED;
+  const next = islands().filter((t) => !left.has(t.key) && t.s > s - 1).sort((a, b) => a.s - b.s)[0];
+  if (next && next.s - s < 34) { // 快到島時慢下來
+    speed = Math.min(speed, Math.max(0.16, Math.sqrt(Math.max(next.s - s, 0) / 34) * SPEED));
+    if (next.s - s < 0.05 && docked !== next) {
+      docked = next;
+      waited = 0;
+      say("靠岸了，走過去就能上島。等一下會自己漂走。", 0, 7000);
+    }
+  }
+  if (docked) {
+    speed = 0;
+    waited = player.place === home && !player.back ? waited + dt : Math.min(waited, 18); // 人在島上就一直等
+    if (waited > 24) {
+      left.add(docked.key);
+      docked = null;
+    }
+  }
+  drift.speed += (speed - drift.speed) * ease(speed < drift.speed ? 3 : 0.8, dt);
+  s += drift.speed * dt;
+  setHome();
+}
+drift.speed = SPEED;
+function setHome() {
+  poseAt(s, pose);
+  const much = calm ? 0.3 : 1;
+  home.group.position.copy(pose.position);
+  home.group.position.y = Math.sin(clock * 0.6) * 0.07 * much;
+  home.group.rotation.set(Math.cos(clock * 0.42) * 0.010 * much, pose.yaw, Math.sin(clock * 0.5) * 0.012 * much);
+  home.group.updateMatrixWorld(true);
+}
+
+/* ---------- 提示文字 ---------- */
+
+let sayTimers = [];
+function say(text, from = 0, until = 5000) { // 在 from 毫秒後顯示、until 毫秒後淡出；新的會取代舊的
+  sayTimers.forEach(clearTimeout);
+  sayTimers = [];
+  message.style.opacity = 0;
+  if (!text) return;
+  sayTimers.push(setTimeout(() => {
+    message.textContent = text;
+    message.style.opacity = 1;
+  }, from), setTimeout(() => (message.style.opacity = 0), until));
+}
+const NOTES = { // 快遇到時說一句：提早幾公尺、說什麼
+  manta: [60, "發光的生物從頭頂飛過。"], island: [150, "右前方有一座碎片島嶼。"], river: [300, "行動平面下，有一長條密集的星星。"],
+  ring: [330, "前方飄著巨大的外星遺跡。"], dark: [190, "周圍暗下來了。抬頭還看得到赤日。"], ruin: [300, "遠處飄著一座外星遺跡。"],
+};
+const noted = new Set();
+function notice() {
+  for (const p of stationsNear(s, 0, 340)) {
+    const [early, text] = NOTES[p.kind] ?? [];
+    if (!text || noted.has(p.key) || p.s - s > early) continue;
+    noted.add(p.key);
+    if (clock > 16 && !free.on && !player.lost) say(text, 0, 5500);
+  }
+}
+
+/* ---------- 操作 ---------- */
+
+const keys = new Set();
+const pressed = (...codes) => codes.some((c) => keys.has(c));
+const look = { yaw: 0.02, pitch: 0.62, far: 7 }; // 醒來時先看見天上的赤日
+const REST = -0.13;
+let waking = !calm, jump = false;
+if (!waking) look.pitch = REST;
+const free = { on: false, speed: 24, at: new THREE.Vector3(), velocity: new THREE.Vector3() };
+
+const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Space", "ControlLeft", "ControlRight"];
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.altKey || (e.ctrlKey && !free.on)) return; // 自由鏡頭用 Ctrl 下降，和舊版一樣
+  if (e.code === "Escape" && !ui.places.hidden) return openPlaces(false, true);
+  if (!e.repeat && !e.ctrlKey) {
+    if (e.code === "KeyO") toggleFree();
+    if (e.code === "KeyH") showUi(document.body.classList.contains("bare"));
+    if (e.code === "KeyE" && !free.on) act?.run();
+  }
+  if (!MOVES.includes(e.code) || (e.code === "Space" && e.target.closest?.("button, a"))) return; // 按鈕上的空白鍵是按下按鈕
+  e.preventDefault();
+  if (e.code === "Space" && !e.repeat) jump = true;
+  if (e.code !== "Space") waking = false;
+  keys.add(e.code);
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+// 按著 Ctrl 下降時再按 W，瀏覽器會關掉分頁，網頁擋不住，只能先問一聲
+addEventListener("beforeunload", (e) => { if (pressed("ControlLeft", "ControlRight")) e.preventDefault(); });
+
+const touches = new Map();
+let pinch = 0, dragged = 0;
+canvas.addEventListener("pointerdown", (e) => {
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  canvas.setPointerCapture(e.pointerId);
+  dragged = 0;
+  pinch = 0;
+  openPlaces(false);
+});
+canvas.addEventListener("pointermove", (e) => {
+  const last = touches.get(e.pointerId);
+  if (!last) return;
+  const dx = e.clientX - last[0], dy = e.clientY - last[1];
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  waking = false;
+  if (touches.size === 1) {
+    dragged += Math.abs(dx) + Math.abs(dy);
+    look.yaw += dx * 0.005;
+    look.pitch = clamp(look.pitch + dy * 0.005, -1.45, 1.45);
+  } else { // 兩指：拉近拉遠
+    const [a, b] = [...touches.values()], wide = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoom(pinch / wide);
+    pinch = wide;
+    dragged = 99;
+  }
+});
+for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (e) => {
+  touches.delete(e.pointerId);
+  pinch = 0;
+  if (type === "pointerup" && dragged < 8 && document.body.classList.contains("bare")) showUi(true); // 點一下叫回介面
+});
+function zoom(times) {
+  if (free.on) free.speed = clamp(free.speed / times, 4, 160);
+  else look.far = clamp(look.far * times, 3, 34);
+}
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  zoom(e.deltaY < 0 ? 1 / 1.13 : 1.13);
+}, { passive: false });
+
+/* ---------- 介面 ---------- */
+
+const ui = Object.fromEntries(["go", "places", "free", "hide", "act", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
+
+function openPlaces(open, focus) {
+  ui.places.hidden = !open;
+  ui.go.setAttribute("aria-expanded", open);
+  if (open) ui.places.style.maxHeight = `${Math.max(innerHeight - ui.places.getBoundingClientRect().top - 16, 120)}px`; // 放不下就捲動
+  if (focus) (open ? ui.places.querySelector("button") : ui.go).focus();
+}
+ui.go.addEventListener("click", (e) => openPlaces(ui.places.hidden, !e.detail));
+
+function showUi(visible) {
+  document.body.classList.toggle("bare", !visible);
+  if (visible) return say("");
+  openPlaces(false);
+  document.activeElement?.blur();
+  say(weak ? "點一下畫面，叫回介面" : "按 H 或點一下畫面，叫回介面", 0, 2600);
+}
+ui.hide.addEventListener("click", () => showUi(false));
+
+function toggleFree() {
+  waking = false;
+  keys.clear();
+  free.on = !free.on;
+  free.at.copy(camera.position);
+  free.velocity.set(0, 0, 0);
+  ui.free.textContent = free.on ? "回到旅人" : "自由鏡頭";
+  ui.up.hidden = ui.down.hidden = !free.on;
+  ui.hop.hidden = free.on;
+  if (free.on) say(weak ? "拖曳看四周，按住按鈕飛行" : "拖曳看四周，WASD 飛行，Space、Ctrl 上升下降，滾輪調整速度", 0, 6000);
+  else say("");
+}
+ui.free.addEventListener("click", toggleFree);
+
+// 前往：畫面先暗下來，做好那裡的東西再亮起來
+let going = false;
+async function travel(kind) {
+  if (going) return;
+  going = true;
+  openPlaces(false);
+  say("");
+  veil.classList.add("quick");
+  veil.style.opacity = 1;
+  await new Promise((done) => setTimeout(done, calm ? 0 : 450));
+  if (free.on) toggleFree();
+  hologram.close();
+  waking = false;
+  docked = null;
+  const lead = { manta: 34, island: 21, river: 190, ring: 175, dark: 25, ruin: 150 };
+  if (kind === "start") { s = 0; left.clear(); } else {
+    const goal = nextOf(kind, s + lead[kind] + 1);
+    s = goal.s - lead[kind];
+    noted.add(goal.key);
+  }
+  drift.speed = SPEED;
+  setHome();
+  player.reset();
+  Object.assign(look, { yaw: { island: -0.5, ruin: 0.36 }[kind] ?? 0.02, pitch: { river: -0.42, dark: 0.10, manta: 0.06, ring: 0.02 }[kind] ?? REST, far: 7 });
+  if (kind === "ruin" && nextOf("ruin", s - 1).order % 2) look.yaw = -0.3;
+  building = null;
+  clean(s);
+  for (let step = 0; step < 400 && buildStep(s); step++);
+  target.set(0, 0, 0);
+  reach = look.far;
+  veil.style.opacity = 0;
+  going = false;
+}
+for (const button of ui.places.querySelectorAll("button")) button.addEventListener("click", (e) => {
+  travel(button.dataset.to);
+  if (!e.detail) ui.go.focus();
+});
+
+// 觸控按鈕：按住等於按住對應的按鍵
+for (const pad of ui.pads.querySelectorAll("button")) {
+  pad.addEventListener("pointerdown", (e) => {
+    pad.setPointerCapture(e.pointerId);
+    waking = false;
+    if (pad.dataset.key === "Space") jump = true;
+    keys.add(pad.dataset.key);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(type, () => keys.delete(pad.dataset.key));
+  pad.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+/* ---------- 現在可以做的事（E 鍵） ---------- */
+
+let act = null; // { text, run }
+const here = new THREE.Vector3();
+ui.act.addEventListener("click", () => act?.run());
+
+// 給全息地圖用：接下來的路線和會遇到的東西，縮小成手掌大
+function mapAhead() {
+  const k = 2 / 1500, turn = -pose.yaw, flat = (at, out = poseAt(at).position.sub(pose.position)) => {
+    out.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).multiplyScalar(k);
+    return [out.x, out.z + 0.95];
+  };
+  return {
+    path: Array.from({ length: 190 }, (_, i) => flat(s + i * 7.9)),
+    places: stationsNear(s, 0, 1450).map(({ kind, s: at }) => { const [x, z] = flat(at); return { kind, x, z }; }),
+  };
+}
+const runeHere = () => { // 旅人身邊的符文
+  if (!player.grounded || player.back) return null;
+  if (player.place === home) return Math.hypot(player.at.x - TREE.x, player.at.z - TREE.z) < 3.1 ? { on: home, kind: "voice" } : null;
+  const { rune } = player.place;
+  return rune && Math.hypot(player.at.x - rune.x, player.at.z - rune.z) < 3.4 ? { on: player.place, kind: "globe" } : null;
+};
+function touchRune({ on, kind }) {
+  if (kind === "voice") {
+    // 影像出現在樹和旅人之間
+    const a = Math.atan2(player.at.x - TREE.x, player.at.z - TREE.z), out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+    hologram.show(kind, home.group, TREE.clone().addScaledVector(out, 1.75).setY(DECK + 2.35), TREE.clone().addScaledVector(out, 0.5).setY(DECK + 1.5), mapAhead());
+  } else hologram.show(kind, on.group, on.rune.clone().add(here.set(0, 5.1, 0)), on.rune.clone().add(here.set(0, 2.2, 0)));
+  say("");
+}
+const ACTS = {
+  lost: { text: "回到漂浮物", run: () => { player.goBack(); say(""); } },
+  close: { text: "關閉影像", run: () => hologram.close() },
+  rune: { text: "觸碰符文", run: () => { const rune = runeHere(); if (rune) touchRune(rune); } },
+};
+let wasLost = false;
+function choose() {
+  const rune = runeHere();
+  let next = null;
+  if (free.on || player.back) next = null;
+  else if (player.lost) next = ACTS.lost;
+  else if (rune && hologram.open) next = ACTS.close;
+  else if (rune) next = ACTS.rune;
+  else if (player.place !== home) next = ACTS.lost;
+  if (next !== act) {
+    act = next;
+    ui.act.hidden = !act;
+    if (act) ui.act.firstChild.textContent = act.text;
+  }
+  if (player.lost && !wasLost) {
+    say("你離開了漂浮物，正慢慢往下掉。", 0, 6000);
+    plane.uniforms.uPierce.value.set(player.world.x, player.world.z, 0, 1);
+  }
+  wasLost = player.lost;
+}
+
+/* ---------- 每一格畫面 ---------- */
+
+const move = new THREE.Vector3(), forward = new THREE.Vector3(), target = new THREE.Vector3(), aim = new THREE.Vector3(), from = new THREE.Vector3(), away = new THREE.Vector3(), turned = new THREE.Quaternion();
+let reach = look.far; // 鏡頭現在離旅人多遠
+function steer() {
+  const ahead = pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown"), right = pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft");
+  move.set(right, 0, -ahead);
+  if (move.lengthSq() > 1) move.normalize();
+  return move;
+}
+
+function moveCamera(dt) {
+  if (waking && clock > 4) {
+    look.pitch += (REST - look.pitch) * ease(0.6, dt);
+    if (look.pitch < REST + 0.01) waking = false;
+  }
+  camera.rotation.set(look.pitch, look.yaw, 0);
+  if (free.on) {
+    steer().applyEuler(camera.rotation);
+    move.y += pressed("Space") - pressed("ControlLeft", "ControlRight");
+    if (move.lengthSq() > 0) move.setLength(free.speed);
+    free.velocity.lerp(move, ease(6, dt));
+    camera.position.copy(free.at.addScaledVector(free.velocity, dt));
+    return;
+  }
+  const up = player.lost || player.back ? 0 : smoothstep(look.pitch, 0.08, 0.5); // 抬頭看天空時，鏡頭升到頭頂上，旅人才不會擋住赤日
+  aim.copy(player.world).y += player.place === home && upstairs(player.at) ? 1.05 : 1.5 + 1.5 * up;
+  if (target.lengthSq() === 0 || target.distanceToSquared(aim) > 400) target.copy(aim);
+  const drop = target.y;
+  target.copy(aim).y = drop + (aim.y - drop) * ease(12, dt); // 走樓梯和跳躍時鏡頭不要跟著抖
+  forward.set(0, 0, -1).applyEuler(camera.rotation);
+  let far = look.far;
+  if (forward.y > 0.02 && !player.lost && !player.back) far = Math.min(far, (1.2 + 0.3 * up) / forward.y); // 抬頭看時，鏡頭不要鑽到甲板下面
+  // 屋子、樹和山會擋住鏡頭，擋住就靠近一點
+  if (!player.lost && !player.back) for (const spot of [home, player.place]) {
+    const { group } = spot;
+    from.copy(target);
+    group.worldToLocal(from);
+    away.copy(forward).negate();
+    away.y += 0.10;
+    away.normalize().applyQuaternion(turned.copy(group.quaternion).invert());
+    far = spot.room(from, away, far);
+  }
+  reach += (Math.max(far, 0.7) - reach) * (far < reach ? ease(14, dt) : ease(2.5, dt));
+  camera.position.copy(target).addScaledVector(forward, -reach);
+  camera.position.y += reach * 0.10;
+}
+
+const post = createPost(renderer);
+
+// 跑不動時自動關掉比較重的效果，還是慢就降低解析度
+const quality = { full: !weak, ratio: 1.5, slow: 0, total: 0, count: 0 };
+function watchSpeed(dt) {
+  if (clock < 8 || dt >= 0.1) return; // 開場和切換分頁時不算
+  quality.total += dt;
+  if (++quality.count < 90) return;
+  quality.slow = quality.total / quality.count > 0.027 ? quality.slow + 1 : 0;
+  quality.total = quality.count = 0;
+  if (quality.slow < 3) return;
+  quality.slow = 0;
+  if (quality.full) quality.full = false;
+  else if (quality.ratio > 1) {
+    quality.ratio = 1;
+    resize();
+  }
+}
+function resize() {
+  const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1); // 分頁還沒顯示時可能是 0
+  renderer.setPixelRatio(Math.min(devicePixelRatio, quality.ratio));
+  renderer.setSize(w, h, false);
+  post.setSize(canvas.width, canvas.height);
+  setSkyScale(canvas.height);
+  skyScale.value = canvas.height / 760;
+  camera.aspect = w / h;
+  camera.fov = w < h ? 74 : 60;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+let near = 0;
+function advance(dt) {
+  clock += dt;
+  setTime(clock);
+  drift(dt);
+  const places = [home, ...islands().filter((t) => Math.abs(t.s - s) < 140)];
+  for (const thing of things.values()) thing.update(clock);
+  steer().applyAxisAngle(aim.set(0, 1, 0), look.yaw);
+  if (free.on) move.set(0, 0, 0);
+  player.update(dt, clock, move, jump && !free.on, places, calm);
+  jump = false;
+  near = player.place === home && !player.back ? smoothstep(4.6 - Math.hypot(player.at.x - TREE.x, player.at.z - TREE.z), 0, 1.4) : 0;
+  home.update(clock, dt, near, hologram.kind === "voice" ? hologram.shown : 0);
+  hologram.update(clock, dt);
+  choose();
+  notice();
+}
+
+function draw(dt) {
+  moveCamera(dt);
+  const middle = free.on ? camera.position : player.world;
+  aimSun(middle);
+  setDark(darknessAt(-camera.position.z));
+  spinHole(clock);
+  sky.group.position.copy(camera.position);
+  const p = plane.uniforms;
+  plane.mesh.position.set(home.group.position.x, 0, home.group.position.z);
+  p.uHome.value.set(home.group.position.x, home.group.position.z);
+  p.uAway.value += (clamp(-Math.min(player.world.y, camera.position.y) / 14, 0, 1) - p.uAway.value) * ease(1.6, dt);
+  p.uPierce.value.z += dt;
+  post.render(scene, camera, quality.full);
+}
+
+/* ---------- 開場 ---------- */
+
+resize();
+setHome();
+player.update(0, 0, move, false, [home], calm);
+await gothicRuinReady;
+for (let step = 0; step < 400 && buildStep(s); step++);
+await renderer.compileAsync(scene, camera);
+draw(0);
+
+let last = performance.now(), frame = 0;
+renderer.setAnimationLoop((now) => {
+  const dt = clamp((now - last) / 1000, 0, 0.1);
+  last = now;
+  if (!going) advance(dt);
+  if (++frame % 3 === 0) buildStep(s);
+  if (frame % 60 === 0) clean(s);
+  draw(dt);
+  watchSpeed(dt);
+});
+
+veil.style.opacity = 0;
+message.style.opacity = 0;
+say("你在一片星海中醒來。", 1500, 6500);
+sayTimers.push(setTimeout(() => say(weak ? "拖曳看四周，按住「前進」走動" : "拖曳看四周，WASD 走動，Space 跳", 0, 7000), 8000));
+
+// 測試用：在主控台查看或快轉
+window.drift2 = { get state() { return { s, clock, place: player.place === home ? "home" : player.place.key, at: player.at.toArray(), world: player.world.toArray(), grounded: player.grounded, docked: docked?.key, things: [...things.keys()], quality: { ...quality }, info: { ...renderer.info.render } }; }, look, player, home, camera, renderer, travel, skip: (seconds) => { for (let i = 0; i < seconds * 30; i++) { advance(1 / 30); buildStep(s); } clean(s); draw(1 / 30); } };

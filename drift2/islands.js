@@ -1,0 +1,159 @@
+// 碎片島嶼：用「星球殘骸設計」（shard/）的地形和東西，做出可以上去走完的小島
+// 換長相改 KINDS_OF_ISLAND；名稱見 shard/terrain.js 的 LANDS 和 shard/styles.js 的 STYLES
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Build, TAU, randomFrom } from "../drift/models/kit.js";
+import * as land from "../shard/terrain.js";
+import { KINDS } from "../shard/kinds.js";
+import { STYLES } from "../shard/styles.js";
+import { DECK, EDGE_X } from "./home.js";
+
+const KINDS_OF_ISLAND = [
+  { land: "whole", style: "rust", seed: 12, side: 58, rough: 0.55, pieces: 1, thick: 0.34 },
+  { land: "impact", style: "frost", seed: 5, side: 66, rough: 0.5, pieces: 2, thick: 0.3 },
+  { land: "terrace", style: "marble", seed: 9, side: 62, rough: 0.25, pieces: 1, thick: 0.36 },
+  { land: "whole", style: "arcane", seed: 31, side: 56, rough: 0.7, pieces: 2, thick: 0.32 },
+  { land: "fangs", style: "star", seed: 4, side: 70, rough: 0.5, pieces: 2, thick: 0.34 },
+];
+const GAP = 0.45; // 島和漂浮物之間留多寬
+
+const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+const SHINE = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(1.5) });
+SOLID.userData.shared = SHINE.userData.shared = true;
+
+const { CELLS, SIDE } = land;
+const sampler = (list) => (x, z) => { // 和畫出來的三角形一致，x、z 是邊長的幾倍
+  const gx = THREE.MathUtils.clamp((x + 0.5) * CELLS, 0, CELLS), gz = THREE.MathUtils.clamp((z + 0.5) * CELLS, 0, CELLS);
+  const i = Math.min(Math.floor(gx), CELLS - 1), j = Math.min(Math.floor(gz), CELLS - 1), u = gx - i, v = gz - j, k = j * SIDE + i;
+  const a = list[k], b = list[k + 1], c = list[k + SIDE], d = list[k + SIDE + 1];
+  if ((i + j) % 2) return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  return u > v ? a + u * (b - a) + v * (d - b) : a + v * (c - a) + u * (d - c);
+};
+
+// kinds.js 的顏色是記號（只有一個通道有值），換成這座島的顏色。和 shard/props.js 的 tint 相同
+function tint(geometry, tones) {
+  const c = geometry.attributes.color.array;
+  for (let k = 0; k < c.length; k += 3) {
+    const which = [0, 1, 2].filter((n) => c[k + n] > 1e-4);
+    if (which.length !== 1) continue;
+    const tone = tones[which[0]], light = c[k + which[0]] * 1.8;
+    c[k] = tone.r * light; c[k + 1] = tone.g * light; c[k + 2] = tone.b * light;
+  }
+}
+
+// 分成幾步做，漂流時一格畫面做一步，才不會頓住。最後回傳島
+export function* island({ order, seed }) {
+  const make = KINDS_OF_ISLAND[order % KINDS_OF_ISLAND.length], style = STYLES[make.style], S = make.side;
+  const random = randomFrom(make.seed * 77 + seed);
+  Object.assign(land.shape, { side: S, thick: make.thick, veins: 50 });
+  Object.assign(land.colors, style.colors);
+  land.generate(make.land, make.seed + (order >= KINDS_OF_ISLAND.length ? order : 0), { rough: make.rough, pieces: make.pieces, gap: 0.12, drift: 0.25 });
+  // 靠岸的地方：整座島最靠近漂浮物的那一點，其他地方就一定不會撞到
+  const nearest = () => {
+    const rockAt = sampler(land.rock);
+    let best = { x: 9, z: 0 };
+    for (let j = 1; j < CELLS * 2; j++) {
+      const z = j / (CELLS * 2) - 0.5;
+      for (let x = -0.5; x < Math.min(best.x, 0.5); x += 0.25 / CELLS) if (rockAt(x, z) > 0) { best = { x, z }; break; }
+    }
+    return best;
+  };
+  // 把那裡整成一小塊平的登岸處，不會剛好是尖角或陡坡
+  const tip = nearest(), landing = sampler(land.heights)(tip.x + 3 / S, tip.z);
+  for (let j = 0, k = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++, k++) {
+    const x = (i / CELLS - 0.5 - tip.x) * S, z = (j / CELLS - 0.5 - tip.z) * S;
+    if (x > 0.4 && x < 5 && Math.abs(z) < 2.4) land.rock[k] = Math.max(land.rock[k], 0.02);
+    land.heights[k] = THREE.MathUtils.lerp(landing, land.heights[k], THREE.MathUtils.smoothstep(Math.hypot(x, z), 3.5, 8));
+  }
+  const dock = { x: nearest().x, z: tip.z };
+  const heights = land.heights.slice(), rock = land.rock.slice();
+  const heightAt = sampler(heights), rockAt = sampler(rock);
+  const zones = (x, z) => land.zoneAt(x, z);
+
+  // 擺東西：先放一塊可以互動的符文石碑，其他照風格挑
+  const items = [], free = (x, z, r) => rockAt(x, z) > (r + 0.8) / S && items.every((i) => Math.hypot(i.x - x, i.z - z) * S > i.r + r + 0.7) && Math.hypot(x - dock.x, z - dock.z) * S > r + 3.5;
+  const put = (kind, x, z, size, turn) => items.push({ kind, x, z, size, turn, r: KINDS[kind].radius * size, y: heightAt(x, z) });
+  let stone = null;
+  for (let far = 7; far < 26 && !stone; far += 0.7) for (const a of [0, 0.35, -0.35, 0.7, -0.7]) {
+    const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S;
+    const flat = Math.abs(heightAt(x + 0.02, z) - heightAt(x - 0.02, z)) + Math.abs(heightAt(x, z + 0.02) - heightAt(x, z - 0.02));
+    if (!stone && flat < 0.02 && free(x, z, 1.2)) { put("rune", x, z, 1.05, Math.PI / 2 + a * 0.5); stone = items[0]; }
+  }
+  const landmark = { rust: "arch", frost: "portal", marble: "tower", arcane: "portal", star: "arch" }[make.style];
+  for (let t = 0; t < 300 && items.length < 2; t++) {
+    const x = (random() - 0.5) * 0.6 + 0.08, z = (random() - 0.5) * 0.6;
+    if (free(x, z, KINDS[landmark].radius * 1.7)) put(landmark, x, z, 1.7, random() * TAU);
+  }
+  for (let t = 0; t < 900 && items.length < 30; t++) {
+    const x = random() - 0.5, z = random() - 0.5, list = style.plants[zones(x, z)] ?? style.plants.plain;
+    const kind = list[Math.floor(random() * list.length)], size = 0.7 + random() * 0.7;
+    if (kind !== "rune" && free(x, z, KINDS[kind].radius * size)) put(kind, x, z, size, random() * TAU);
+  }
+  yield;
+
+  land.rebuild();
+  const body = [land.solid(land.mesh)], glow = [land.solid(land.veins)];
+  yield;
+
+  const tones = [style.colors.rock, style.colors.ruin, style.colors.mana].map((hex) => new THREE.Color(hex));
+  const spot = new THREE.Object3D();
+  function build(kind, position, turn, size) {
+    const b = new Build();
+    KINDS[kind].build(b, random);
+    spot.position.copy(position);
+    spot.rotation.set(0, turn, 0);
+    spot.scale.setScalar(size);
+    spot.updateMatrix();
+    for (const part of b.group().children) {
+      const g = part.geometry;
+      g.deleteAttribute("aGrain");
+      tint(g, tones);
+      g.applyMatrix4(spot.matrix);
+      (part.castShadow ? body : glow).push(g);
+    }
+  }
+  const at = new THREE.Vector3();
+  for (const [n, i] of items.entries()) {
+    build(i.kind, at.set(i.x * S, i.y * S - 0.06, i.z * S), i.turn, i.size);
+    if (n % 6 === 5) yield;
+  }
+  yield;
+  // 漂在島四周的碎塊
+  for (let n = 0; n < 16; n++) {
+    const a = -1.9 + random() * 3.8, r = S * (0.52 + random() * 0.28), kind = style.floats[Math.floor(random() * style.floats.length)]; // 不放在漂浮物那一側
+    build(kind, at.set(Math.cos(a) * r, (random() - 0.62) * S * 0.5, Math.sin(a) * r), random() * TAU, 0.8 + 2.4 * random() ** 2);
+  }
+  yield;
+
+  const group = new THREE.Group(), inner = new THREE.Group();
+  const solid = new THREE.Mesh(mergeGeometries(body), SOLID), shine = new THREE.Mesh(mergeGeometries(glow), SHINE);
+  solid.castShadow = solid.receiveShadow = true;
+  group.add(inner.add(solid, shine));
+  for (const g of [...body, ...glow]) g.dispose();
+
+  const walls = items.filter((i) => !KINDS[i.kind].flat && i.kind !== "arch").map((i) => ({ x0: i.x * S, z0: i.z * S, x1: i.x * S, z1: i.z * S, y0: i.y * S - 1, y1: i.y * S + 2.2, r: i.r * (i.kind === "crystal" || i.kind === "rubble" ? 0.6 : 0.5) }));
+  return {
+    group, walls, side: S,
+    // 停好時，島在漂浮物座標裡的位置
+    offset: new THREE.Vector3(EDGE_X + GAP - dock.x * S, DECK - landing * S, -1.2 - dock.z * S),
+    rune: stone && new THREE.Vector3(stone.x * S, stone.y * S, stone.z * S),
+    color: tones[2],
+    groundAt(x, z, feet) {
+      const u = x / S, v = z / S;
+      if (!land.inside(u, v) || rockAt(u, v) <= 0) return null;
+      const y = heightAt(u, v) * S;
+      return y <= feet + 0.55 ? y : null;
+    },
+    // 前面是走不上去的陡坡或崖壁
+    blocked: (x, z, feet) => land.inside(x / S, z / S) && rockAt(x / S, z / S) > 0 && heightAt(x / S, z / S) * S > feet + 0.5,
+    // 鏡頭不要鑽進山裡
+    room(from, way, far) {
+      for (let d = 0.8; d < far; d += 0.35) {
+        const u = (from.x + way.x * d) / S, v = (from.z + way.z * d) / S;
+        if (land.inside(u, v) && rockAt(u, v) > 0 && heightAt(u, v) * S > from.y + way.y * d - 0.35 && from.y + way.y * d > heightAt(u, v) * S - 6) return d - 0.35;
+      }
+      return far;
+    },
+    update() {},
+  };
+}

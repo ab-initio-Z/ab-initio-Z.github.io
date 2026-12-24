@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星海漂流 再版（真空）</title>
+  <script src="../fresh.js?v=40237ef6" async></script>
+  <link rel="stylesheet" href="style.css?v=40237ef6">
+  <script type="importmap" data-with="drift shard">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../drift/blackhole.js": "../drift/blackhole.js?v=40237ef6",
+        "../drift/galaxy-paint.js": "../drift/galaxy-paint.js?v=40237ef6",
+        "../drift/galaxy.js": "../drift/galaxy.js?v=40237ef6",
+        "../drift/main.js": "../drift/main.js?v=40237ef6",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=40237ef6",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=40237ef6",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=40237ef6",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=40237ef6",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=40237ef6",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=40237ef6",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=40237ef6",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=40237ef6",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=40237ef6",
+        "../drift/models/island.js": "../drift/models/island.js?v=40237ef6",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=40237ef6",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=40237ef6",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=40237ef6",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=40237ef6",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=40237ef6",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=40237ef6",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=40237ef6",
+        "../drift/observer.js": "../drift/observer.js?v=40237ef6",
+        "../drift/post.js": "../drift/post.js?v=40237ef6",
+        "../drift/raytrace.js": "../drift/raytrace.js?v=40237ef6",
+        "../drift/shadow.js": "../drift/shadow.js?v=40237ef6",
+        "../drift/sky.js": "../drift/sky.js?v=40237ef6",
+        "../drift/things.js": "../drift/things.js?v=40237ef6",
+        "../drift/walker.js": "../drift/walker.js?v=40237ef6",
+        "../drift/zones.js": "../drift/zones.js?v=40237ef6",
+        "./dry.js": "./dry.js?v=40237ef6",
+        "./hologram.js": "./hologram.js?v=40237ef6",
+        "./home.js": "./home.js?v=40237ef6",
+        "./islands.js": "./islands.js?v=40237ef6",
+        "./life.js": "./life.js?v=40237ef6",
+        "./main.js": "./main.js?v=40237ef6",
+        "./player.js": "./player.js?v=40237ef6",
+        "./post.js": "./post.js?v=40237ef6",
+        "./route.js": "./route.js?v=40237ef6",
+        "./ruins.js": "./ruins.js?v=40237ef6",
+        "./sky.js": "./sky.js?v=40237ef6",
+        "../shard/kinds.js": "../shard/kinds.js?v=40237ef6",
+        "../shard/main.js": "../shard/main.js?v=40237ef6",
+        "../shard/placing.js": "../shard/placing.js?v=40237ef6",
+        "../shard/props.js": "../shard/props.js?v=40237ef6",
+        "../shard/styles.js": "../shard/styles.js?v=40237ef6",
+        "../shard/terrain.js": "../shard/terrain.js?v=40237ef6"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="veil"></div>
+  <p id="message" role="status">載入中…</p>
+
+  <nav id="bar">
+    <a class="button" href="../">草稿列表</a>
+    <div id="modes">
+      <div id="travel">
+        <button class="button" id="go" type="button" aria-expanded="false" aria-controls="places">前往</button>
+        <ul id="places" hidden>
+          <li><button type="button" data-to="start">醒來的地方</button></li>
+          <li><button type="button" data-to="manta">發光生物群</button></li>
+          <li><button type="button" data-to="island">碎片島嶼</button></li>
+          <li><button type="button" data-to="river">密集的星帶</button></li>
+          <li><button type="button" data-to="ring">外星遺跡：巨環</button></li>
+          <li><button type="button" data-to="dark">極暗區域</button></li>
+          <li><button type="button" data-to="ruin">外星遺跡：哥德城</button></li>
+        </ul>
+      </div>
+      <button class="button" id="free" type="button" aria-keyshortcuts="O">自由鏡頭</button>
+      <button class="button" id="hide" type="button" aria-keyshortcuts="H">隱藏介面</button>
+    </div>
+  </nav>
+
+  <div id="dock">
+    <button class="button main" id="act" type="button" aria-keyshortcuts="E" hidden><span>觸碰符文</span><span class="key">E</span></button>
+    <div id="pads">
+      <button class="button" id="up" type="button" tabindex="-1" data-key="Space" hidden>上升</button>
+      <button class="button" id="down" type="button" tabindex="-1" data-key="ControlLeft" hidden>下降</button>
+      <button class="button" id="hop" type="button" tabindex="-1" data-key="Space">跳</button>
+      <button class="button" type="button" tabindex="-1" data-key="KeyW">前進</button>
+    </div>
+  </div>
+  <script>
+    // 3D 函式庫載入失敗，或瀏覽器不支援 WebGL 時，不要停在「載入中」
+    window.addEventListener("error", () => {
+      if (!window.drift2) document.getElementById("message").textContent = "場景無法載入，請檢查網路，或換一個瀏覽器試試。";
+    }, true);
+    window.addEventListener("unhandledrejection", () => {
+      if (!window.drift2) document.getElementById("message").textContent = "場景無法載入，請換一個瀏覽器試試。";
+    });
+  </script>
+  <script type="module" src="main.js?v=40237ef6"></script>
+</body>
+</html>

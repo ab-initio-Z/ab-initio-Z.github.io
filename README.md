@@ -23,6 +23,20 @@ node tools/version.mjs
 
 用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理，多個資料夾用空格隔開（例子見 `block/index.html`）。
 
+## 星海漂流 再版（`drift2/`）
+
+照新的世界樣貌重做：太空是真空，沒有水面，漂浮物在固定高度的「行動平面」上自己漂流，走出去會慢慢往下掉。舊版在 `drift/`，兩個都保留。
+
+- `route.js`：漂多快、沿路先後遇到什麼（`PLAN`），每 2400 公尺重複一輪
+- `home.js`：漂浮物、發亮的樹、哪裡能走和會撞到。改 `drift/models/raft.js` 的形狀時，這裡的 `walls` 要一起改
+- `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）
+- `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
+- `hologram.js`：符文投出的全息影像和聲音
+- `sky.js`、`post.js`：星空、行動平面、星帶、後製
+- `player.js`、`main.js`：走動與掉落、操作、介面與整合
+- `dry.js`：把舊模型的材質去掉水線。`drift/models/kit.js` 的水面程式改了，主控台會提醒這裡要跟著改
+- 模型、黑洞和影子沿用 `drift/`，島嶼沿用 `shard/`，改那兩個資料夾時這一頁也要看過
+
 ## 星球設計（`planet/`）
 
 - `terrain.js`：球面地形、筆刷、隨機產生
