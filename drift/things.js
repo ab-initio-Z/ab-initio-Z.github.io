@@ -24,6 +24,7 @@ export function createBoat() {
     light,
     traveler, // 由 walker.js 控制
     velocity: new THREE.Vector3(0, 0, -3), // 木筏的速度
+    moored: false, // 旅人上岸時停在原地
     current: new THREE.Vector3(0, 0, -3), // 海流
     update(t) {
       raft.update?.(t);

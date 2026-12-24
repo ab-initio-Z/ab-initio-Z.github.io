@@ -71,6 +71,12 @@ export function gothicRuin() {
   }
   return {
     group,
+    solids: { // 走路時會碰到的部分，由 footing.js 換算。浮在空中的石塊，以及碎石、藤蔓這類細節不會擋住人
+      node: group,
+      parts: () => pieces?.filter(({ name }) => !floats[name] && name !== "detail").map(({ geometry, middle }) => ({
+        geometry, matrix: new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE).setPosition(middle.x * SIZE, middle.y * SIZE + HEIGHT, middle.z * SIZE),
+      })),
+    },
     blocks: [{ x: 1 * SIZE, z: 1 * SIZE, r: 30 * SIZE }],
     update(t) { // 空中的符文石塊緩緩浮動
       floats.floatA.position.y = HEIGHT + Math.sin(t * 0.45) * 0.7;

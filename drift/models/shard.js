@@ -77,5 +77,7 @@ export function shard() {
     parts.driftB.position.y = y + Math.sin(t * 0.35 + 2) * 0.9;
   };
   update(0);
-  return { group, blocks: [], update }; // 懸在空中，木筏可以從底下划過去
+  // 走路時會碰到的部分，由 footing.js 換算。漂浮的碎片不會擋住人。side：懸在空中，要有光柱才上得去
+  const solids = { node: parts.still, parts: () => pieces?.filter(({ name }) => name === "still"), side: land.shape.side };
+  return { group, blocks: [], solids, update }; // 懸在空中，木筏可以從底下划過去
 }
