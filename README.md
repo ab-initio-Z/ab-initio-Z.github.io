@@ -28,7 +28,9 @@ node tools/version.mjs
 
 照新的世界樣貌重做：太空是真空，沒有水面，漂浮物在固定高度的「行動平面」上自己漂流，走出去會慢慢往下掉。舊版在 `drift/`，兩個都保留。
 
-- `route.js`：漂多快、沿路先後遇到什麼（`PLAN`），每 2400 公尺重複一輪
+- `game/`：遊戲規則，不碰畫面，改完執行 `node --test tools/test-game.mjs`。`items.js` 是物品、價格和配方，`rules.js` 是背包、琥珀、氧氣、交易和存檔，`plan.js` 是漂多快、沿路先後遇到什麼
+- `route.js`：把 `game/plan.js` 換成位置，每 2400 公尺重複一輪
+- `flotsam.js`：可以勾的碎片。`garden.js`：樹上的琥珀、地基、樹苗、裝飾和靠岸的跳板。`hud.js`：介面和煉金台
 - `home.js`：漂浮物、發亮的樹、哪裡能走和會撞到。改 `drift/models/raft.js` 的形狀時，這裡的 `walls` 要一起改
 - `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）
 - `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
@@ -70,6 +72,14 @@ node tools/version.mjs
 - `main.js`：畫面、操作、復原、存檔與匯出
 - **放進星海漂流**：按「存成檔案」，把下載的檔案改名蓋掉 `drift/models/shard.json`。位置在 `drift/main.js` 的 `SHARD`，亮度和高度在 `drift/models/shard.js` 開頭
 - 調色工具和版面沿用 `planet/` 與 `block/block.css`，改這兩處時這一頁也要看過
+
+## 數值調整（`tune/`）
+
+拉滑桿調整 `drift2/` 的數值，馬上畫出一位假設的玩家前 10 到 30 分鐘會遇到什麼，並檢查節奏（換不換得起樹苗、空檔會不會太長）。「用這些數值試玩」會打開帶著 `?tune=` 的遊戲，進度分開記。
+
+- 決定要用的數值後，按「複製改動」，照上面寫的檔案和欄位改
+- 要多調一個數值，在 `drift2/game/knobs.js` 的 `KNOBS` 加一筆
+- 模擬的玩家在 `drift2/game/simulate.js`，用的是遊戲真正的規則；幾秒勾到一塊、在島上待多久是猜的
 
 ## 道具預覽（`props/`）
 

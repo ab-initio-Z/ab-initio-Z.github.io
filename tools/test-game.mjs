@@ -156,3 +156,35 @@ test("第一次做到的事只提醒一次", () => {
 test("每種交易和碎片都是存在的物品", () => {
   for (const { item } of [...TRADES.basic, ...TRADES.extra]) assert.ok(ITEMS[item], item);
 });
+
+/* ---------- 模擬玩家和調整頁 ---------- */
+const { simulate, longestGap } = await import("../drift2/game/simulate.js");
+const { KNOBS, apply, pack, unpack } = await import("../drift2/game/knobs.js");
+const when = (r, kind) => r.events.find((e) => e.kind === kind)?.t ?? Infinity;
+test("模擬：照原本的數值，十分鐘內採琥珀、撈取、擴建、交易、種樹都做得到", () => {
+  const r = simulate(600);
+  for (const kind of ["amber", "hook", "build", "dock", "trade", "plant"]) assert.ok(when(r, kind) < 600, kind);
+  assert.ok(when(r, "trade") < 240 && when(r, "build") < when(r, "dock"));
+});
+test("模擬：同樣的數值每次結果一樣", () => assert.deepEqual(simulate(300).events, simulate(300).events));
+test("調整：改了會影響結果，還原後和原本一樣", () => {
+  const before = simulate(600);
+  apply({ firstIsland: 900, firstPrice: 9 });
+  const r = simulate(600);
+  assert.ok(when(r, "dock") > when(before, "dock") + 60);
+  assert.equal(when(r, "trade") > when(before, "trade"), true);
+  apply();
+  assert.deepEqual(simulate(600).events, before.events);
+});
+test("調整：每個數值在範圍內，超出的夾回來，看不懂的不理會", () => {
+  for (const k of KNOBS) assert.ok(k.start >= k.min && k.start <= k.max, k.id);
+  apply(unpack("air:99999,amberEvery:abc,nothing:3,price"));
+  assert.deepEqual([RULES.air, RULES.amberEvery], [600, 80]);
+  apply();
+  assert.equal(RULES.air, 90);
+});
+test("調整：寫進網址再讀回來一樣", () => assert.deepEqual(unpack(pack({ air: 120, amberEvery: 80, speed: 6.5 })), { air: "120", speed: "6.5" }));
+test("最長的空檔", () => {
+  const g = longestGap([{ t: 10, kind: "dock", text: "a" }, { t: 20, kind: "hook", text: "b" }, { t: 70, kind: "plant", text: "c" }], 100);
+  assert.deepEqual([g.long, g.from.text, g.to.text], [60, "a", "c"]);
+});

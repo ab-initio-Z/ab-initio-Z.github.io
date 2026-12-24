@@ -1,0 +1,88 @@
+// 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
+import { ITEMS, RECIPES } from "./items.js";
+import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
+import { createGame } from "./rules.js";
+
+// 假設的玩家：這幾個是猜的，不是遊戲裡的數值
+export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
+const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城" };
+export const REPEAT = ["hook", "feed", "amber"];
+const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
+
+export function simulate(seconds, habits = HABITS) {
+  const game = createGame(), { state } = game, events = [], samples = [];
+  const tell = (t, kind, text) => events.push({ t, kind, text });
+  const stops = [];
+  for (let loop = 0; loop * ROUTE.loop < seconds * ROUTE.speed + ROUTE.loop; loop++) PLAN.forEach(({ kind, at, first }, n) => stops.push({ kind, s: loop * ROUTE.loop + (!loop && first ? first : at), key: `${loop}:${n}` }));
+  stops.sort((a, b) => a.s - b.s);
+  let next = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
+  const act = (t, kind, takes, text) => { free = t + takes; tell(t, kind, text); };
+
+  for (let i = 0; i * STEP <= seconds; i++) {
+    const t = i * STEP;
+    game.tick(STEP, true);
+    game.flush();
+    if (i % Math.round(EVERY / STEP) === 0) samples.push({ t, amber: game.count("amber"), stone: game.count("stone"), ice: game.count("ice"), radius: game.airRadius });
+
+    // 漂流：看到島就慢下來靠岸，其他的直接漂過去
+    if (!docked) {
+      const isle = stops.slice(next).find((p) => p.kind === "island"), gap = isle ? isle.s - state.s : Infinity;
+      state.s += STEP * (gap < SLOW_FROM ? Math.max(0.16, Math.sqrt(Math.max(gap, 0) / SLOW_FROM) * ROUTE.speed) : ROUTE.speed);
+      while (stops[next] && stops[next].s <= state.s + 0.05) {
+        const stop = stops[next++];
+        if (stop.kind !== "island") { tell(t, "sight", SIGHTS[stop.kind]); continue; }
+        docked = stop.key;
+        since = t;
+        free = Math.max(free, t + 12); // 走上島、找到箱子
+        tell(t, "dock", "靠岸");
+        break;
+      }
+    }
+    if (t < free) continue;
+
+    if (docked) { // 在島上：開箱、換東西，待夠了就回去
+      if (game.open(docked)) { act(t, "chest", 8, "打開資源箱"); continue; }
+      const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
+      if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} 顆琥珀換${ITEMS[pick.item].name}`); continue; }
+      if (t - since < habits.visit) continue;
+      if (t - since < habits.visit + STAY && game.count("sapling")) { // 回到漂浮物上種樹，等它自己漂走
+        if (settle(t)) continue;
+      }
+      tell(t, "leave", "離開島");
+      docked = null;
+      continue;
+    }
+    if (settle(t)) continue;
+    if (game.canFeed()) { game.feed(); act(t, "feed", 2, "餵樹一塊冰"); continue; }
+    // 勾索：一次一塊，只勾得到已經漂到身邊的
+    piece = Math.max(piece, Math.floor(state.s / ROUTE.flotsamEvery) * ROUTE.flotsamEach); // 錯過的就漂走了
+    if (t - lastHook < habits.hookEvery || piece >= (Math.floor(state.s / ROUTE.flotsamEvery) + 1) * ROUTE.flotsamEach) continue;
+    const before = { ...state.bag };
+    game.hook(`${Math.floor(piece / ROUTE.flotsamEach)}:${piece % ROUTE.flotsamEach}`);
+    piece++;
+    hooked++;
+    lastHook = t;
+    const [item] = Object.keys(state.bag).filter((k) => state.bag[k] !== before[k]);
+    act(t, "hook", 2, `勾到${ITEMS[item].name}`);
+  }
+
+  function settle(t) { // 在漂浮物上能做的事
+    if (state.amber.ripe) { game.pick(); act(t, "amber", 3, "採下琥珀"); return true; }
+    const used = [...state.saplings, ...state.deco.map((d) => d.cell)], spare = state.plates.find((c) => !used.includes(c));
+    if (spare && game.count("sapling")) { game.plant(spare); act(t, "plant", 3, `種下樹苗，氧氣範圍變成 ${game.airRadius} 公尺`); return true; }
+    if (!spare && game.canLay()) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
+    return false;
+  }
+  return { events, samples, hooked, state };
+}
+
+// 一串結果裡，最久沒有新事情發生的一段。勾碎片、餵樹、採琥珀是重複的事，不算
+export function longestGap(events, seconds) {
+  const main = events.filter((e) => !REPEAT.includes(e.kind)), times = [{ t: 0, text: "開始" }, ...main, { t: seconds, text: "結束" }];
+  let best = { long: 0 };
+  for (let i = 1; i < times.length; i++) {
+    const long = times[i].t - times[i - 1].t;
+    if (long > best.long) best = { long, from: times[i - 1], to: times[i] };
+  }
+  return best;
+}

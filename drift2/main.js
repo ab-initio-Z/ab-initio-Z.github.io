@@ -4,7 +4,7 @@ import * as THREE from "three";
 import "../drift/shadow.js";
 import { createHole } from "../drift/blackhole.js";
 import { DARK, SPACE, SUN, createDust, createPlane, createRiver, createSky, setSkyScale, setTime } from "./sky.js";
-import { SPEED, darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
+import { darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
 import { DECK, EDGE_X, TREE, createHome, upstairs } from "./home.js";
 import { EYES, createPlayer } from "./player.js";
 import { island } from "./islands.js";
@@ -12,7 +12,7 @@ import { ring, ruin, ruinReady } from "./ruins.js";
 import { STONES_EVERY, jelly, manta, stones } from "./life.js";
 import { createHologram } from "./hologram.js";
 import { createPost } from "./post.js";
-import { FLOTSAM_EVERY, flotsam } from "./flotsam.js";
+import { flotsam } from "./flotsam.js";
 import { createGarden } from "./garden.js";
 import { createHook } from "./hook.js";
 import { createMist } from "./mist.js";
@@ -20,6 +20,8 @@ import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
 import { createGame } from "./game/rules.js";
+import { ROUTE, SLOW_FROM, STAY } from "./game/plan.js";
+import { apply, unpack } from "./game/knobs.js";
 import { ITEMS, RECIPES } from "./game/items.js";
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +46,10 @@ camera.rotation.order = "YXZ";
 
 const spinHole = createHole(renderer, weak);
 const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
-const SAVE = "drift2-save"; // 進度記在瀏覽器裡
+// 從調整頁（tune/）過來試玩時，網址會帶著改過的數值。進度分開記，不會蓋掉平常玩的
+const trial = new URLSearchParams(location.search).get("tune");
+if (trial !== null) apply(unpack(trial));
+const SAVE = trial === null ? "drift2-save" : "drift2-trial-save"; // 進度記在瀏覽器裡
 const saved = (() => { try { return localStorage.getItem(SAVE); } catch { return null; } })(); // 有些瀏覽器不讓網頁記東西
 const game = createGame(saved);
 const home = createHome(), garden = createGarden(home, game);
@@ -113,7 +118,7 @@ ruinReady.then((ok) => (ruinHere = ok));
 function wanted(s) {
   const list = stationsNear(s, 700, 1250).filter(({ kind, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere));
   for (let n = Math.max(0, Math.floor((s - 480) / STONES_EVERY)); n * STONES_EVERY < s + 700; n++) list.push({ key: `stones:${n}`, kind: "stones", s: (n + 0.5) * STONES_EVERY, seed: n });
-  for (let n = Math.max(0, Math.floor((s - 90) / FLOTSAM_EVERY)); n * FLOTSAM_EVERY < s + 300; n++) list.push({ key: `flotsam:${n}`, kind: "flotsam", s: (n + 0.5) * FLOTSAM_EVERY, seed: n });
+  for (let n = Math.max(0, Math.floor((s - 90) / ROUTE.flotsamEvery)); n * ROUTE.flotsamEvery < s + 300; n++) list.push({ key: `flotsam:${n}`, kind: "flotsam", s: (n + 0.5) * ROUTE.flotsamEvery, seed: n });
   return list;
 }
 // 碎石不要和島、遺跡疊在一起
@@ -166,7 +171,7 @@ function clean(s) {
     });
     things.delete(key);
   }
-  game.forget((key) => parseInt(key) * FLOTSAM_EVERY > s - 2000);
+  game.forget((key) => parseInt(key) * ROUTE.flotsamEvery > s - 2000);
 }
 const islands = () => [...things.values()].filter((t) => t.kind === "island");
 
@@ -180,7 +185,7 @@ const left = new Set(); // 已經離開的島，不再停
 const pose = { position: new THREE.Vector3(), yaw: 0 };
 
 function drift(dt) {
-  let speed = SPEED;
+  let speed = ROUTE.speed;
   const { place } = player;
   if (free.on) { // 自由鏡頭時停在原地等
     drift.speed = 0;
@@ -197,14 +202,14 @@ function drift(dt) {
       waited = 0;
     }
     waited = Math.min(waited, 18);
-    speed = far < 0.05 ? 0 : Math.sign(gap) * clamp(Math.sqrt(far / 34), 0.036, 1) * SPEED;
+    speed = far < 0.05 ? 0 : Math.sign(gap) * clamp(Math.sqrt(far / SLOW_FROM), 0.036, 1) * ROUTE.speed;
     drift.speed += (speed - drift.speed) * ease(Math.abs(speed) < Math.abs(drift.speed) ? 3 : 0.8, dt);
     s += drift.speed * dt;
     return setHome();
   }
   const next = islands().filter((t) => !left.has(t.key) && t.s > s - 1).sort((a, b) => a.s - b.s)[0];
-  if (next && next.s - s < 34) { // 快到島時慢下來
-    speed = Math.min(speed, Math.max(0.16, Math.sqrt(Math.max(next.s - s, 0) / 34) * SPEED));
+  if (next && next.s - s < SLOW_FROM) { // 快到島時慢下來
+    speed = Math.min(speed, Math.max(0.16, Math.sqrt(Math.max(next.s - s, 0) / SLOW_FROM) * ROUTE.speed));
     if (next.s - s < 0.05 && docked !== next) {
       docked = next;
       waited = 0;
@@ -214,7 +219,7 @@ function drift(dt) {
   if (docked) {
     speed = 0;
     if (!player.back && !holding() && !onPlank()) waited += dt;
-    if (waited > 24) {
+    if (waited > STAY) {
       left.add(docked.key);
       docked = null;
     }
@@ -223,7 +228,7 @@ function drift(dt) {
   s += drift.speed * dt;
   setHome();
 }
-drift.speed = SPEED;
+drift.speed = ROUTE.speed;
 const onPlank = () => player.at.x > EDGE_X; // 站在跳板上時先不要走
 // 第一座島：等到換過東西才離開。想先走就按「啟程」
 const holding = () => docked?.order === 0 && !game.state.done.trade;
@@ -468,7 +473,7 @@ async function travel(kind) {
     s = goal.s - lead[kind];
     noted.add(goal.key);
   }
-  drift.speed = SPEED;
+  drift.speed = ROUTE.speed;
   setHome();
   player.reset();
   Object.assign(look, { yaw: { island: -0.5, ruin: 0.36 }[kind] ?? 0.02, pitch: { river: -0.42, dark: 0.10, manta: 0.06, ring: 0.02 }[kind] ?? REST, far: 7 });

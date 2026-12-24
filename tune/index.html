@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>數值調整</title>
+  <script src="../fresh.js" async></script>
+  <link rel="stylesheet" href="tune.css">
+  <script type="importmap" data-with="drift2">
+    { "imports": {} }
+  </script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../">草稿列表</a>
+      <h1>數值調整</h1>
+      <p>拉動數值，馬上看到一位玩家前幾分鐘會遇到什麼。這裡用的是遊戲真正的規則，但玩家的動作是假設的，真人會有快有慢。</p>
+    </header>
+
+    <section aria-labelledby="check-title">
+      <h2 id="check-title">節奏檢查</h2>
+      <ul id="checks" role="status"></ul>
+    </section>
+
+    <section aria-labelledby="line-title">
+      <div class="head">
+        <h2 id="line-title">時間表</h2>
+        <label>看多久 <select id="minutes"><option value="10">前 10 分鐘</option><option value="20">前 20 分鐘</option><option value="30">前 30 分鐘</option></select></label>
+      </div>
+      <p id="key" class="soft" hidden><i class="now"></i>現在 <i class="was"></i>原本的數值</p>
+      <div id="charts" tabindex="0" role="group" aria-label="時間表和數量圖。用左右方向鍵移動時間，數字會顯示在上面"></div>
+      <div id="tip" hidden></div>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">發生的事</h2>
+      <label class="tick"><input id="all" type="checkbox"> 連重複的事也列出來（勾碎片、採琥珀、餵樹）</label>
+      <table><thead><tr><th scope="col">時間</th><th scope="col">事情</th></tr></thead><tbody id="events"></tbody></table>
+    </section>
+  </main>
+
+  <aside aria-label="數值">
+    <div id="knobs"></div>
+    <div id="out">
+      <h2>改動</h2>
+      <p id="none" class="soft">還沒有改動。</p>
+      <ul id="changes"></ul>
+      <a class="button main" id="play" href="../drift2/?tune=">用這些數值試玩</a>
+      <p class="soft">試玩的進度分開記，不會蓋掉平常的進度。</p>
+      <div class="row">
+        <button class="button" id="copy" type="button">複製改動</button>
+        <button class="button" id="reset" type="button">全部還原</button>
+      </div>
+      <p id="said" role="status"></p>
+    </div>
+  </aside>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
