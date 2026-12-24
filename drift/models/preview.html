@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模型預覽</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #123c50; color: #fff; font: 16px/1.5 system-ui, "Microsoft JhengHei", sans-serif; }
+    canvas { display: block; }
+    #bar { position: fixed; inset: 16px 16px auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button { min-height: 44px; padding: 0 16px; font: inherit; border: 1px solid #6b8a98; border-radius: 8px; background: #0b2733; color: #fff; }
+    #info { padding: 8px 12px; border-radius: 8px; background: #0b2733; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="bar">
+    <select id="model" aria-label="模型"></select>
+    <button id="next" type="button">換一個隨機樣子</button>
+    <span id="info" role="status">載入中…</span>
+  </div>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { randomFrom, setSeaTime } from "./kit.js";
+
+    // 名稱: [檔案, 匯出的函式]
+    const MODELS = {
+      raft: ["raft.js", "createRaft"], island: ["island.js", "island"], reef: ["reef.js", "reef"],
+      ruin: ["ruin.js", "ruin"], debris: ["debris.js", "debris"], creatures: ["creatures.js", "school"],
+      traveler: ["traveler.js", "createTraveler"],
+    };
+    const $ = (id) => document.getElementById(id);
+    const query = new URLSearchParams(location.search);
+    let name = MODELS[query.get("m")] ? query.get("m") : "raft";
+    let seed = Number(query.get("seed")) || 1;
+    for (const key of Object.keys(MODELS)) $("model").add(new Option(key, key, false, key === name));
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    document.body.append(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x3f93a8);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xbfe6ff, 0x3f8f9a, 2.4));
+    const sun = new THREE.DirectionalLight(0xffd9b0, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.05;
+    scene.add(sun);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x1f8fa6, transparent: true, opacity: 0.45, depthWrite: false }));
+    sea.renderOrder = 2;
+    scene.add(sea);
+
+    const time = { value: 0 };
+    let thing = null;
+    async function load() {
+      if (thing) scene.remove(thing.group);
+      thing = null;
+      history.replaceState(null, "", `?m=${name}&seed=${seed}`);
+      try {
+        const [file, fn] = MODELS[name];
+        const made = (await import(`./${file}`))[fn](randomFrom(seed), time);
+        thing = made.group ? made : { group: made };
+        scene.add(thing.group);
+        thing.update?.(0);
+        const box = new THREE.Box3().setFromObject(thing.group);
+        const size = box.getSize(new THREE.Vector3());
+        const reach = Math.max(size.x, size.z, box.max.y, 1);
+        controls.target.set(0, Math.max(box.max.y, 0) * 0.4, 0);
+        camera.position.set(reach * 0.9, reach * 0.65, -reach * 1.05);
+        sun.position.set(reach * 0.5, reach * 1.6, -reach * 0.8);
+        const s = sun.shadow.camera;
+        s.left = s.bottom = -reach;
+        s.right = s.top = reach;
+        s.far = reach * 5;
+        s.updateProjectionMatrix();
+        let triangles = 0, draws = 0;
+        thing.group.traverse((o) => {
+          if (!o.geometry) return;
+          draws++;
+          if (o.isMesh) triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.count ?? 1);
+        });
+        $("info").textContent = `${Math.round(triangles)} 三角形｜${draws} 次繪製｜寬 ${size.x.toFixed(1)}　水面上高 ${box.max.y.toFixed(1)}`;
+      } catch (e) {
+        $("info").textContent = `讀不到 ${name}：${e.message}`;
+        console.error(e);
+      }
+    }
+    $("model").onchange = () => { name = $("model").value; load(); };
+    $("next").onclick = () => { seed++; load(); };
+    const resize = () => {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(Math.max(innerWidth, 1), Math.max(innerHeight, 1));
+      camera.aspect = Math.max(innerWidth, 1) / Math.max(innerHeight, 1);
+      camera.updateProjectionMatrix();
+    };
+    addEventListener("resize", resize);
+    resize();
+    load();
+    renderer.setAnimationLoop((now) => {
+      time.value = now / 1000;
+      setSeaTime(time.value);
+      thing?.update?.(time.value);
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
