@@ -17,11 +17,14 @@ export const PALETTE = {
 
 const seaTime = { value: 0 };
 export const setSeaTime = (t) => (seaTime.value = t);
+const seaDim = { value: 1 }; // 極暗區域裡，白浪和海水也要變暗
+export const setSeaDim = (d) => (seaDim.value = d);
 
 // 寫實材質與凹凸，加上水線的白色浪花；沉在水裡的部分漸漸融入藍綠色
 function withSea(material) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSeaTime = seaTime;
+    shader.uniforms.uSeaDim = seaDim;
     Object.assign(shader.uniforms, surfaceUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vSea;\nattribute vec4 aGrain;\nvarying vec4 vGrain;")
@@ -37,6 +40,7 @@ function withSea(material) {
         varying vec3 vSea;
         varying vec4 vGrain;
         uniform float uSeaTime;
+        uniform float uSeaDim;
         ${SURFACE_GLSL}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         int kind = int(vGrain.w + 0.5);
@@ -57,10 +61,10 @@ function withSea(material) {
         }`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>
         float deep = smoothstep(0.0, -24.0, vSea.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.012, 0.09, 0.17), deep);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.007, 0.035, 0.125) * uSeaDim, deep);
         float edge = 0.16 + 0.07 * sin(vSea.x * 1.9 + uSeaTime * 1.1) + 0.05 * sin(vSea.z * 3.1 - uSeaTime * 1.6);
         float foam = smoothstep(edge + 0.05, edge, vSea.y) * smoothstep(-0.5, -0.05, vSea.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 1.0, 1.0), foam * 0.9);`);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 1.0, 1.0) * uSeaDim, foam * 0.9);`);
   };
   material.userData.shared = true; // 共用的材質，移除物件時不要釋放
   return material;

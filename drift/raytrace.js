@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { MeshBVH, MeshBVHUniformStruct, FloatVertexAttributeTexture, BVHShaderGLSL, SAH } from "three-mesh-bvh";
-import { COMMON, SKY, FOG, SUN, SUN_COLOR } from "./sky.js";
+import { COMMON, SKY, FOG, SUN, SUN_COLOR, DIM } from "./sky.js";
 import { SURFACE_GLSL, surfaceUniforms } from "./models/surface.js";
 
 const GOAL = 400; // 每個像素累積幾次就停
@@ -202,7 +202,7 @@ const TRACE = /* glsl */ `
 
       if (under) { // 水會吸收光，紅色最快消失
         vec3 keep = exp(-min(d, 24.0) * vec3(0.085, 0.022, 0.016));
-        light += power * vec3(0.012, 0.10, 0.18) * (1.0 - keep);
+        light += power * DEEP * uDim * 1.1 * (1.0 - keep);
         power *= keep;
       } else if (d < 1e5) { // 遠處的霧
         float haze = 1.0 - exp(-pow(d * 0.0019, 2.0));
@@ -232,7 +232,7 @@ const TRACE = /* glsl */ `
           rd.y = under ? min(rd.y, -0.001) : max(rd.y, 0.001);
         } else {
           if (!under) { // 水本身散射出來的藍綠色
-            light += power * vec3(0.02, 0.34, 0.42) * 0.10;
+            light += power * SEA * uDim * 0.10;
             power *= 0.9;
           }
           rd = through;
@@ -247,8 +247,10 @@ const TRACE = /* glsl */ `
 
       if (!hit) {
         vec3 far = under
-          ? mix(vec3(0.012, 0.09, 0.17), galaxy(rd), smoothstep(0.05, 0.28, abs(rd.y))) // 水中的遠方是深藍
+          ? mix(DEEP * uDim, galaxy(rd), smoothstep(0.05, 0.28, abs(rd.y))) // 水中的遠方是深藍
           : sky(rd);
+        // 星帶本來就在水裡，把水吸掉的顏色補回來，才會和即時畫面一樣
+        if (under && rd.y < 0.0) far += river(ro.xz, rd.xz / max(-rd.y, 0.05), max(ro.y, -7.0)) * vec3(7.0, 1.7, 1.45) * smoothstep(0.05, 0.28, -rd.y);
         if (!mirror) far = min(far, vec3(1.5)) + mix(uGroundLight, uSkyLight, rd.y * 0.5 + 0.5) * (under ? 0.5 : 1.0);
         light += power * far;
         break;
@@ -367,16 +369,14 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern, show 
   const colors = new FloatVertexAttributeTexture();
   const grains = new FloatVertexAttributeTexture();
   const total = (light, color) => color.copy(light).multiplyScalar(1.65 / Math.PI);
-  const fill = ambient.color.clone().multiplyScalar(ambient.intensity);
 
   const tracing = new THREE.ShaderMaterial({
     uniforms: {
       ...surfaceUniforms,
-      uTime: time, uFog: { value: FOG }, uSun: { value: SUN }, uSunColor: { value: SUN_COLOR },
-      uSkyLight: { value: total(skyLight.color.clone().multiplyScalar(skyLight.intensity).add(fill), new THREE.Color()) },
-      uGroundLight: { value: total(skyLight.groundColor.clone().multiplyScalar(skyLight.intensity).add(fill), new THREE.Color()) },
+      uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uSunColor: { value: new THREE.Color() },
+      uSkyLight: { value: new THREE.Color() }, uGroundLight: { value: new THREE.Color() },
       uLanternAt: { value: new THREE.Vector3() },
-      uLanternColor: { value: lantern.color.clone().multiplyScalar(lantern.intensity) },
+      uLanternColor: { value: new THREE.Color() },
       uBvh: { value: bvh }, uNormals: { value: normals }, uColors: { value: colors }, uGrains: { value: grains },
       uCamera: { value: new THREE.Matrix4() }, uUnproject: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() },
       uSize: { value: new THREE.Vector2() }, uWeight: { value: 1 }, uPixel: { value: 0.001 }, uSeed: { value: 0 },
@@ -426,6 +426,12 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern, show 
       colors.updateFrom(new THREE.BufferAttribute(data.color, 4));
       grains.updateFrom(new THREE.BufferAttribute(data.grain, 4));
       lantern.getWorldPosition(u.uLanternAt.value);
+      // 用現在的光線（極暗區域裡會比較暗）
+      const fill = ambient.color.clone().multiplyScalar(ambient.intensity);
+      total(skyLight.color.clone().multiplyScalar(skyLight.intensity).add(fill), u.uSkyLight.value);
+      total(skyLight.groundColor.clone().multiplyScalar(skyLight.intensity).add(fill), u.uGroundLight.value);
+      u.uSunColor.value.copy(SUN_COLOR).multiplyScalar(DIM.value);
+      u.uLanternColor.value.copy(lantern.color).multiplyScalar(lantern.intensity);
       state.triangles = data.triangles;
       reset();
     },

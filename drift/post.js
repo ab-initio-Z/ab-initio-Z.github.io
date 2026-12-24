@@ -1,7 +1,7 @@
 // 即時光影：先把場景畫成一張有深度的高亮度圖，再加上接觸陰影、光暈和光束
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { COMMON, FOG, SUN } from "./sky.js";
+import { COMMON, FOG, SUN, DIM } from "./sky.js";
 
 const VERTEX = "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
@@ -95,7 +95,7 @@ const GROW = /* glsl */ `
   void main() {
     vec3 c = take(0.0, 0.0) * 4.0 + (take(1.0, 0.0) + take(-1.0, 0.0) + take(0.0, 1.0) + take(0.0, -1.0)) * 2.0
       + take(1.0, 1.0) + take(-1.0, 1.0) + take(1.0, -1.0) + take(-1.0, -1.0);
-    gl_FragColor = vec4(c / 16.0, 1.0);
+    gl_FragColor = vec4(c / 16.0 * 0.7, 1.0); // 越大圈越淡，天空才不會整片被染色
   }
 `;
 
@@ -126,7 +126,7 @@ const BEAMS = /* glsl */ `
         float wave = noise(s * 0.42 + uTime * vec2(0.16, 0.05)) * noise(s * 0.67 - uTime * vec2(0.07, 0.13) + 9.0);
         sum += smoothstep(0.26, 0.62, wave) * exp(p.y * 0.045 - d * 0.035);
       }
-      col = vec3(0.30, 0.80, 0.78) * sum * end / 14.0 * 0.028;
+      col = vec3(0.26, 0.50, 1.0) * sum * end / 14.0 * 0.028 * uDim;
     } else if (uSunAt.z > 0.0) {
       vec2 to = uSunAt.xy - vUv;
       float wide = uLens.x / uLens.y;
@@ -136,7 +136,7 @@ const BEAMS = /* glsl */ `
         float off = length((uv - uSunAt.xy) * vec2(wide, 1.0));
         col += textureLod(uBright, uv, 0.0).rgb * smoothstep(0.42, 0.1, off) * k;
       }
-      col *= vec3(1.0, 0.62, 0.42) * uSunAt.z * 0.022;
+      col *= vec3(1.0, 0.62, 0.42) * uSunAt.z * 0.009;
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -171,7 +171,7 @@ const FINISH = /* glsl */ `
   }
 
   void main() {
-    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * 0.10;
+    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * 0.14;
     if (uFull > 0.5) {
       float away = awayAt(vUv);
       if (away < 180.0) {
@@ -220,7 +220,7 @@ export function createPost(renderer, time) {
   const shrinkPass = pass(SHRINK, { ...image(), uFirst: { value: 0 } });
   const growPass = pass(GROW, image(), { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   const beamPass = pass(BEAMS, {
-    ...lens, uTime: time, uFog: { value: FOG }, uSun: { value: SUN }, uSunAt: { value: new THREE.Vector3() }, uBright: { value: bloom[1].texture },
+    ...lens, uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uSunAt: { value: new THREE.Vector3() }, uBright: { value: bloom[1].texture },
   });
   const finishPass = pass(FINISH, {
     ...lens, uImage: { value: null }, uContact: { value: contact[0].texture }, uBloom: { value: bloom[0].texture }, uBeams: { value: beams.texture },

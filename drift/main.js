@@ -3,6 +3,7 @@ import "./shadow.js";
 import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
+import { createZones } from "./zones.js";
 import { createPost } from "./post.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
@@ -32,8 +33,8 @@ const boat = raft.group;
 scene.add(dome, water, boat);
 
 // 環境光：整體的底光、天空與水面的上下光，再加上天空本身的反射（金屬和濕木頭看得出來）
-const ambient = new THREE.AmbientLight(0x9fd0e0, 0.25);
-const skyLight = new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 0.8); // 水下的銀河由下往上照亮東西
+const ambient = new THREE.AmbientLight(0x9db8f0, 0.3);
+const skyLight = new THREE.HemisphereLight(0xa9c4ff, 0x3a5fb0, 0.95); // 水下的銀河由下往上照亮東西
 scene.add(ambient, skyLight);
 {
   const skyOnly = new THREE.Scene().add(createDome(time));
@@ -70,6 +71,8 @@ if (!weak) {
   raft.light.shadow.normalBias = 0.05;
   raft.light.shadow.radius = 2.5;
 }
+
+const enterZone = createZones(scene, [[ambient, 0.26], [skyLight, 0.17], [sunLight, 0.05], [raft.light, 6]]); // 掛燈在暗處反而亮一點
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
@@ -302,7 +305,7 @@ async function toggleRay() {
   ray.busy = true;
   waking = false;
   ui.rayInfo.hidden = false;
-  ui.rayInfo.textContent = "正在準備拍照，約 10 秒…";
+  ui.rayInfo.textContent = "正在準備拍照，第一次約 20 秒…";
   try {
     if (!ray.tracer) {
       const { createTracer } = await import("./raytrace.js");
@@ -498,6 +501,7 @@ renderer.setAnimationLoop((now) => {
   const middle = observer.active ? camera.position : boat.position;
   aimSun(middle);
 
+  enterZone(camera.position);
   dome.position.copy(camera.position);
   dome.material.uniforms.uUnder.value = camera.position.y < 0 ? 1 : 0;
   water.position.set(camera.position.x, 0, camera.position.z);

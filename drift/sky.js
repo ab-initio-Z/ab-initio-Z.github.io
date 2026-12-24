@@ -2,14 +2,19 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
-export const FOG = new THREE.Color(0x3a8fa3);
+export const FOG = new THREE.Color(0x1d3870);
 export const SUN = new THREE.Vector3(0.25, 0.68, -0.8).normalize(); // 黑洞的方向，也是主光的方向
 export const SUN_COLOR = new THREE.Color(0xffcfa0).multiplyScalar(3);
+
+export const DIM = { value: 1 }; // 天光的亮度，進入極暗區域時接近 0。值由 zones.js 決定
 
 // 即時畫面和光線追蹤共用
 export const COMMON = /* glsl */ `
   uniform float uTime;
   uniform vec3 uFog;
+  uniform float uDim;
+  const vec3 SEA = vec3(0.012, 0.085, 0.27);   // 海水本身的深藍
+  const vec3 DEEP = vec3(0.007, 0.035, 0.125); // 水中的遠方，kit.js 也有一份
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -35,14 +40,15 @@ export const COMMON = /* glsl */ `
   vec2 ripple(vec2 p) {
     vec2 s = vec2(0.0);
     p += 2.2 * vec2(noise(p * 0.13 + uTime * 0.03), noise(p * 0.13 + 40.0)); // 打亂，才不會看出規則的格紋
-    float k = 0.32, a = 0.4;
+    float k = 0.26, a = 0.4, tall = 1.0; // 寬而慢的波最高，細的波很淺，看起來才平靜
     for (int i = 0; i < 6; i++) {
       vec2 d = vec2(cos(a), sin(a));
-      s += d * cos(dot(d, p) * k + uTime * sqrt(k) * 1.3 + float(i) * 1.7);
+      s += tall * d * cos(dot(d, p) * k + uTime * sqrt(k) * 0.75 + float(i) * 1.7);
       k *= 1.63;
       a += 2.4;
+      tall *= 0.86;
     }
-    return s * 0.022;
+    return s * 0.024;
   }
   // 更細的小波紋，讓高光碎成一片閃光
   vec2 slopeOf(vec2 p) { // 雜訊的傾斜程度
@@ -51,10 +57,10 @@ export const COMMON = /* glsl */ `
     return d * vec2(mix(b - a, e - c, u.y), mix(c - a, e - b, u.x));
   }
   vec2 glint(vec2 p) {
-    vec2 s = slopeOf(p * 1.3 + uTime * vec2(0.35, 0.2));
-    s += slopeOf(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.9 - uTime * vec2(0.3, 0.55)) * 0.9;
-    s += slopeOf(mat2(0.3, 0.95, -0.95, 0.3) * p * 6.7 + uTime * vec2(0.7, -0.5)) * 0.7;
-    return s * 0.11;
+    vec2 s = slopeOf(p * 1.1 + uTime * vec2(0.16, 0.09));
+    s += slopeOf(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.4 - uTime * vec2(0.13, 0.24)) * 0.7;
+    s += slopeOf(mat2(0.3, 0.95, -0.95, 0.3) * p * 5.3 + uTime * vec2(0.30, -0.22)) * 0.35;
+    return s * 0.085;
   }
   // 水面高光（GGX）：n 水面法線、v 往眼睛、l 往光源、a 粗糙度
   const vec3 GLOW = vec3(0.62, 0.36, 0.20); // 赤日的反光偏橘
@@ -71,6 +77,25 @@ export const COMMON = /* glsl */ `
 export const SKY = /* glsl */ `
   uniform vec3 uSun;
 
+  // 星星的顏色：藍白為主，混著紫色和紅色
+  vec3 starTint(float c) {
+    if (c < 0.42) return mix(vec3(0.60, 0.76, 1.0), vec3(0.95, 0.96, 1.0), c / 0.42);
+    if (c < 0.74) return mix(vec3(0.46, 0.20, 1.0), vec3(0.85, 0.30, 1.0), (c - 0.42) / 0.32);
+    return mix(vec3(1.0, 0.10, 0.16), vec3(1.0, 0.28, 0.42), (c - 0.74) / 0.26);
+  }
+
+  // 少數比較大的星，外圍有一圈光
+  vec3 bigStars(vec3 rd) {
+    vec3 p = rd * 17.0, id = floor(p);
+    float h = hash(id.xy + id.z * 31.7 + 6.0);
+    if (h > 0.10) return vec3(0.0);
+    vec3 at = id + 0.35 + 0.3 * vec3(hash(id.yz + 1.1), hash(id.zx + 2.7), hash(id.xy + 9.3));
+    float d = length(p - at);
+    float breathe = 0.85 + 0.15 * sin(uTime * 0.35 + h * 400.0);
+    vec3 tint = starTint(0.3 + 0.7 * hash(id.xz + 12.4)); // 大的星多半是紫色和紅色
+    return breathe * (mix(tint, vec3(1.0), 0.45) * 2.6 * smoothstep(0.055, 0.015, d) + tint * 0.55 * exp(-d * 15.0) * smoothstep(0.34, 0.15, d));
+  }
+
   // 天上的星：細小、銳利、會閃爍
   vec3 skyStars(vec3 rd, float scale, float amount) {
     vec3 p = rd * scale, id = floor(p);
@@ -78,18 +103,38 @@ export const SKY = /* glsl */ `
     if (h > amount) return vec3(0.0);
     vec3 at = id + 0.25 + 0.5 * vec3(hash(id.yz + 3.1), hash(id.zx + 8.7), hash(id.xy + 5.3));
     float d = length(p - at);
-    float bright = 0.4 + 1.8 * pow(hash(id.zy + 1.9), 5.0);
-    float twinkle = 0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * h / amount) + h * 900.0);
-    vec3 tint = mix(vec3(1.0, 0.8, 0.65), vec3(0.7, 0.85, 1.0), hash(id.xz + 4.4));
-    return tint * bright * twinkle * smoothstep(0.22, 0.0, d);
+    float bright = 0.22 + 2.6 * pow(hash(id.zy + 1.9), 7.0); // 大多很暗，少數很亮
+    float twinkle = 0.86 + 0.14 * sin(uTime * (0.3 + 0.7 * h / amount) + h * 900.0);
+    return starTint(hash(id.xz + 4.4)) * 1.5 * bright * twinkle * smoothstep(0.22, 0.0, d);
+  }
+
+  float farGalaxy(vec3 rd, vec3 at, vec2 size, float tilt) {
+    if (dot(rd, at) < 0.9) return 0.0;
+    vec3 side = normalize(cross(at, vec3(0, 1, 0)));
+    vec2 q = vec2(dot(rd, side), dot(rd, cross(side, at)));
+    q = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * q / size;
+    return 0.10 * exp(-dot(q, q)) + 0.7 * exp(-length(q) * 7.0);
   }
 
   vec3 sky(vec3 rd) {
     float up = max(rd.y, 0.0);
-    vec3 col = mix(uFog, mix(vec3(0.03, 0.10, 0.22), vec3(0.012, 0.014, 0.06), smoothstep(0.2, 0.8, up)), pow(up, 0.5));
+    vec3 col = mix(uFog / max(uDim, 0.01), mix(vec3(0.010, 0.030, 0.120), vec3(0.003, 0.006, 0.034), smoothstep(0.15, 0.8, up)), pow(up, 0.42));
     vec2 cloud = rd.xz / (0.6 + up);
     float n = fbm(cloud * 2.0 + 4.0);
-    col += vec3(0.12, 0.06, 0.15) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.4, up);
+    // 一條橫過天空的星河：星星比較密，中間有暗色的塵埃
+    float off = dot(rd, vec3(0.62, 0.33, 0.71)) + 0.10 * (n - 0.5);
+    float lane = exp(-off * off * 16.0);
+    float dust = smoothstep(0.38, 0.72, fbm(cloud * 3.4 + 40.0)) * exp(-off * off * 70.0);
+    float veil = smoothstep(0.0, 0.4, up);
+    col += vec3(0.030, 0.045, 0.105) * lane * (0.35 + n) * (1.0 - 0.8 * dust) * veil;
+    // 很遠的兩個星系，和海平線上一點緩慢呼吸的光
+    col += farGalaxy(rd, normalize(vec3(-0.78, 0.42, -0.46)), vec2(0.045, 0.014), 0.5) * vec3(0.42, 0.40, 0.85);
+    col += farGalaxy(rd, normalize(vec3(0.70, 0.30, 0.65)), vec2(0.030, 0.012), -0.7) * vec3(0.75, 0.32, 0.45);
+    vec3 beacon = normalize(vec3(-0.42, 0.012, -0.91));
+    col += vec3(0.35, 0.45, 1.0) * exp(-length((rd - beacon) * vec3(1.0, 0.28, 1.0)) * 75.0) * (0.45 + 0.35 * sin(uTime * 0.22)) / sqrt(uDim);
+    col += vec3(0.008, 0.022, 0.085) * smoothstep(0.35, 0.8, n) * veil; // 藍色星雲
+    float m = fbm(cloud * 1.3 + 21.0);
+    col += mix(vec3(0.018, 0.007, 0.060), vec3(0.032, 0.005, 0.022), smoothstep(0.4, 0.65, n)) * smoothstep(0.52, 0.8, m) * veil; // 淡淡的紫與紅
 
     // 黑洞平面上的座標，1 = 黑洞半徑
     vec3 side = normalize(cross(uSun, vec3(0, 1, 0)));
@@ -99,11 +144,11 @@ export const SKY = /* glsl */ `
     q = mat2(0.94, 0.34, -0.34, 0.94) * q; // 吸積盤稍微歪一點
     float r = facing > 0.0 ? length(q) : 99.0;
 
-    vec3 stars = skyStars(rd, 60.0, 0.16) + skyStars(rd, 130.0, 0.12) * 0.6;
+    vec3 stars = skyStars(rd, 60.0, mix(0.06, 0.2, lane)) + skyStars(rd, 130.0, mix(0.08, 0.42, lane) * (1.0 - 0.6 * dust)) * 0.8 + bigStars(rd);
     col += stars * smoothstep(0.02, 0.25, up) * smoothstep(1.2, 2.2, r);
 
     if (r < 40.0) {
-      col += vec3(1.0, 0.16, 0.05) * (0.55 * exp(-r * 0.55) + 0.10 * exp(-r * 0.14));
+      col += vec3(1.0, 0.16, 0.05) * (0.50 * exp(-r * 0.75) + 0.012 * exp(-r * 0.25));
       col *= smoothstep(0.93, 1.03, r); // 事件視界：全黑
       col += vec3(1.0, 0.42, 0.16) * 2.2 * exp(-pow((r - 1.07) * 14.0, 2.0)); // 光環
       col += vec3(1.0, 0.25, 0.08) * 0.9 * smoothstep(1.0, 1.15, r) * smoothstep(2.0, 1.1, r);
@@ -117,7 +162,7 @@ export const SKY = /* glsl */ `
       vec3 heat = mix(vec3(1.0, 0.62, 0.3), vec3(0.85, 0.07, 0.03), smoothstep(1.3, 3.5, dr));
       col += heat * band * streak * front * 2.0;
     }
-    return col;
+    return col * uDim;
   }
 
   // 水中的星：比較大、帶顏色、緩慢呼吸，像沉在水裡的光
@@ -130,8 +175,41 @@ export const SKY = /* glsl */ `
     float d = length(f - at);
     float breathe = 0.6 + 0.4 * sin(uTime * 0.7 + h * 300.0);
     float c = hash(id + 41.0);
-    vec3 tint = c < 0.4 ? vec3(0.35, 0.85, 1.0) : c < 0.75 ? vec3(0.7, 0.6, 1.0) : vec3(1.0, 0.65, 0.8);
+    vec3 tint = starTint(c);
     return tint * breathe * (smoothstep(0.09, 0.0, d) * 1.2 + 0.16 * exp(-d * 13.0));
+  }
+
+  // 水面下的星帶：一條很長、會彎曲的密集星星。at 是視線穿過水面的位置，p 是視線斜率
+  float riverAt(vec2 w) {
+    float u = w.x * 0.819 + w.y * 0.574 + 55.0, v = w.y * 0.819 - w.x * 0.574; // 斜著穿過漂流的方向
+    u -= 60.0 * sin(v / 170.0) + 25.0 * sin(v / 61.0);
+    float which = floor(u / 520.0 + 0.5); // 每 520 公尺有一條，各自有斷開的地方
+    float d = abs(u - which * 520.0);
+    float wide = 24.0 + 8.0 * sin(v / 47.0 + which);
+    return exp(-d * d / (wide * wide)) * smoothstep(-0.35, 0.15, sin(v / 330.0 + which * 2.4 + 2.0));
+  }
+  vec3 riverStars(vec2 w, float cell, float amount) {
+    vec2 q = w / cell, id = floor(q);
+    float h = hash(id + cell * 7.0);
+    if (h > amount) return vec3(0.0);
+    vec2 at = 0.3 + 0.4 * vec2(hash(id + 13.0), hash(id + 29.0));
+    float d = length(q - id - at), size = pow(hash(id + 53.0), 4.0);
+    float breathe = 0.85 + 0.15 * sin(uTime * 0.4 + h * 700.0);
+    return starTint(hash(id + 71.0)) * breathe * (0.5 + 2.2 * size) * (smoothstep(0.05 + 0.07 * size, 0.0, d) * 1.6 + 0.12 * exp(-d * 12.0) * smoothstep(0.3, 0.15, d));
+  }
+  vec3 river(vec2 at, vec2 p, float down) {
+    vec2 w = at + p * (9.0 + down);
+    float band = riverAt(w);
+    if (band < 0.01) return vec3(0.0);
+    float away = length(w - EYE.xz), fine = smoothstep(130.0, 35.0, away);
+    float cloud = fbm(w * 0.075 + 3.0), wisps = fbm(w * 0.21 - uTime * 0.01);
+    vec3 col = mix(vec3(0.05, 0.13, 0.42), vec3(0.24, 0.07, 0.42), smoothstep(0.35, 0.65, cloud)) * band * (0.25 + 1.5 * wisps * wisps) * 0.75;
+    if (fine > 0.0) {
+      col += fine * (riverStars(w, 1.5, band * 0.75)
+        + riverStars(at + p * (13.0 + down), 0.95, band * 0.7) * 0.8
+        + riverStars(at + p * (19.0 + down), 0.8, band * 0.6) * 0.55);
+    }
+    return col * mix(0.45, 1.0, uDim); // 在極暗區域裡也還看得見
   }
 
   vec3 galaxy(vec3 rd) {
@@ -143,7 +221,7 @@ export const SKY = /* glsl */ `
     float arm = 0.5 + 0.5 * cos(2.0 * a + 4.2 * log(r + 0.08) + (dust - 0.5) * 1.6);
     float glow = exp(-r * 1.25) * (0.05 + 1.1 * pow(arm, 3.0)) * (0.1 + 1.5 * dust * dust);
 
-    vec3 col = vec3(0.010, 0.115, 0.165);
+    vec3 col = vec3(0.007, 0.045, 0.150);
     vec3 tint = mix(vec3(1.0, 0.72, 0.5), vec3(0.28, 0.45, 1.0), smoothstep(0.05, 0.5, r));
     tint = mix(tint, vec3(0.75, 0.3, 0.85), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
     col += tint * glow * 1.1;
@@ -155,7 +233,7 @@ export const SKY = /* glsl */ `
     col += vec3(0.8, 0.88, 1.0) * speck * (0.1 + 1.6 * glow);
     col += waterStars(p * 9.0 + EYE.xz * 0.010, 0.33);
     col += waterStars(p * 17.0 + EYE.xz * 0.004 + 31.0, 0.3) * 0.6;
-    return col;
+    return col * uDim;
   }
 `;
 
@@ -171,6 +249,7 @@ const DOME_FRAGMENT = /* glsl */ `
     vec3 col;
     if (uUnder > 0.5) {
       col = galaxy(vec3(rd.x, -abs(rd.y), rd.z)); // 斜著往上看，水面會把銀河反射回來
+      if (rd.y < 0.0) col += river(EYE.xz, rd.xz / max(-rd.y, 0.05), max(EYE.y, -7.0));
       if (rd.y > 0.0) {
         // 往正上方看，視線會折射穿出水面，看見一圈天空
         float dist = -cameraPosition.y / max(rd.y, 0.001);
@@ -180,12 +259,13 @@ const DOME_FRAGMENT = /* glsl */ `
         float open = smoothstep(0.0, 0.35, through.y);
         col = mix(col * 0.7, sky(normalize(through + vec3(0.0, 0.0001, 0.0))), open);
       }
-      col = mix(vec3(0.012, 0.09, 0.17), col, smoothstep(0.05, 0.28, abs(rd.y))); // 水中的遠方是深藍
+      col = mix(DEEP * uDim, col, smoothstep(0.05, 0.28, abs(rd.y))); // 水中的遠方是深藍
     } else if (rd.y < 0.0 && cameraPosition.y > 0.0) {
       // 視線穿過水面時會折射，波紋讓底下的銀河晃動
       float dist = cameraPosition.y / max(-rd.y, 0.001);
       vec2 s = ripple(cameraPosition.xz + rd.xz * dist) / (1.0 + dist * 0.03);
-      col = galaxy(refract(rd, normalize(vec3(-s.x, 1.0, -s.y)), 1.0 / 1.33));
+      vec3 through = refract(rd, normalize(vec3(-s.x, 1.0, -s.y)), 1.0 / 1.33);
+      col = galaxy(through) + river(cameraPosition.xz + rd.xz * dist, through.xz / max(-through.y, 0.05), 0.0);
       col = mix(uFog, col, smoothstep(0.0, 0.04, -rd.y)); // 海平線不要有硬邊
     } else {
       col = sky(rd);
@@ -198,7 +278,7 @@ const DOME_FRAGMENT = /* glsl */ `
 
 export function createDome(time) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uFog: { value: FOG }, uSun: { value: SUN }, uUnder: { value: 0 } },
+    uniforms: { uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uUnder: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       void main() {
@@ -229,6 +309,7 @@ export function createWater(time) {
         color: { value: null },
         textureMatrix: { value: null },
         uTime: { value: 0 },
+        uDim: { value: 1 },
         uFog: { value: FOG },
         uBoat: { value: new THREE.Vector2() },
         uSun: { value: SUN },
@@ -260,17 +341,17 @@ export function createWater(time) {
           // 木筏漾開的漣漪
           vec2 fromBoat = vWorld.xz - uBoat;
           float br = length(fromBoat);
-          float ring = sin(br * 3.2 - uTime * 2.6) * exp(-max(br - 4.0, 0.0) * 0.22) * smoothstep(3.0, 5.0, br);
-          s += fromBoat / max(br, 0.01) * ring * 0.10;
+          float ring = sin(br * 2.1 - uTime * 1.3) * exp(-max(br - 4.0, 0.0) * 0.16) * smoothstep(3.0, 5.0, br);
+          s += fromBoat / max(br, 0.01) * ring * 0.045;
 
           vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
           float facing = max(dot(n, toEye / dist), 0.0);
-          float mirror = mix(0.16, 1.0, pow(1.0 - facing, 3.6)); // 越平視越像鏡子，越往下看越透明
+          float mirror = mix(0.035, 1.0, pow(1.0 - facing, 5.0)); // 往下看幾乎全透明，平視時才像鏡子
           vec2 uv = vMirror.xy / vMirror.w + s * vec2(0.45, 0.9);
           vec3 col = texture2D(tDiffuse, uv).rgb;
-          col = mix(vec3(0.02, 0.34, 0.42), col, 0.35 + 0.45 * mirror); // 水本身的藍綠色
+          col = mix(SEA * uDim, col, 0.35 + 0.45 * mirror); // 水本身的顏色
           float crest = smoothstep(0.050, 0.075, length(s)) * exp(-dist * 0.03);
-          col += vec3(0.55, 0.9, 0.95) * (crest * 0.25 + max(ring, 0.0) * 0.18);
+          col += vec3(0.50, 0.72, 1.0) * (crest * 0.10 + max(ring, 0.0) * 0.07) * uDim;
 
           float haze = 1.0 - exp(-pow(dist * 0.0011, 2.0));
           col = mix(col, uFog, haze * 0.75);
@@ -278,8 +359,8 @@ export function createWater(time) {
           float near = 1.0 - smoothstep(25.0, 160.0, dist);
           vec2 fineS = s + glint(vWorld.xz) * near;
           vec3 fineN = normalize(vec3(-fineS.x, 1.0, -fineS.y));
-          float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.07, near));
-          vec3 light = uSunColor * GLOW * 0.9 * min(shine, 5.0) * (1.0 - haze * 0.8);
+          float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.10, near));
+          vec3 light = uSunColor * GLOW * 0.6 * min(shine, 2.6) * uDim * (1.0 - haze * 0.8);
 
           float alpha = max(mirror, haze);
           float solid = max(alpha, min(dot(light, vec3(0.33)), 1.0));
@@ -291,6 +372,8 @@ export function createWater(time) {
     },
   });
   water.material.uniforms.uTime = time;
+  water.material.uniforms.uDim = DIM;
+  water.material.uniforms.uFog.value = FOG; // Reflector 會複製一份，這裡換回共用的
   water.material.transparent = true;
   water.material.depthWrite = false;
   water.renderOrder = 2; // 水中的東西是 1，水面上的發光物是 3
