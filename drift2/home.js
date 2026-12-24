@@ -266,7 +266,7 @@ function room(from, way, far) {
   for (const box of BLOCKS) if (!box.containsPoint(from) && ray.intersectBox(box, hitAt)) far = Math.min(far, hitAt.distanceTo(from) - 0.3);
   // 樹幹擋在人和鏡頭中間時靠近一點。人就站在樹旁時不管，不然鏡頭會貼到頭盔
   const trunk = ray.intersectBox(TRUNK, hitAt) ? hitAt.distanceTo(from) - 0.3 : 0;
-  return trunk > 2 ? Math.min(far, trunk) : far;
+  return trunk > 2.6 ? Math.min(far, trunk) : far;
 }
 
 const decks = []; // 玩家鋪出去的地基，由 garden.js 填

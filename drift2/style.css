@@ -269,6 +269,7 @@ svg { width: 20px; height: 20px; flex: none; }
 #dock > #message:empty { margin-bottom: -16px; } /* 沒有提示時不要多佔一段空白 */
 @media (max-width: 360px) {
   #dock { gap: 8px; }
+  #screen:has(#bar.open) > #dock { display: none; } /* 這麼窄放不下選單和操作，看選單時先收起來 */
   #dock > #message:empty { margin-bottom: -8px; }
 }
 #dock > #message { flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; }
