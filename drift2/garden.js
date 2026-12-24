@@ -13,10 +13,11 @@ import { lamppost } from "./props/lamppost.js";
 import { lantern } from "./props/lantern.js";
 import { radio } from "./props/radio.js";
 import { rug } from "./props/rug.js";
-import { SIDES } from "./game/rules.js";
+import { RULES, SIDES } from "./game/rules.js";
 import { sapling } from "./props/sapling.js";
+import { crop } from "./stand-in.js";
 
-const MODELS = { sapling, lantern, radio, cherry, rug, chime, lamppost };
+const MODELS = { sapling, seed: crop, lantern, radio, cherry, rug, chime, lamppost };
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
 const FRONT = [-7, -5, -3, -1, 1], LEFT = [-7, -5], ROWS = 5, BACK = -8; // 右邊要靠岸，所以不往右鋪
 const ROOTS = ["-1,0", "1,0"]; // 直接接著船頭的兩格
@@ -92,10 +93,11 @@ export function createGarden(home, game) {
   function put(cell, item, born) {
     if (!ALL.includes(cell) || things.has(cell)) return;
     const thing = MODELS[item](), at = middleOf(cell);
+    if (item === "seed") thing.plot = state.crops.find((c) => c.cell === cell);
     thing.group.position.copy(at);
     group.add(thing.group);
     things.set(cell, { ...thing, item, size: born ? 0 : 1 });
-    if (item !== "rug") home.walls.push({ x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 });
+    if (item !== "rug" && item !== "seed") home.walls.push({ x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 });
   }
   // 圍欄：照規則那邊的清單，多的裝上、少的拆掉
   const rails = new Map();
@@ -120,6 +122,7 @@ export function createGarden(home, game) {
     railAll();
     for (const cell of state.saplings) put(cell, "sapling");
     for (const { cell, item } of state.deco) put(cell, item);
+    for (const { cell } of state.crops) put(cell, "seed");
   }
   restore();
 
@@ -191,7 +194,7 @@ export function createGarden(home, game) {
       plank.visible = reach > 0;
       plank.position.set(EDGE_X + 0.45 - 1.6 * (1 - THREE.MathUtils.smoothstep(reach, 0, 1)), DECK + 0.02 - 0.16 * (1 - reach), -1.2);
       lit = Math.min(state.read.length, lit + dt * 0.7);
-      runes.count = Math.ceil(lit);
+      runes.count = state.done.finale ? 0 : Math.ceil(lit); // 結束後，符文都到樹頂的光環上了
       for (let i = 0; i < runes.count; i++) {
         const a = t * 0.16 + i / 10 * Math.PI * 2;
         one.position.set(TREE.x + Math.cos(a) * 1.7, DECK + 2.35 + Math.sin(t * 0.8 + i * 1.7) * 0.09, TREE.z + Math.sin(a) * 1.7);
@@ -209,7 +212,10 @@ export function createGarden(home, game) {
         drop.group.rotation.z = Math.sin(t * 1.1 + i) * 0.05;
       });
       for (const thing of things.values()) {
-        thing.size += (1 - thing.size) * k * 0.4;
+        const { plot } = thing, full = !plot ? 1 : plot.wait === null ? 0 : 1 - plot.wait / RULES.cropTime; // 作物照規則那邊的進度長
+        thing.size += (full - thing.size) * k * 0.4;
+        if (Math.abs(full - thing.size) < 0.004) thing.size = full;
+        thing.wet?.(plot?.wait !== null);
         if (thing.grow) thing.grow(thing.size);
         else thing.group.scale.setScalar(Math.max(thing.size, 0.001));
         thing.update(t);

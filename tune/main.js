@@ -1,6 +1,7 @@
 // 數值調整：拉動數值，用真正的規則模擬一位玩家的前幾分鐘。要多調一個數值，改 drift2/game/knobs.js
 import { KNOBS, apply, pack } from "../drift2/game/knobs.js";
 import { HABITS, REPEAT, longestGap, simulate } from "../drift2/game/simulate.js";
+import { STARTS } from "../drift2/game/starts.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...inside) => { const node = Object.assign(document.createElement(tag), props); node.append(...inside); return node; };
@@ -181,6 +182,7 @@ function refresh() {
   $("none").hidden = done.length > 0;
   $("changes").replaceChildren(...done.map((k) => make("li", {}, `${k.name}：${k.start} → ${values[k.id]} ${k.unit}`, make("small", { textContent: `${k.file} 的 ${k.field}` }))));
   $("play").href = `../drift2/?tune=${pack(values)}`;
+  $("starts").replaceChildren(...STARTS.map(({ id, name, note }) => make("li", {}, make("a", { href: `../drift2/?tune=${pack(values)}&from=${id}`, textContent: name }), make("small", { textContent: note }))));
   $("copy").disabled = !done.length;
   $("said").textContent = "";
   try { localStorage.setItem(SAVE, JSON.stringify(values)); } catch { /* 記不了就算了 */ }

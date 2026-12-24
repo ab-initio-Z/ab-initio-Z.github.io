@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ITEMS, SPECIAL, TRADES } from "../drift2/game/items.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
+import { RECORDS } from "../drift2/game/story.js";
+import { STARTS, startAt } from "../drift2/game/starts.js";
 
 const types = (events) => events.map((e) => e.type);
 const run = (game, seconds, breathing = true, dt = 1 / 30) => { const all = []; for (let t = 0; t < seconds; t += dt) all.push(...game.tick(dt, breathing)); return all; };
@@ -272,4 +274,79 @@ test("圍欄：只裝在外圍，旁邊接上地基時拆下來還給玩家", ()
   assert.equal(g.fence("-1,0/l"), true); // 先用還回來的那一段
   assert.equal(g.count("stone"), stone);
   assert.deepEqual(createGame({ version: 1, plates: ["1,0"], fences: ["1,0/l", "1,0/l", "5,5/l", "1,0/toString", 3, "壞的"] }).state.fences, ["1,0/l"]);
+});
+
+test("農地：種在空的地基上，澆水才會長，收成後再澆水會再長", () => {
+  const g = createGame();
+  g.state.bag = { plate: 2, seed: 2, ice: 1, sapling: 1 };
+  assert.equal(g.sow("1,0"), false, "沒有地基不能種");
+  g.lay("1,0");
+  g.lay("-1,0");
+  assert.equal(g.sow("1,0"), true);
+  assert.equal(g.sow("1,0"), false, "一格一株");
+  assert.equal(g.plant("1,0"), false, "種了作物就不能再種樹");
+  run(g, RULES.cropTime + 5);
+  assert.equal(g.harvest("1,0"), false, "沒澆水不會長");
+  assert.equal(g.water("1,0"), true);
+  assert.equal(g.count("ice"), 0);
+  g.state.bag.ice = 1;
+  assert.equal(g.water("1,0"), false, "長的時候不用再澆");
+  assert.equal(types(run(g, RULES.cropTime - 1)).includes("grown"), false);
+  assert.equal(types(run(g, 2)).filter((t) => t === "grown").length, 1);
+  assert.equal(g.harvest("1,0"), true);
+  assert.equal(g.count("fruit"), RULES.fruits);
+  assert.equal(g.harvest("1,0"), false);
+  assert.equal(g.water("1,0"), true, "同一株可以再長一次");
+});
+test("果實：只有在範圍外才會用掉，一次吃一個，不吃沒有壞處", () => {
+  const g = createGame();
+  assert.equal(g.eat(), false);
+  g.state.bag.fruit = 2;
+  assert.equal(g.eat(), true);
+  assert.equal(g.eat(), false, "還有效的時候不能再吃");
+  run(g, 200, true);
+  assert.equal(g.state.meal, RULES.mealTime);
+  assert.equal(types(run(g, RULES.mealTime + 1, false)).filter((t) => t === "mealOver").length, 1);
+  assert.equal(g.state.meal, 0);
+  assert.equal(g.count("fruit"), 1);
+});
+test("農地存得起來，壞掉的部分會修好", () => {
+  const g = createGame();
+  g.state.bag = { plate: 2, seed: 2, ice: 1 };
+  g.lay("1,0");
+  g.lay("-1,0");
+  g.sow("1,0");
+  g.sow("-1,0");
+  g.water("1,0");
+  run(g, 10);
+  const again = createGame(g.save());
+  assert.deepEqual(again.state.crops, g.state.crops);
+  const odd = createGame({ version: 1, plates: ["1,0", "3,0"], saplings: ["1,0"], crops: [{ cell: "1,0", wait: 3 }, { cell: "9,9", wait: 3 }, null, { cell: "3,0", wait: "x" }], meal: 1e9 });
+  assert.deepEqual(odd.state.crops, [{ cell: "3,0", wait: null }]);
+  assert.equal(odd.state.meal, RULES.mealTime);
+});
+test("結束的演出：十個符文找齊才有，只有一次", () => {
+  const g = createGame();
+  for (let n = 0; n < RECORDS.length - 1; n++) g.read(n);
+  assert.equal(g.finish(), false);
+  g.read(RECORDS.length - 1);
+  assert.equal(goalOf(g.state)[0], "finale");
+  assert.equal(g.finish(), true);
+  assert.equal(g.finish(), false);
+  assert.notEqual(goalOf(g.state)?.[0], "finale");
+  assert.equal(createGame(g.save()).ready, false, "重新整理後不會再播一次");
+});
+test("從這裡開始玩：每個開始點讀進來都一樣，沒有東西掉了", () => {
+  for (const { id, set } of STARTS) {
+    const text = startAt(id), g = createGame(text);
+    assert.equal(g.save(), text, id);
+    const raw = createGame();
+    set(raw);
+    assert.equal(raw.state.fences.length, g.state.fences.length, id);
+  }
+  assert.equal(startAt("沒有這個"), null);
+  const last = createGame(startAt("last")), home = createGame(startAt("home"));
+  assert.equal(last.state.read.length, RECORDS.length - 1);
+  assert.deepEqual([home.state.saplings.length, home.state.crops.length, home.state.deco.length, home.state.fences.length], [2, 3, 4, 9]);
+  assert.equal(home.count("plate") + home.count("sapling"), 0, "該放的都放下去了");
 });

@@ -16,6 +16,10 @@ export const RULES = {
   airPerTank: 15,   // 身上每多一個氧氣瓶，多撐多久
   airRefill: 6,     // 回到範圍裡，多久補滿
   airLow: 0.3,      // 剩下幾成時提醒
+  cropTime: 150,    // 作物澆過水後，多久可以收成
+  fruits: 2,        // 一次收成幾個果實
+  mealTime: 60,     // 吃一個果實，走路變快多久。在氧氣範圍裡不會用掉
+  mealPace: 1.25,   // 吃了以後，走路是平常的幾倍快
 };
 // 格子寫成 "欄,列"，一欄差 2、一列差 1。圍欄寫成 "欄,列/邊"
 export const SIDES = { l: [-2, 0], r: [2, 0], f: [0, 1], b: [0, -1] };
@@ -34,6 +38,8 @@ const fresh = () => ({
   plates: [],            // 鋪在哪一格
   deco: [],              // { item, cell }
   fences: [],            // 裝在哪一格的哪一邊
+  crops: [],             // { cell, wait }：wait 是還要幾秒才能收成，null 是還沒澆水
+  meal: 0,               // 走路變快還剩幾秒
   opened: {},            // 開過的資源箱，用島的 key 記
   bought: {},            // 島的 key → 物品 → 換了幾個
   taken: {},             // 勾走的碎片
@@ -90,6 +96,8 @@ export function createGame(saved) {
           tell("ripe", { ripe: amber.ripe });
         }
       }
+      for (const crop of state.crops) if (crop.wait > 0 && !(crop.wait = Math.max(0, crop.wait - dt))) tell("grown", { cell: crop.cell });
+      if (!breathing && state.meal > 0 && !(state.meal = Math.max(0, state.meal - dt))) tell("mealOver");
       const was = state.air, most = game.airMost;
       state.air = breathing ? Math.min(most, was + most * dt / RULES.airRefill) : Math.max(0, was - dt);
       if (!breathing && was > most * RULES.airLow && state.air <= most * RULES.airLow) tell("airLow", { left: state.air });
@@ -171,6 +179,14 @@ export function createGame(saved) {
       return { ...record, fresh };
     },
 
+    // 符文都找齊了，還沒看過結束的演出
+    get ready() { return state.read.length >= RECORDS.length && !state.done.finale; },
+    finish() {
+      if (!game.ready) return false;
+      first("finale");
+      return true;
+    },
+
     make(item) {
       const recipe = RECIPES[item];
       if (!recipe || !take(recipe.needs)) return false;
@@ -183,6 +199,7 @@ export function createGame(saved) {
   };
   // 鋪地基和種樹：哪些格子能用由畫面那邊決定，這裡只管材料和重複
   const at = (list, cell) => list.includes(cell);
+  const bare = (cell) => at(state.plates, cell) && !at(state.saplings, cell) && ![...state.deco, ...state.crops].some((d) => d.cell === cell); // 有地基，上面沒有東西
   // 有現成的就用現成的，沒有就照配方直接拼一個
   game.canPlace = (item) => count(item) > 0 || (!!RECIPES[item] && has(RECIPES[item].needs));
   const spend = (item) => take(count(item) ? { [item]: 1 } : RECIPES[item]?.needs ?? { [item]: 1 });
@@ -199,14 +216,43 @@ export function createGame(saved) {
     return true;
   };
   game.plant = (cell) => {
-    if (!at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !take({ sapling: 1 })) return false;
+    if (!bare(cell) || !take({ sapling: 1 })) return false;
     state.saplings.push(cell);
     first("plant");
     return true;
   };
   game.decorate = (cell, item) => {
-    if (!ITEMS[item]?.deco || !at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !spend(item)) return false;
+    if (!ITEMS[item]?.deco || !bare(cell) || !spend(item)) return false;
     state.deco.push({ item, cell });
+    return true;
+  };
+  // 農地：種下、用冰澆水、收成。收成後留在原地，再澆水就會再長
+  const crop = (cell) => state.crops.find((c) => c.cell === cell);
+  game.sow = (cell) => {
+    if (!bare(cell) || !take({ seed: 1 })) return false;
+    state.crops.push({ cell, wait: null });
+    first("sow");
+    return true;
+  };
+  game.water = (cell) => {
+    const c = crop(cell);
+    if (c?.wait !== null || !take({ ice: 1 })) return false;
+    c.wait = RULES.cropTime;
+    return true;
+  };
+  game.harvest = (cell) => {
+    const c = crop(cell);
+    if (c?.wait !== 0) return false;
+    c.wait = null;
+    give("fruit", RULES.fruits);
+    first("harvest");
+    return true;
+  };
+  // 吃果實：走路變快一陣子。不吃也沒有壞處
+  game.canEat = () => state.meal <= 0 && count("fruit") > 0;
+  game.eat = () => {
+    if (!game.canEat() || !take({ fruit: 1 })) return false;
+    state.meal = RULES.mealTime;
     return true;
   };
   // 圍欄只裝在外圍的邊
@@ -231,6 +277,7 @@ export const GOALS = [
 export function goalOf(state, docked = false, order = null) {
   const goal = GOALS.find(([what]) => !state.done[what]) ?? null, unread = docked && order !== null && order < RECORDS.length && !state.read.includes(order);
   if (unread && (!goal || goal[0] === "plant")) return ["read", "找到島上的石碑，觸碰符文"];
+  if (state.read.length >= RECORDS.length && !state.done.finale) return ["finale", "符文都找齊了，回到樹旁觸碰符文"];
   if (goal?.[0] === "build" && (state.bag.stone ?? 0) >= RECIPES.plate.needs.stone) return ["build", "按「建造」，在船頭鋪一格地基"];
   if (goal?.[0] === "plant" && state.bag.sapling) return ["plant", "回到船頭按「建造」，把樹苗種在地基上"];
   if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
@@ -274,6 +321,11 @@ function load(saved) {
     used.add(d.cell);
     state.deco.push({ item: d.item, cell: d.cell });
   }
+  for (const c of Array.isArray(old.crops) ? old.crops : []) if (c && state.plates.includes(c.cell) && !used.has(c.cell)) {
+    used.add(c.cell);
+    state.crops.push({ cell: c.cell, wait: number(c.wait) ? Math.min(c.wait, RULES.cropTime) : null });
+  }
+  if (number(old.meal)) state.meal = Math.min(old.meal, RULES.mealTime);
   if (Array.isArray(old.fences)) state.fences = [...new Set(old.fences.filter((e) => typeof e === "string"))].filter((e) => { const [cell, side] = e.split("/"); return Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !state.plates.includes(nextTo(cell, side)); });
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;

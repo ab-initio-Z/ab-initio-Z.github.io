@@ -7,7 +7,8 @@ export const ITEMS = {
   plate:   { name: "石板地基", from: "用石塊拼成" },
   sapling: { name: "樹苗",     from: "煉金台" },
   tank:    { name: "氧氣瓶",   from: "煉金台、遠處的資源箱" }, // 帶在身上就有用
-  seed:    { name: "種子",     from: "煉金台、資源箱" },
+  seed:    { name: "種子",     from: "煉金台、資源箱、漂流瓶" }, // 種在地基上
+  fruit:   { name: "果實",     from: "自己種的作物" },
   lantern: { name: "掛燈",     from: "煉金台", deco: true },
   radio:   { name: "收音機",   from: "煉金台", deco: true },
   cherry:  { name: "櫻花盆栽", from: "煉金台", deco: true },
