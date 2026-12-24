@@ -23,6 +23,7 @@ import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
 import { weatherAt } from "./game/rain.js";
+import { createWeather, deckFloor } from "./weather.js";
 import { RULES, createGame, goalOf } from "./game/rules.js";
 import { ROUTE, SLOW_FROM, STAY } from "./game/plan.js";
 import { apply, unpack } from "./game/knobs.js";
@@ -51,6 +52,7 @@ camera.rotation.order = "YXZ";
 
 const spinHole = createHole(renderer, weak);
 const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
+const weather = createWeather({ weak, calm });
 // 從調整頁（tune/）過來試玩時，網址會帶著改過的數值，或從哪裡開始（game/starts.js）。進度分開記，不會蓋掉平常玩的
 const query = new URLSearchParams(location.search), trial = query.get("tune") ?? (query.has("from") ? "" : null);
 if (trial !== null) apply(unpack(trial));
@@ -68,7 +70,8 @@ const finale = createFinale(); // 找齊符文後，樹頂的光環
 finale.group.position.copy(TREE);
 home.group.add(finale.group);
 if (game.state.done.finale) finale.set(mist.away = true);
-scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group);
+scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group, weather.group);
+const onDeck = deckFloor(home);
 
 // 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
 const sunLight = new THREE.DirectionalLight(0xc6d4ff, 2.5);
@@ -736,6 +739,7 @@ function live(dt) {
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
   sound.mood({ danger, dark: darknessAt(s), rain: sky.rain });
+  weather.update(dt, clock, { ...sky, home: home.group, player: free.on ? camera.position : player.world, floor: player.place === home ? onDeck : player.place.top ? floorHere : null });
   holdGun();
   hook.update(dt);
   hud.update(away && !free.on && !game.state.done.finale, !!docked, docked?.order ?? null);
@@ -1042,7 +1046,7 @@ const sight = () => [...things.values()].filter((t) => SIGHTS[t.kind]).sort((a, 
 globalThis.checkScene = {
   renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上和遺跡上的路請自己走一遍",
   get part() { return SIGHTS[sight()?.kind]?.[0]; },
-  get skip() { return [mist.group, gun.group, sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
+  get skip() { return [mist.group, gun.group, weather.group, sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
   draw: (from) => paint(from, from === camera && !free.on ? player.world : from.position, 0),
   around() {
     const place = sight();
