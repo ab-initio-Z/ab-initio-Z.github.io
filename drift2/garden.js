@@ -62,7 +62,7 @@ export function createGarden(home, game) {
     for (const cell of cells) {
       const { x, z } = middleOf(cell, spot), seed = x * 7 + z;
       b.add(roughen(new THREE.BoxGeometry(1.97, 0.24, 1.97, 3, 1, 3), 0.025, seed), 0x59657f, { at: [x, DECK - 0.13, z], top: 0x97a3bb });
-      b.add(roughen(new THREE.IcosahedronGeometry(0.72, 1), 0.12, seed), 0x3d4766, { at: [x, DECK - 0.42, z], scale: [1.1, 0.7, 1.1], top: 0x6d7a99 });
+      b.add(roughen(new THREE.IcosahedronGeometry(0.72, 1), 0.12, seed), 0x3d4766, { at: [x, DECK - 0.72, z], scale: [1.1, 0.7, 1.1], top: 0x6d7a99 });
       for (const [dx, dz] of [[-0.8, -0.8], [0.8, 0.8]]) b.add(new THREE.BoxGeometry(0.16, 0.05, 0.16), 0x8a6528, { at: [x + dx, DECK, z + dz], top: 0xe0b95e });
       home.decks.push({ x0: x - 1.02, x1: x + 1.02, z0: z - 1.02, z1: z + 1.02 });
     }

@@ -609,6 +609,13 @@ function nextToPlace() {
 // 旅人在不在氧氣範圍外。遺跡裡還留著空氣
 const treeAt = new THREE.Vector3();
 const outside = () => !player.back && !["ruin", "ring"].includes(player.place.kind) && home.group.localToWorld(treeAt.copy(TREE)).distanceTo(player.world) > game.airRadius;
+const onIsle = new THREE.Vector3();
+function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 null
+  const { group, top } = player.place;
+  group.worldToLocal(onIsle.set(x, player.world.y, z));
+  const y = top(onIsle.x, onIsle.z);
+  return y === null ? null : group.localToWorld(onIsle.setY(y)).y;
+}
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
   const away = outside(), got = [];
@@ -623,7 +630,7 @@ function live(dt) {
   player.place.props?.forge?.work(heat);
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
-  mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger });
+  mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
   sound.mood({ danger, dark: darknessAt(s) });
   holdGun();
   hook.update(dt);
@@ -678,7 +685,7 @@ const ACTS = {
   pick: { key: "E", text: "採下琥珀", run: () => { if (game.pick()) sound.play("amber"); } },
   feed: { key: "Q", text: "餵樹一塊冰", run: () => { if (game.feed()) say("樹吸收了冰，下一顆琥珀會早一點結出來。", 0, 5000); } },
   forge: { key: "E", text: "使用煉金台", run: () => { document.exitPointerLock?.(); keys.clear(); hud.trade(player.place.key); } },
-  chest: { key: "E", text: "打開資源箱", run: () => { if (game.open(player.place.key)) sound.play("open"); } },
+  chest: { key: "E", text: "打開資源箱", run: () => { if (game.open(player.place.key, player.place.spots.chest.far)) sound.play("open"); } },
   hook: { key: "F", text: "用勾索拉回來", run: throwHook },
   build: { key: "B", text: "建造", run: () => { hand = firstToPlace(); } },
   put: { key: "E", text: "放在這一格", run: putDown },

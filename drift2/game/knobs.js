@@ -17,6 +17,7 @@ export const KNOBS = [
   ["airPerSapling", "氧氣", "每多一棵樹，範圍大多少", "公尺", 0, 30, 1, RULES, "airPerSapling", RULE],
   ["air", "氧氣", "離開範圍能撐多久", "秒", 15, 600, 5, RULES, "air", RULE],
   ["airPerSaplingTime", "氧氣", "每多一棵樹，多撐多久", "秒", 0, 120, 5, RULES, "airPerSaplingTime", RULE],
+  ["airPerTank", "氧氣", "每個氧氣瓶，多撐多久", "秒", 0, 120, 5, RULES, "airPerTank", RULE],
   ["speed", "路線", "漂浮物每秒漂多遠", "公尺", 1, 15, 0.5, ROUTE, "speed", WAY],
   ["firstIsland", "路線", "第一座島在哪裡", "公尺", 100, 1500, 10, island, "first", WAY],
   ["flotsamEvery", "路線", "每幾公尺一群碎片", "公尺", 16, 200, 4, ROUTE, "flotsamEvery", WAY],

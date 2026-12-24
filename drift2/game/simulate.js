@@ -15,7 +15,7 @@ export function simulate(seconds, habits = HABITS) {
   const stops = [];
   for (let loop = 0; loop * ROUTE.loop < seconds * ROUTE.speed + ROUTE.loop; loop++) PLAN.forEach(({ kind, at, first }, n) => stops.push({ kind, s: loop * ROUTE.loop + (!loop && first ? first : at), key: `${loop}:${n}` }));
   stops.sort((a, b) => a.s - b.s);
-  let next = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
+  let next = 0, isles = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
   const act = (t, kind, takes, text) => { free = t + takes; tell(t, kind, text); };
 
   for (let i = 0; i * STEP <= seconds; i++) {
@@ -32,6 +32,7 @@ export function simulate(seconds, habits = HABITS) {
         const stop = stops[next++];
         if (stop.kind !== "island") { tell(t, "sight", SIGHTS[stop.kind]); continue; }
         docked = stop.key;
+        isles++;
         since = t;
         free = Math.max(free, t + 12); // 走上島、找到箱子
         tell(t, "dock", "靠岸");
@@ -41,9 +42,9 @@ export function simulate(seconds, habits = HABITS) {
     if (t < free) continue;
 
     if (docked) { // 在島上：開箱、換東西，待夠了就回去
-      if (game.open(docked)) { act(t, "chest", 8, "打開資源箱"); continue; }
-      const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
-      if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} 顆琥珀換${ITEMS[pick.item].name}`); continue; }
+      if (game.open(docked, isles > 1)) { act(t, "chest", 8, "打開資源箱"); continue; }
+      const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? offers.find((o) => o.item === "tank") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
+      if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} ${pick.pay === "iron" ? "塊鐵鎳合金" : "顆琥珀"}換${ITEMS[pick.item].name}`); continue; }
       if (t - since < habits.visit) continue;
       if (t - since < habits.visit + STAY && game.count("sapling")) { // 回到漂浮物上種樹，等它自己漂走
         if (settle(t)) continue;

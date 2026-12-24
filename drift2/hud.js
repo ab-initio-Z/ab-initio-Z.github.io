@@ -12,6 +12,7 @@ const make = (tag, props = {}, ...inside) => {
 const ICONS = {
   stone: ["M3 14 6 6l6-3 6 5-1 7-6 3z", "#a9b3c8"], iron: ["M4 5h12l-2 5 2 5H4l2-5z", "#d79a6a"], ice: ["M10 2l6 8-6 8-6-8z", "#a8e4ff"],
   amber: ["M10 2c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z", "#ffb347"], plate: ["M2 8l8-4 8 4-8 4zM2 11l8 4 8-4v2l-8 4-8-4z", "#a9b3c8"],
+  tank: ["M8 6h4V3H8zM6 8a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v9H6z", "#8fdcff"],
   sapling: ["M9 18v-6C4 12 3 8 3 5c4 0 6 2 7 5 0-4 3-7 7-7 0 5-2 8-6 9v6z", "#ffd48a"], seed: ["M10 3c4 3 5 6 5 9a5 5 0 0 1-10 0c0-3 1-6 5-9z", "#c9e08f"],
 };
 const DECO_ICON = ["M10 2l2.4 5.4L18 8l-4 4 1 6-5-3-5 3 1-6-4-4 5.6-.6z", "#e6b8ff"];
@@ -50,11 +51,12 @@ export function createHud(game, { onBuild, onPick }) {
   /* ---------- 煉金台 ---------- */
   function drawTrade() {
     const rows = game.offers(island);
-    wallet.replaceChildren(icon("amber"), `你有 ${game.count("amber")} 顆琥珀`);
-    offers.replaceChildren(...rows.map(({ item, price, left, ok }) => {
-      const why = !left ? "這座島換完了" : ok ? `還能換 ${left} 個` : `還差 ${price - game.count("amber")} 顆琥珀`;
-      const button = make("button", { type: "button", className: "button", disabled: !ok, textContent: `${price} 顆換一個` });
-      button.setAttribute("aria-label", `用 ${price} 顆琥珀換一個${ITEMS[item].name}`);
+    wallet.replaceChildren(icon("amber"), `你有 ${game.count("amber")} 顆琥珀、${game.count("iron")} 塊鐵鎳合金`);
+    offers.replaceChildren(...rows.map(({ item, price, pay, left, ok }) => {
+      const unit = pay === "iron" ? "塊鐵鎳合金" : "顆琥珀";
+      const why = !left ? "這座島換完了" : ok ? `還能換 ${left} 個` : `還差 ${price - game.count(pay)} ${unit}`;
+      const button = make("button", { type: "button", className: "button", disabled: !ok, textContent: `${price} ${pay === "iron" ? "塊鐵鎳" : "顆"}換一個` });
+      button.setAttribute("aria-label", `用 ${price} ${unit}換一個${ITEMS[item].name}`);
       button.dataset.item = item;
       return make("li", {}, icon(item), make("div", {}, make("b", { textContent: ITEMS[item].name }), make("small", { textContent: why })), button);
     }));
