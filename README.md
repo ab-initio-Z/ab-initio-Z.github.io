@@ -26,12 +26,25 @@ node tools/version.mjs
 ## 星球設計（`planet/`）
 
 - `terrain.js`：球面地形、筆刷、隨機產生
-- `props.js`、`models.js`：可以擺的東西。要新增一種，在任一個檔案加一筆
+- `kinds.js`、`models.js`：可以擺的東西。要新增一種，在任一個檔案加一筆，大陸板塊設計也會一起有
+- `props.js`：把東西擺到星球上
 - `look.js`：海、大氣、雲、星環、衛星，以及現成的風格
 - `picker.js`、`color.js`：調色工具，來自 [Colorex](https://github.com/Norlin-Studio/colorex)
 - `main.js`：畫面、操作、復原、存檔與匯出
 
-## 大陸板塊設計（`plates/`）
+## 大陸板塊設計（`block/`）
+
+一塊方形的地形，可以設計地形和風格。
+
+- `terrain.js`：方格高度圖、筆刷、切面和水。要新增一種地形，在 `LANDS` 加一筆
+- `styles.js`：風格的顏色，以及自動擺上哪些東西。要新增一種風格，在 `STYLES` 加一筆
+- `props.js`：擺放、點選，以及讓植物和石頭跟著風格換色
+- `main.js`：畫面、操作、復原、存檔與匯出
+- 擺的東西、調色工具和版面沿用 `planet/`
+
+## 板塊漂移（`plates/`）
+
+模擬地球的板塊移動。首頁沒有放連結，網址還能用。
 
 - `model.js`：板塊、漂移、邊界與地形的計算
 - `draw.js`：球面、平面圖、邊界與箭頭的畫法

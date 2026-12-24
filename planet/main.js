@@ -784,16 +784,16 @@ setTool(state.tool);
 setLight(false);
 label();
 commit();
-// 從大陸板塊設計送過來的地形。先記下原本的星球再換，按「復原」就會回來
+// 從板塊漂移（plates/）送過來的地形。先記下原本的星球再換，按「復原」就會回來
 try {
   const sent = localStorage.getItem("plates-to-planet");
   if (sent) {
     localStorage.removeItem("plates-to-planet");
     fromFile(JSON.parse(sent));
     commit();
-    say("收到大陸板塊設計的地形。想回到原本的星球，按「復原」。");
+    say("收到板塊漂移的地形。想回到原本的星球，按「復原」。");
   }
-} catch { say("讀不了送過來的地形，請在大陸板塊設計按「存成星球檔案」再讀取。"); }
+} catch { say("讀不了送過來的地形，請在板塊漂移按「存成星球檔案」再讀取。"); }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let before = 0, clock = 0;

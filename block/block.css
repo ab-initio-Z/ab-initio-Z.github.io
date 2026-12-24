@@ -1,0 +1,30 @@
+/* 版面和元件沿用星球設計的 planet.css，這裡只放地塊工具多出來的部分。 */
+#stage { display: grid; grid-template-rows: minmax(0, 1fr); }
+#hint { z-index: 1; }
+#scene { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+/* 數字和視角按鈕同一列，放不下時自動換行 */
+#foot { position: absolute; inset: auto 16px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 8px; pointer-events: none; }
+#stats { position: static; max-width: none; }
+#views { display: flex; gap: 8px; margin-left: auto; pointer-events: auto; }
+#views button { width: auto; padding: 4px 12px; }
+
+#lands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#lands button { padding: 4px 0; }
+#lands ~ .slider, #page-style .note + .slider { margin-top: 8px; }
+
+#slots button { grid-column: span 3 !important; }
+/* 色條依序是平地、低地、岩壁、高處、切面、植物、水 */
+#looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#looks button { display: grid; gap: 4px; padding: 6px 8px; }
+#looks i { height: 24px; border: 1px solid var(--line); border-radius: 4px; background: var(--strip); }
+
+@media (max-width: 720px) {
+  body { grid-template-rows: minmax(0, 1fr) 52dvh; }
+  /* 提示自成一行，不要蓋住小小的畫面 */
+  #stage { grid-template-rows: auto minmax(0, 1fr); }
+  #hint { position: static; max-width: none; min-height: calc(2lh + 8px); padding: 4px 16px; border-radius: 0; background: none; font-size: 0.875rem; line-height: 1.5; }
+  #stats { display: none; }
+  #foot { inset: auto 8px 8px; }
+  #top header { display: contents; }
+  #top header a { align-self: center; }
+}

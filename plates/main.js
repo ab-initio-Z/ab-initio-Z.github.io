@@ -1,4 +1,4 @@
-// 大陸板塊設計：畫面、操作、復原與檔案。
+// 板塊漂移：畫面、操作、復原與檔案。
 // 板塊的計算在 model.js，畫法在 draw.js，球面、海和調色工具沿用 planet/。
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
