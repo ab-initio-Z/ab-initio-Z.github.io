@@ -91,7 +91,16 @@ function gather(renderer, objects, center, limit) {
     object.updateWorldMatrix(true, true);
     object.traverseVisible((o) => {
       if (!o.isMesh || !o.material.isMeshStandardMaterial && !o.material.isMeshBasicMaterial) return;
-      const n = (o.geometry.index?.count ?? o.geometry.attributes.position.count) * (o.isInstancedMesh ? o.count : 1);
+      const one = o.geometry.index?.count ?? o.geometry.attributes.position.count;
+      if (o.isInstancedMesh && !o.geometry.attributes.aGlow) { // 隕石帶：一顆一顆挑，太小太遠的看不見就略過
+        for (let c = 0; c < o.count; c++) {
+          placed.fromArray(o.instanceMatrix.array, c * 16).premultiply(o.matrixWorld);
+          const d = v.setFromMatrixPosition(placed).distanceTo(center);
+          if (placed.getMaxScaleOnAxis() / d > 0.005) meshes.push({ o, n: one, d: d * 2, c }); // 乘 2：先留島和遺跡
+        }
+        return;
+      }
+      const n = one * (o.isInstancedMesh ? o.count : 1);
       meshes.push({ o, n, d: v.setFromMatrixPosition(o.matrixWorld).distanceTo(center) });
     });
   }
@@ -103,14 +112,14 @@ function gather(renderer, objects, center, limit) {
   const color = new Float32Array(total * 4);
   const grain = new Float32Array(total * 4);
   let at = 0;
-  for (const { o, n } of chosen) {
+  for (const { o, n, c: only } of chosen) {
     const { attributes, index } = o.geometry;
     const alive = !!attributes.aGlow;
     const baked = alive ? bakeMoving(renderer, o) : null;
-    const copies = o.isInstancedMesh ? o.count : 1;
+    const copies = o.isInstancedMesh && only === undefined ? o.count : 1;
     const each = n / copies;
     const base = o.material.color;
-    for (let c = 0; c < copies; c++) {
+    for (let c = only ?? 0; c < (only ?? 0) + copies; c++) {
       // 隕石帶這類很多份的物件，每一份有自己的位置
       if (o.isInstancedMesh) placed.fromArray(o.instanceMatrix.array, c * 16).premultiply(o.matrixWorld);
       else placed.copy(o.matrixWorld);

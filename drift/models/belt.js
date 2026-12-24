@@ -1,26 +1,22 @@
 // 隕石帶：一長條彎彎的石頭，緩緩轉動地沉在水面下，從木筏上往下看得到
 import * as THREE from "three";
-import { Build, TAU, randomFrom, roughen } from "./kit.js";
-import { KIND } from "./surface.js";
-import { asteroid } from "./asteroid.js";
+import { TAU } from "./kit.js";
+import { stonesV6 } from "./asteroid-v6.js";
 
-const TONES = ["orange", "sand", "rust", "orange", "sand", "blue"];
-const SMALL = [[0xd98a4e, 0xe9a569], [0xb85c38, 0xcf7850], [0xd6a45c, 0xe8c07e], [0x7fa9c0, 0xa3c8da]];
+const BRIGHT = new THREE.Color(14, 14.5, 16); // 石頭本身很深，整個場景又很暗，要調亮才看得出顏色
 
-const BRIGHT = new THREE.Color(2.2, 2.2, 2.2); // 整個場景很暗，石頭調亮才看得出顏色
-
-// 形狀只做一次，每條隕石帶共用
-let shapes = null;
-function prepare() {
-  const big = [];
-  for (let i = 0; i < 9; i++) big.push(asteroid(randomFrom(i * 17 + 3), { tone: TONES[i % 6], crystals: i === 1 || i === 6 }).group.children[0]);
-  const small = SMALL.map(([color, top], i) => new Build()
-    .add(roughen(new THREE.DodecahedronGeometry(1, 0), 0.16, i + 1), color, { top, kind: KIND.plain, scale: [1, 0.72, 0.84] }).group().children[0]);
-  return { big, small };
+// 依原本場景裡的比例挑一種
+function picker(list, random) {
+  const total = list.reduce((sum, s) => sum + s.used, 0);
+  return () => {
+    let left = random() * total;
+    return list.find((s) => (left -= s.used) < 0) ?? list[0];
+  };
 }
 
 export function belt(random) {
-  shapes ??= prepare();
+  const all = stonesV6();
+  const big = picker(all.filter((s) => !s.small), random), small = picker(all.filter((s) => s.small), random);
   const group = new THREE.Group();
   const R = 230 + random() * 120, sweep = 1.7 + random() * 0.5, turn = (random() - 0.5) * 1.2, depth = 26 + random() * 8;
   const spread = () => (random() + random() + random() - 1.5) / 1.5; // 中間密、兩邊疏
@@ -44,22 +40,25 @@ export function belt(random) {
       speed: (0.015 + random() * 0.05) / Math.sqrt(Math.max(size, 0.3)), phase: random() * TAU,
     });
   };
-  const pick = (from) => from[Math.floor(random() * from.length)];
   for (let i = 0; i < 36; i++) {
     const size = 1.6 + 8.5 * random() ** 3.2;
-    add(pick(shapes.big), place(size), size);
+    add(big(), place(size), size);
   }
   for (let i = 0; i < 240; i++) {
     const size = 0.18 + 1.3 * random() ** 3;
-    add(random() < 0.13 ? shapes.small[3] : shapes.small[Math.floor(random() * 3)], place(size), size);
+    add(small(), place(size), size);
   }
 
   const meshes = [...lists].map(([shape, stones]) => {
-    const mesh = new THREE.InstancedMesh(shape.geometry, shape.material, stones.length);
-    mesh.castShadow = mesh.receiveShadow = shapes.big.includes(shape);
-    stones.forEach((_, i) => mesh.setColorAt(i, BRIGHT));
-    group.add(mesh);
-    return { mesh, stones };
+    const [mesh, ...glows] = shape.parts.map(({ geometry, material, glow }) => {
+      const part = new THREE.InstancedMesh(geometry, material, stones.length);
+      part.castShadow = part.receiveShadow = !glow && !shape.small;
+      if (!glow) stones.forEach((_, i) => part.setColorAt(i, BRIGHT));
+      group.add(part);
+      return part;
+    });
+    for (const part of glows) part.instanceMatrix = mesh.instanceMatrix; // 裂縫和水晶跟著石頭動
+    return { mesh, glows, stones };
   });
 
   const at = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -76,9 +75,10 @@ export function belt(random) {
     }
   }
   update(0);
-  for (const { mesh } of meshes) {
+  for (const { mesh, glows } of meshes) {
     mesh.computeBoundingSphere();
     mesh.boundingSphere.radius += 2;
+    for (const part of glows) part.boundingSphere = mesh.boundingSphere;
   }
   return { group, blocks: [], update };
 }

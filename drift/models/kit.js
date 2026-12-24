@@ -72,8 +72,8 @@ function withSea(material) {
   return material;
 }
 
-const SOLID = withSea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
+export const SOLID = withSea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
 GLOW.color.setScalar(2.2); // 夠亮才會有光暈
 GLOW.userData.shared = true;
 

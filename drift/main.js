@@ -110,7 +110,7 @@ function add(key, kind, x, z, random) {
     const c = Math.cos(turn), s = Math.sin(turn);
     thing.blocks = thing.blocks.map((b) => ({ x: b.x * c + b.z * s, z: -b.x * s + b.z * c, r: b.r }));
   }
-  if (kind === "reef") thing.group.traverse((o) => o.layers.set(UNDERWATER));
+  if (kind === "reef" || kind === "belt") thing.group.traverse((o) => o.layers.set(UNDERWATER));
   scene.add(thing.group);
   things.set(key, { ...thing, kind, x, z });
 }

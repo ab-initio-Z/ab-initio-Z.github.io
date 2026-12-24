@@ -18,7 +18,7 @@ noise.unpackAlignment = 1;
 noise.needsUpdate = true;
 export const surfaceUniforms = { uNoise: { value: noise } };
 
-export const KIND = { plain: 0, wood: 1, bamboo: 2, rope: 3, leaf: 4, ground: 5, sand: 6, rock: 7, coral: 8, cloth: 9, metal: 10 };
+export const KIND = { plain: 0, wood: 1, bamboo: 2, rope: 3, leaf: 4, ground: 5, sand: 6, rock: 7, coral: 8, cloth: 9, metal: 10, painted: 11 };
 
 /*
   g：零件自己的座標（公尺）。木頭、竹子、繩子的 y 是長邊方向，紋路順著它走。
@@ -116,7 +116,7 @@ export const SURFACE_GLSL = /* glsl */ `
       color = mix(color, vec3(0.26, 0.10, 0.045), rust * 0.8);
       metal = 0.85 * (1.0 - rust);
       rough = mix(0.36, 0.9, rust);
-    }
+    } else if (kind == 11) rough = 0.85; // 顏色已經畫在模型上
   }
 
   // 靠近水線的地方是濕的：比較深、比較亮滑
