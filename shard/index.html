@@ -4,55 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>星球殘骸設計</title>
-  <script src="../fresh.js?v=ff3e6aed" async></script>
-  <link rel="stylesheet" href="../planet/planet.css?v=ff3e6aed">
-  <link rel="stylesheet" href="../block/block.css?v=ff3e6aed">
-  <link rel="stylesheet" href="shard.css?v=ff3e6aed">
+  <script src="../fresh.js?v=caf1cc69" async></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=caf1cc69">
+  <link rel="stylesheet" href="../block/block.css?v=caf1cc69">
+  <link rel="stylesheet" href="shard.css?v=caf1cc69">
   <!-- data-with：也會用到這些資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
   <script type="importmap" data-with="check drift/models planet">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../check/check.js": "../check/check.js?v=ff3e6aed",
-        "../check/picture.js": "../check/picture.js?v=ff3e6aed",
-        "../check/rules.js": "../check/rules.js?v=ff3e6aed",
-        "../check/scene.js": "../check/scene.js?v=ff3e6aed",
-        "../drift/models/alive.js": "../drift/models/alive.js?v=ff3e6aed",
-        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=ff3e6aed",
-        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=ff3e6aed",
-        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=ff3e6aed",
-        "../drift/models/belt.js": "../drift/models/belt.js?v=ff3e6aed",
-        "../drift/models/creatures.js": "../drift/models/creatures.js?v=ff3e6aed",
-        "../drift/models/debris.js": "../drift/models/debris.js?v=ff3e6aed",
-        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=ff3e6aed",
-        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=ff3e6aed",
-        "../drift/models/island.js": "../drift/models/island.js?v=ff3e6aed",
-        "../drift/models/kit.js": "../drift/models/kit.js?v=ff3e6aed",
-        "../drift/models/raft.js": "../drift/models/raft.js?v=ff3e6aed",
-        "../drift/models/reef.js": "../drift/models/reef.js?v=ff3e6aed",
-        "../drift/models/ruin.js": "../drift/models/ruin.js?v=ff3e6aed",
-        "../drift/models/shard.js": "../drift/models/shard.js?v=ff3e6aed",
-        "../drift/models/surface.js": "../drift/models/surface.js?v=ff3e6aed",
-        "../drift/models/traveler.js": "../drift/models/traveler.js?v=ff3e6aed",
-        "../planet/color.js": "../planet/color.js?v=ff3e6aed",
-        "../planet/kinds.js": "../planet/kinds.js?v=ff3e6aed",
-        "../planet/look.js": "../planet/look.js?v=ff3e6aed",
-        "../planet/main.js": "../planet/main.js?v=ff3e6aed",
-        "../planet/models.js": "../planet/models.js?v=ff3e6aed",
-        "../planet/picker.js": "../planet/picker.js?v=ff3e6aed",
-        "../planet/props.js": "../planet/props.js?v=ff3e6aed",
-        "../planet/terrain.js": "../planet/terrain.js?v=ff3e6aed",
-        "./kinds.js": "./kinds.js?v=ff3e6aed",
-        "./main.js": "./main.js?v=ff3e6aed",
-        "./placing.js": "./placing.js?v=ff3e6aed",
-        "./props.js": "./props.js?v=ff3e6aed",
-        "./styles.js": "./styles.js?v=ff3e6aed",
-        "./terrain.js": "./terrain.js?v=ff3e6aed"
+        "../check/check.js": "../check/check.js?v=caf1cc69",
+        "../check/picture.js": "../check/picture.js?v=caf1cc69",
+        "../check/rules.js": "../check/rules.js?v=caf1cc69",
+        "../check/scene.js": "../check/scene.js?v=caf1cc69",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=caf1cc69",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=caf1cc69",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=caf1cc69",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=caf1cc69",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=caf1cc69",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=caf1cc69",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=caf1cc69",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=caf1cc69",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=caf1cc69",
+        "../drift/models/island.js": "../drift/models/island.js?v=caf1cc69",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=caf1cc69",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=caf1cc69",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=caf1cc69",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=caf1cc69",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=caf1cc69",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=caf1cc69",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=caf1cc69",
+        "../planet/color.js": "../planet/color.js?v=caf1cc69",
+        "../planet/kinds.js": "../planet/kinds.js?v=caf1cc69",
+        "../planet/look.js": "../planet/look.js?v=caf1cc69",
+        "../planet/main.js": "../planet/main.js?v=caf1cc69",
+        "../planet/models.js": "../planet/models.js?v=caf1cc69",
+        "../planet/picker.js": "../planet/picker.js?v=caf1cc69",
+        "../planet/props.js": "../planet/props.js?v=caf1cc69",
+        "../planet/terrain.js": "../planet/terrain.js?v=caf1cc69",
+        "./kinds.js": "./kinds.js?v=caf1cc69",
+        "./main.js": "./main.js?v=caf1cc69",
+        "./placing.js": "./placing.js?v=caf1cc69",
+        "./props.js": "./props.js?v=caf1cc69",
+        "./styles.js": "./styles.js?v=caf1cc69",
+        "./terrain.js": "./terrain.js?v=caf1cc69"
       }
     }
   </script>
-  <script type="module" src="../check/check.js?v=ff3e6aed"></script>
+  <script type="module" src="../check/check.js?v=caf1cc69"></script>
 </head>
 <body>
   <main id="stage">
@@ -181,6 +181,6 @@
       </section>
     </div>
   </aside>
-  <script type="module" src="main.js?v=ff3e6aed"></script>
+  <script type="module" src="main.js?v=caf1cc69"></script>
 </body>
 </html>

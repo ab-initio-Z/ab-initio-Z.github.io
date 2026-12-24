@@ -34,7 +34,8 @@ node tools/version.mjs
 - `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
 - `hologram.js`：符文投出的全息影像和聲音
 - `sky.js`、`post.js`：星空、行動平面、星帶、後製
-- `player.js`、`main.js`：走動與掉落、操作、介面與整合
+- `ground.js`：把遺跡模型的三角形變成可以站的地方，哥德城和巨環都用它。換算和舊版共用 `drift/footing.js`。會轉動的齒輪、散開的碎塊和水晶不能站
+- `player.js`、`main.js`：走動、掉落、飄到遺跡、降落，以及操作、介面與整合。人在島上或遺跡上時，漂浮物會自己漂過去等
 - `dry.js`：把舊模型的材質去掉水線。`drift/models/kit.js` 的水面程式改了，主控台會提醒這裡要跟著改
 - 模型、黑洞和影子沿用 `drift/`，島嶼沿用 `shard/`，改那兩個資料夾時這一頁也要看過
 

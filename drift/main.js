@@ -198,6 +198,7 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "KeyO") toggleObserver();
     if (e.code === "KeyR") toggleRay();
     if (e.code === "KeyV") toggleView();
+    if (e.code === "KeyC") document.exitPointerLock?.(); // 場景檢測的面板要用滑鼠按
     if (e.code === "KeyH" && observer.active) showPanel(ui.panel.hidden);
   }
   if (!MOVES.includes(e.code)) return;
@@ -222,7 +223,7 @@ let drag = null;
 canvas.addEventListener("pointerdown", (e) => {
   if (drag) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
-  canvas.setPointerCapture(e.pointerId);
+  if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId); // 滑鼠鎖住時不能再抓
 });
 canvas.addEventListener("pointermove", (e) => {
   if (document.pointerLockElement || !drag || e.pointerId !== drag.id) return;

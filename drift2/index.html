@@ -4,69 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>星海漂流 再版（真空）</title>
-  <script src="../fresh.js?v=ff3e6aed" async></script>
-  <link rel="stylesheet" href="style.css?v=ff3e6aed">
+  <script src="../fresh.js?v=caf1cc69" async></script>
+  <link rel="stylesheet" href="style.css?v=caf1cc69">
   <script type="importmap" data-with="check drift shard">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../check/check.js": "../check/check.js?v=ff3e6aed",
-        "../check/picture.js": "../check/picture.js?v=ff3e6aed",
-        "../check/rules.js": "../check/rules.js?v=ff3e6aed",
-        "../check/scene.js": "../check/scene.js?v=ff3e6aed",
-        "../drift/blackhole.js": "../drift/blackhole.js?v=ff3e6aed",
-        "../drift/footing.js": "../drift/footing.js?v=ff3e6aed",
-        "../drift/galaxy-paint.js": "../drift/galaxy-paint.js?v=ff3e6aed",
-        "../drift/galaxy.js": "../drift/galaxy.js?v=ff3e6aed",
-        "../drift/lift.js": "../drift/lift.js?v=ff3e6aed",
-        "../drift/main.js": "../drift/main.js?v=ff3e6aed",
-        "../drift/models/alive.js": "../drift/models/alive.js?v=ff3e6aed",
-        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=ff3e6aed",
-        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=ff3e6aed",
-        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=ff3e6aed",
-        "../drift/models/belt.js": "../drift/models/belt.js?v=ff3e6aed",
-        "../drift/models/creatures.js": "../drift/models/creatures.js?v=ff3e6aed",
-        "../drift/models/debris.js": "../drift/models/debris.js?v=ff3e6aed",
-        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=ff3e6aed",
-        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=ff3e6aed",
-        "../drift/models/island.js": "../drift/models/island.js?v=ff3e6aed",
-        "../drift/models/kit.js": "../drift/models/kit.js?v=ff3e6aed",
-        "../drift/models/raft.js": "../drift/models/raft.js?v=ff3e6aed",
-        "../drift/models/reef.js": "../drift/models/reef.js?v=ff3e6aed",
-        "../drift/models/ruin.js": "../drift/models/ruin.js?v=ff3e6aed",
-        "../drift/models/shard.js": "../drift/models/shard.js?v=ff3e6aed",
-        "../drift/models/surface.js": "../drift/models/surface.js?v=ff3e6aed",
-        "../drift/models/traveler.js": "../drift/models/traveler.js?v=ff3e6aed",
-        "../drift/observer.js": "../drift/observer.js?v=ff3e6aed",
-        "../drift/post.js": "../drift/post.js?v=ff3e6aed",
-        "../drift/raytrace.js": "../drift/raytrace.js?v=ff3e6aed",
-        "../drift/shadow.js": "../drift/shadow.js?v=ff3e6aed",
-        "../drift/sky.js": "../drift/sky.js?v=ff3e6aed",
-        "../drift/things.js": "../drift/things.js?v=ff3e6aed",
-        "../drift/walker.js": "../drift/walker.js?v=ff3e6aed",
-        "../drift/zones.js": "../drift/zones.js?v=ff3e6aed",
-        "./dry.js": "./dry.js?v=ff3e6aed",
-        "./hologram.js": "./hologram.js?v=ff3e6aed",
-        "./home.js": "./home.js?v=ff3e6aed",
-        "./islands.js": "./islands.js?v=ff3e6aed",
-        "./life.js": "./life.js?v=ff3e6aed",
-        "./main.js": "./main.js?v=ff3e6aed",
-        "./player.js": "./player.js?v=ff3e6aed",
-        "./post.js": "./post.js?v=ff3e6aed",
-        "./route.js": "./route.js?v=ff3e6aed",
-        "./ruins.js": "./ruins.js?v=ff3e6aed",
-        "./sky.js": "./sky.js?v=ff3e6aed",
-        "../shard/kinds.js": "../shard/kinds.js?v=ff3e6aed",
-        "../shard/main.js": "../shard/main.js?v=ff3e6aed",
-        "../shard/placing.js": "../shard/placing.js?v=ff3e6aed",
-        "../shard/props.js": "../shard/props.js?v=ff3e6aed",
-        "../shard/styles.js": "../shard/styles.js?v=ff3e6aed",
-        "../shard/terrain.js": "../shard/terrain.js?v=ff3e6aed"
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.0/build/index.module.js",
+        "../check/check.js": "../check/check.js?v=caf1cc69",
+        "../check/picture.js": "../check/picture.js?v=caf1cc69",
+        "../check/rules.js": "../check/rules.js?v=caf1cc69",
+        "../check/scene.js": "../check/scene.js?v=caf1cc69",
+        "../drift/blackhole.js": "../drift/blackhole.js?v=caf1cc69",
+        "../drift/footing.js": "../drift/footing.js?v=caf1cc69",
+        "../drift/galaxy-paint.js": "../drift/galaxy-paint.js?v=caf1cc69",
+        "../drift/galaxy.js": "../drift/galaxy.js?v=caf1cc69",
+        "../drift/lift.js": "../drift/lift.js?v=caf1cc69",
+        "../drift/main.js": "../drift/main.js?v=caf1cc69",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=caf1cc69",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=caf1cc69",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=caf1cc69",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=caf1cc69",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=caf1cc69",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=caf1cc69",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=caf1cc69",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=caf1cc69",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=caf1cc69",
+        "../drift/models/island.js": "../drift/models/island.js?v=caf1cc69",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=caf1cc69",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=caf1cc69",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=caf1cc69",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=caf1cc69",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=caf1cc69",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=caf1cc69",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=caf1cc69",
+        "../drift/observer.js": "../drift/observer.js?v=caf1cc69",
+        "../drift/post.js": "../drift/post.js?v=caf1cc69",
+        "../drift/raytrace.js": "../drift/raytrace.js?v=caf1cc69",
+        "../drift/shadow.js": "../drift/shadow.js?v=caf1cc69",
+        "../drift/sky.js": "../drift/sky.js?v=caf1cc69",
+        "../drift/things.js": "../drift/things.js?v=caf1cc69",
+        "../drift/walker.js": "../drift/walker.js?v=caf1cc69",
+        "../drift/zones.js": "../drift/zones.js?v=caf1cc69",
+        "./dry.js": "./dry.js?v=caf1cc69",
+        "./ground.js": "./ground.js?v=caf1cc69",
+        "./hologram.js": "./hologram.js?v=caf1cc69",
+        "./home.js": "./home.js?v=caf1cc69",
+        "./islands.js": "./islands.js?v=caf1cc69",
+        "./life.js": "./life.js?v=caf1cc69",
+        "./main.js": "./main.js?v=caf1cc69",
+        "./player.js": "./player.js?v=caf1cc69",
+        "./post.js": "./post.js?v=caf1cc69",
+        "./route.js": "./route.js?v=caf1cc69",
+        "./ruins.js": "./ruins.js?v=caf1cc69",
+        "./sky.js": "./sky.js?v=caf1cc69",
+        "../shard/kinds.js": "../shard/kinds.js?v=caf1cc69",
+        "../shard/main.js": "../shard/main.js?v=caf1cc69",
+        "../shard/placing.js": "../shard/placing.js?v=caf1cc69",
+        "../shard/props.js": "../shard/props.js?v=caf1cc69",
+        "../shard/styles.js": "../shard/styles.js?v=caf1cc69",
+        "../shard/terrain.js": "../shard/terrain.js?v=caf1cc69"
       }
     }
   </script>
-  <script type="module" src="../check/check.js?v=ff3e6aed"></script>
+  <script type="module" src="../check/check.js?v=caf1cc69"></script>
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -91,7 +93,9 @@
           <li><button type="button" data-to="ruin">外星遺跡：哥德城</button></li>
         </ul>
       </div>
+      <button class="button" id="person" type="button" aria-keyshortcuts="V">第一人稱</button>
       <button class="button" id="free" type="button" aria-keyshortcuts="O">自由鏡頭</button>
+      <button class="button" id="full" type="button" hidden>全螢幕</button>
       <button class="button" id="hide" type="button" aria-keyshortcuts="H">隱藏介面</button>
     </div>
   </nav>
@@ -114,6 +118,6 @@
       if (!window.drift2) document.getElementById("message").textContent = "場景無法載入，請換一個瀏覽器試試。";
     });
   </script>
-  <script type="module" src="main.js?v=ff3e6aed"></script>
+  <script type="module" src="main.js?v=caf1cc69"></script>
 </body>
 </html>
