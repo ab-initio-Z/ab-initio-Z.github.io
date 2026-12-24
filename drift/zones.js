@@ -8,6 +8,8 @@ const EVERY = 1500; // 每隔幾公尺有一段
 const FIRST = 760;  // 第一段在前方多遠
 const CORE = 110;   // 從中心往外多遠都是最暗的
 const EDGE = 270;   // 到這裡完全恢復
+const USUAL = 0.25; // 平常的天光亮度，1 是最亮。想要整體亮一點或暗一點就改這個
+const DARKEST = 0.03; // 極暗區域的天光亮度
 
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -24,12 +26,12 @@ export function createZones(scene, lights) {
   const surroundings = scene.environmentIntensity;
   return (at) => {
     const dark = darknessAt(at.x, at.z);
-    const dim = Math.pow(0.03, dark); // 眼睛對亮度的感覺是等比的，這樣變暗才均勻
+    const dim = USUAL * Math.pow(DARKEST / USUAL, dark); // 眼睛對亮度的感覺是等比的，這樣變暗才均勻
     DIM.value = dim;
     setSeaDim(dim);
     FOG.copy(fog).multiplyScalar(dim);
     scene.fog.color.copy(FOG);
-    scene.environmentIntensity = surroundings * Math.max(dim, 0.03);
-    lights.forEach(([light, least], i) => (light.intensity = usual[i] * (least > 1 ? 1 + (least - 1) * dark : Math.max(dim, least))));
+    scene.environmentIntensity = surroundings * Math.max(dim, DARKEST);
+    lights.forEach(([light, least], i) => (light.intensity = usual[i] * (least > 1 ? 1 + (least - 1) * (0.25 + 0.75 * dark) : Math.max(dim, least))));
   };
 }

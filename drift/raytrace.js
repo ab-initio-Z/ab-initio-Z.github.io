@@ -195,6 +195,7 @@ const TRACE = /* glsl */ `
     vec3 light = vec3(0.0), power = vec3(1.0);
     bool mirror = true; // 上一次是鏡面反射或折射
     float gone = 0.0;
+    vec3 look = vec3(0.0); // 從水面往下看時，看銀河的方向
     for (int bounce = 0; bounce < 7; bounce++) {
       uvec4 face = uvec4(0u);
       vec3 fn = vec3(0.0), bary = vec3(0.0);
@@ -205,7 +206,7 @@ const TRACE = /* glsl */ `
       float d = sea ? toSea : hit ? dist : 1e5;
 
       if (under) { // 水會吸收光，紅色最快消失
-        vec3 keep = exp(-min(d, 24.0) * vec3(0.040, 0.012, 0.009));
+        vec3 keep = exp(-min(d, 24.0) * vec3(0.020, 0.006, 0.0045));
         light += power * DEEP * uDim * 1.1 * (1.0 - keep);
         power *= keep;
       } else if (d < 1e5) { // 遠處的霧
@@ -228,8 +229,9 @@ const TRACE = /* glsl */ `
           if (shine > 0.01 && !blocked(vec3(p.x, 0.02, p.z), uSun, 1e5)) light += power * uSunColor * GLOW * shine;
         }
         float c = -dot(n, rd);
-        vec3 through = refract(rd, n, under ? 1.33 : 1.0 / 1.33);
+        vec3 through = refract(rd, n, under ? 1.33 : 1.0 / 1.02); // 往下看時折射弱一點，水下的東西才會和即時畫面在同一個位置
         float f = 0.02 + 0.98 * pow(1.0 - (under ? sqrt(max(1.0 - 1.77 * (1.0 - c * c), 0.0)) : c), 5.0);
+        if (!under) f *= 0.65; // 水很透明，反光少一點
         if (dot(through, through) < 0.5) f = 1.0;
         if (random() < f) {
           rd = reflect(rd, n);
@@ -239,6 +241,7 @@ const TRACE = /* glsl */ `
             light += power * SEA * uDim * 0.05;
             power *= 0.9;
           }
+          look = under ? vec3(0.0) : refract(rd, n, 1.0 / 1.33);
           rd = through;
           under = !under;
           rd.y = under ? min(rd.y, -0.001) : max(rd.y, 0.001);
@@ -250,12 +253,13 @@ const TRACE = /* glsl */ `
       }
 
       if (!hit) {
+        if (under && mirror && look.y < 0.0) rd = look; // 銀河照即時畫面的折射
         vec3 far = under
           ? mix(DEEP * uDim, galaxy(rd), smoothstep(0.05, 0.28, abs(rd.y))) // 水中的遠方是深藍
           : sky(rd);
         // 星帶本來就在水裡，把水吸掉的顏色補回來，才會和即時畫面一樣
-        if (under && rd.y < 0.0) far += river(ro.xz, rd.xz / max(-rd.y, 0.05), max(ro.y, -7.0)) * vec3(2.6, 1.33, 1.24) * smoothstep(0.05, 0.28, -rd.y);
-        if (!mirror) far = min(far, vec3(1.5)) + mix(uGroundLight, uSkyLight, rd.y * 0.5 + 0.5) * (under ? 0.5 : 1.0);
+        if (under && rd.y < 0.0) far += river(ro.xz, rd.xz / max(-rd.y, 0.05), max(ro.y, -7.0)) * vec3(1.62, 1.16, 1.12) * smoothstep(0.05, 0.28, -rd.y);
+        if (!mirror) far = min(far, vec3(1.5)) + mix(uGroundLight, uSkyLight, rd.y * 0.5 + 0.5) * (under ? 1.6 : 1.0);
         light += power * far;
         break;
       }
@@ -315,7 +319,7 @@ const TRACE = /* glsl */ `
       vec3 shine = useLamp
         ? uLanternColor / max(reach * reach, 0.1) * pow(clamp(1.0 - pow(reach / 18.0, 4.0), 0.0, 1.0), 2.0) / 0.4
         : uSunColor / (reach < 18.0 ? 0.6 : 1.0);
-      if (under && !useLamp) shine *= exp(p.y / uSun.y * vec3(0.085, 0.022, 0.016)) * 0.95;
+      if (under && !useLamp) shine *= exp(p.y / uSun.y * vec3(0.012, 0.004, 0.003)) * 0.95;
       float nl = dot(n, l);
       if (nl > 0.0 && dot(flatN, l) > 0.0 && !blocked(start, l, useLamp ? reach - 0.35 : 1e5)) {
         vec3 half_ = normalize(l - rd);
@@ -325,6 +329,9 @@ const TRACE = /* glsl */ `
         vec3 glossy = fr * r2 * r2 / (3.14159 * k * k) / (4.0 * max(mix(nl * nv, nl + nv, 0.5 * r2), 0.05));
         light += power * shine * nl * (color * (1.0 - metal) / 3.14159 + min(glossy, vec3(4.0)));
       }
+
+      // 從鏡頭這邊補的柔光，和 main.js 的 fill 同方向
+      if (mirror) light += power * color * (1.0 - metal) * uSunColor * (under ? 0.22 : 0.12) * max(dot(n, vec3(-0.43, 0.48, 0.77)), 0.0);
 
       // 下一段：反射或散射
       vec3 f = base + (max(vec3(1.0 - rough), base) - base) * pow(1.0 - nv, 5.0);

@@ -118,6 +118,7 @@ export const SKY = /* glsl */ `
 
   vec3 sky(vec3 rd) {
     float up = max(rd.y, 0.0);
+    float keep = min(1.0 / sqrt(uDim), 2.0); // 整體變暗時，赤日和星星暗得少一點
     vec3 col = mix(uFog / max(uDim, 0.01), mix(vec3(0.0015, 0.008, 0.024), vec3(0.0004, 0.0015, 0.008), smoothstep(0.1, 0.7, up)), pow(up, 0.5));
     vec2 cloud = rd.xz / (0.6 + up);
     float n = fbm(cloud * 2.0 + 4.0);
@@ -145,12 +146,12 @@ export const SKY = /* glsl */ `
     float r = facing > 0.0 ? length(q) : 99.0;
 
     vec3 stars = skyStars(rd, 60.0, mix(0.035, 0.11, lane)) + skyStars(rd, 130.0, mix(0.05, 0.22, lane) * (1.0 - 0.6 * dust)) * 0.8 + bigStars(rd);
-    col += stars * smoothstep(0.02, 0.25, up) * smoothstep(1.2, 2.2, r);
+    col += stars * keep * smoothstep(0.02, 0.25, up) * smoothstep(1.2, 2.2, r);
 
     if (r < 40.0) {
       col += vec3(1.0, 0.16, 0.05) * (0.34 * exp(-r * 0.95) + 0.004 * exp(-r * 0.3));
       col *= smoothstep(0.93, 1.03, r); // 事件視界：全黑
-      col += vec3(1.0, 0.42, 0.16) * 2.2 * exp(-pow((r - 1.07) * 14.0, 2.0)); // 光環
+      col += vec3(1.0, 0.42, 0.16) * 2.2 * keep * exp(-pow((r - 1.07) * 14.0, 2.0)); // 光環
       col += vec3(1.0, 0.25, 0.08) * 0.9 * smoothstep(1.0, 1.15, r) * smoothstep(2.0, 1.1, r);
 
       vec2 disc = vec2(q.x, q.y / 0.2);
@@ -160,7 +161,7 @@ export const SKY = /* glsl */ `
       float band = smoothstep(1.15, 1.6, dr) * smoothstep(3.9, 1.7, dr);
       float front = q.y < 0.0 ? 1.0 : smoothstep(0.95, 1.05, r); // 後半圈被黑洞擋住
       vec3 heat = mix(vec3(1.0, 0.62, 0.3), vec3(0.85, 0.07, 0.03), smoothstep(1.3, 3.5, dr));
-      col += heat * band * streak * front * 2.0;
+      col += heat * band * streak * front * 2.0 * keep;
     }
     return col * uDim;
   }
@@ -185,7 +186,7 @@ export const SKY = /* glsl */ `
     u -= 60.0 * sin(v / 170.0) + 25.0 * sin(v / 61.0);
     float which = floor(u / 520.0 + 0.5); // 每 520 公尺有一條，各自有斷開的地方
     float d = abs(u - which * 520.0);
-    float wide = 24.0 + 8.0 * sin(v / 47.0 + which);
+    float wide = 72.0 + 18.0 * sin(v / 47.0 + which);
     return exp(-d * d / (wide * wide)) * smoothstep(-0.35, 0.15, sin(v / 330.0 + which * 2.4 + 2.0));
   }
   vec3 riverStars(vec2 w, float cell, float amount) {
@@ -202,14 +203,15 @@ export const SKY = /* glsl */ `
     float band = riverAt(w);
     if (band < 0.01) return vec3(0.0);
     float away = length(w - EYE.xz), fine = smoothstep(130.0, 35.0, away);
-    float cloud = fbm(w * 0.075 + 3.0), wisps = fbm(w * 0.21 - uTime * 0.01);
+    float cloud = 0.62 * noise(w * 0.075 + 3.0) + 0.32 * noise(w * 0.17 + 9.0); // 只疊兩層，銀河很寬所以要省
+    float wisps = 0.62 * noise(w * 0.24 - uTime * 0.01) + 0.32 * noise(w * 0.61 + 5.0);
     vec3 col = mix(vec3(0.05, 0.13, 0.42), vec3(0.24, 0.07, 0.42), smoothstep(0.35, 0.65, cloud)) * band * (0.25 + 1.5 * wisps * wisps) * 0.75;
     if (fine > 0.0) {
       col += fine * (riverStars(w, 1.5, band * 0.75)
         + riverStars(at + p * (13.0 + down), 0.95, band * 0.7) * 0.8
         + riverStars(at + p * (19.0 + down), 0.8, band * 0.6) * 0.55);
     }
-    return col * mix(0.45, 1.0, uDim); // 在極暗區域裡也還看得見
+    return col * mix(0.32, 0.72, uDim); // 在極暗區域裡也還看得見
   }
 
   vec3 galaxy(vec3 rd) {
@@ -346,14 +348,14 @@ export function createWater(time) {
 
           vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
           float facing = max(dot(n, toEye / dist), 0.0);
-          float mirror = mix(0.015, 0.72, pow(1.0 - facing, 5.5)); // 往下看幾乎全透明，平視時才像鏡子
+          float mirror = mix(0.008, 0.5, pow(1.0 - facing, 6.0)); // 往下看幾乎全透明，平視時才像鏡子
           vec2 uv = vMirror.xy / vMirror.w + s * vec2(0.45, 0.9);
           vec3 col = texture2D(tDiffuse, uv).rgb;
-          col = mix(SEA * uDim, col, 0.7 + 0.3 * mirror); // 水本身的顏色
+          col = mix(SEA * uDim, col, 0.85 + 0.15 * mirror); // 水本身的顏色
           float crest = smoothstep(0.050, 0.075, length(s)) * exp(-dist * 0.03);
-          col += vec3(0.50, 0.72, 1.0) * (crest * 0.10 + max(ring, 0.0) * 0.07) * uDim;
+          col += vec3(0.50, 0.72, 1.0) * (crest * 0.07 + max(ring, 0.0) * 0.07) * uDim;
 
-          float haze = 1.0 - exp(-pow(dist * 0.0011, 2.0));
+          float haze = 1.0 - exp(-pow(dist * 0.0008, 2.0));
           col = mix(col, uFog, haze * 0.75);
           // 赤日在水面的高光。遠處看不清小波紋，改用比較粗糙的反光代替
           float near = 1.0 - smoothstep(25.0, 160.0, dist);

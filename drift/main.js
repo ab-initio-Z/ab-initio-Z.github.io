@@ -74,7 +74,7 @@ if (!weak) {
   raft.light.shadow.radius = 2.5;
 }
 
-const enterZone = createZones(scene, [[ambient, 0.26], [skyLight, 0.17], [fill, 0.05], [sunLight, 0.05], [raft.light, 6]]); // 掛燈在暗處反而亮一點
+const enterZone = createZones(scene, [[ambient, 0.10], [skyLight, 0.07], [fill, 0.02], [sunLight, 0.03], [raft.light, 6]]); // 掛燈在暗處反而亮一點
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
@@ -93,7 +93,7 @@ const OPENING = [ // 一開始就看得到的東西
   { kind: "school", x: 14, z: -30, seed: 4 },
   { kind: "reef", x: -14, z: -30, seed: 2 },
   { kind: "debris", x: 9, z: -22, seed: 3 },
-  { kind: "belt", x: 20, z: -190, seed: 2 },
+  { kind: "belt", x: 10, z: -95, seed: 2 },
 ];
 const CLEAR = 130; // 起點附近只放 OPENING
 

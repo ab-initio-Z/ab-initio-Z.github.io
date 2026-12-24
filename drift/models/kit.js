@@ -62,7 +62,7 @@ function withSea(material) {
           normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
         }`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>
-        float deep = smoothstep(-1.0, -42.0, vSea.y);
+        float deep = smoothstep(-6.0, -120.0, vSea.y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.002, 0.016, 0.044) * uSeaDim, deep);
         float edge = 0.16 + 0.07 * sin(vSea.x * 1.9 + uSeaTime * 1.1) + 0.05 * sin(vSea.z * 3.1 - uSeaTime * 1.6);
         float foam = smoothstep(edge + 0.05, edge, vSea.y) * smoothstep(-0.5, -0.05, vSea.y);
