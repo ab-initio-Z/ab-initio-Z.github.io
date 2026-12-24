@@ -222,7 +222,9 @@ export function specimen(kind, seed = 1) {
   const p = shape.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), 0)); // 底部切平，才站得住
   shape.computeVertexNormals();
-  const shell = new THREE.Mesh(shape, material), chips = new Build(), pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const shell = new THREE.Mesh(shape, material), chips = new Build(), pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: AMBER, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const edge = pool.geometry.attributes.position.count; // 中間濃，邊緣淡到看不見
+  pool.geometry.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: edge * 4 }, (_, i) => (i % 4 < 3 || i === 3 ? 1 : 0)), 4));
   for (let i = 0; i < 6; i++) {
     const a = (i + random() * 0.6) * TAU / 6, r = flies ? 0.42 : 0.36;
     chips.add(new THREE.OctahedronGeometry(0.05 + random() * 0.035), AMBER, { at: [Math.sin(a) * r, 0.05, Math.cos(a) * r * 1.2], turn: [Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5], scale: [0.8, 1.7, 0.8], top: AMBER_LIGHT, glow: true });
@@ -243,8 +245,8 @@ export function specimen(kind, seed = 1) {
       crystals.scale.setScalar(Math.max(1 - k * 1.6, 0.001));
       crystals.visible = k < 0.62;
       pool.visible = k > 0.02 && k < 0.995;
-      pool.scale.setScalar((flies ? 0.5 : 0.42) * (0.7 + 0.8 * soft));
-      pool.material.opacity = 0.3 * Math.sin(k * Math.PI);
+      pool.scale.setScalar((flies ? 0.5 : 0.42) * (1.1 + 0.9 * soft));
+      pool.material.opacity = 0.9 * Math.sin(k * Math.PI);
       if (flies) { // 包起來時翅膀收攏，化開才張開
         made.body.position.y = lerp(0.32, FLOAT, soft);
         made.body.rotation.x = lerp(-0.2, 0, soft);
