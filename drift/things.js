@@ -5,8 +5,9 @@ import { createRaft } from "./models/raft.js";
 import { createTraveler } from "./models/traveler.js";
 import { belt } from "./models/belt.js";
 import { gothicRuin } from "./models/gothic-ruin.js";
+import { shard } from "./models/shard.js";
 
-export const MAKERS = { belt, monument: gothicRuin };
+export const MAKERS = { belt, monument: gothicRuin, shard };
 
 export function createBoat() {
   const raft = createRaft();

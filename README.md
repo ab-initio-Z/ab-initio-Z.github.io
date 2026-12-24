@@ -49,8 +49,10 @@ node tools/version.mjs
 - `terrain.js`：碎塊、裂縫、岩底和魔脈。要新增一種碎法，在 `LANDS` 加一筆
 - `styles.js`：風格的顏色，以及自動擺上哪些東西。要新增一種風格，在 `STYLES` 加一筆
 - `kinds.js`：可以擺的東西（遺跡、魔法、岩石、漂浮），只給這個工具用。要新增一種，在 `KINDS` 加一筆
-- `props.js`：擺放、點選，以及讓東西跟著風格換色
+- `placing.js`：東西站在哪裡、怎麼換色，星海漂流也會用到
+- `props.js`：擺放、點選與匯出
 - `main.js`：畫面、操作、復原、存檔與匯出
+- **放進星海漂流**：按「存成檔案」，把下載的檔案改名蓋掉 `drift/models/shard.json`。位置在 `drift/main.js` 的 `SHARD`，亮度和高度在 `drift/models/shard.js` 開頭
 - 調色工具和版面沿用 `planet/` 與 `block/block.css`，改這兩處時這一頁也要看過
 
 **這個專案和網站都是公開的**，不要放密碼、金鑰，或還不想公開的內容。正式開發在私人的 `game-zero`。

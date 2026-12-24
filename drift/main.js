@@ -4,6 +4,7 @@ import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
 import { gothicRuinReady } from "./models/gothic-ruin.js";
+import { shardReady } from "./models/shard.js";
 import { createZones } from "./zones.js";
 import { createHole } from "./blackhole.js";
 import { paintGalaxies } from "./galaxy.js";
@@ -87,11 +88,13 @@ const enterZone = createZones(scene, [[ambient, 0.10], [skyLight, 0.07], [fill, 
 const RULES = {
   belt: { size: 800, chance: 0.6, reach: 1, seed: 6 },
   monument: { size: 420, chance: 0, reach: 2, seed: 7 }, // 只有正中央那一座
+  shard: { size: 420, chance: 0, reach: 2, seed: 8 }, // 只有遺跡旁邊那一片
 };
 const OPENING = [ // 一開始就看得到的東西
   { kind: "belt", x: 10, z: -95, seed: 2 },
 ];
 const MONUMENT = { kind: "monument", x: 0, z: -150, seed: 1 }; // 正中央的遺跡，下載好才加進 OPENING
+const SHARD = { kind: "shard", x: 92, z: -172, seed: 1 }; // 遺跡右邊的星球殘骸，同上
 const CLEAR = 130; // 起點附近只放 OPENING
 
 const things = new Map();
@@ -453,18 +456,17 @@ resize();
 
 // 先把會用到的材質都準備好（畫面和水面倒影各一份），漂流時遇到新東西才不會頓住
 {
-  const jobs = [gothicRuinReady];
+  const jobs = [gothicRuinReady, shardReady];
   for (const target of [water.getRenderTarget(), post.target]) {
     renderer.setRenderTarget(target);
     jobs.push(renderer.compileAsync(scene, camera));
   }
   renderer.setRenderTarget(null);
-  const [hasRuin] = await Promise.all(jobs);
-  if (hasRuin) {
-    OPENING.push(MONUMENT);
-    populate();
-    while (waiting.has(`opening:${OPENING.length - 1}`)) buildNext();
-  }
+  const [hasRuin, hasShard] = await Promise.all(jobs);
+  if (hasRuin) OPENING.push(MONUMENT);
+  if (hasShard) OPENING.push(SHARD);
+  populate();
+  while (OPENING.some((_, i) => waiting.has(`opening:${i}`))) buildNext();
   look(0);
   aimSun(boat.position);
   post.render(scene, camera, quality.full); // 影子和後製的部分要真的畫一次才會準備好
