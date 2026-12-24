@@ -89,7 +89,7 @@ export function createHouse(home, game, parent, { middleOf, cellAt }) {
     sync, covers, placeOf, walls, roofs,
     // from：鏡頭的世界座標。at：旅人在漂浮物上的位置，不在上面就是 null。clear：要不要讓開（第一人稱和自由鏡頭不用）
     // hand、cell：建造時手上的東西和瞄準的地方，那裡也要看得到。others：動物的位置。knock(open)：門開始打開或關上
-    see(dt, { from, at, clear, hand, cell, others = [], knock }) {
+    see(dt, { from, at, clear, hand, cell, others = [], knock, calm }) {
       home.inside = (at && Math.abs(at.y - DECK) < 1.5 && rooms.get(cellAt(at.x, at.z))) || null;
       if (!walls.size && !roofs.size) return;
       const quick = 1 - Math.exp(-dt * 9);
@@ -102,7 +102,7 @@ export function createHouse(home, game, parent, { middleOf, cellAt }) {
       if (aimed) (cell.includes("/") ? aim.set(placeOf(cell, aim).mid.x, 0, placeOf(cell).mid.z) : middleOf(cell, aim)).setY(DECK + 0.6);
       for (const one of walls.values()) {
         const hide = clear && ([0, 0.65, -0.65].some((side) => crosses(one, side, body)) || (aimed && one.edge !== cell && crosses(one, 0, aim))), was = one.group.scale.y;
-        one.low += (hide - one.low) * quick;
+        one.low += (hide - one.low) * (calm ? 1 : quick); // 減少動態時直接變矮
         if (Math.abs(hide - one.low) < 0.003) one.low = +hide;
         one.size = Math.min(1, one.size + (1.02 - one.size) * quick * 0.5);
         const now = one.size * (1 - (1 - LOW) * one.low);
@@ -113,7 +113,7 @@ export function createHouse(home, game, parent, { middleOf, cellAt }) {
           one.wide = near;
           if (at && Math.hypot(at.x - one.mid.x, at.z - one.mid.z) < 3) knock?.(near); // 動物自己進出時不出聲
         }
-        one.ajar += (near - one.ajar) * (1 - Math.exp(-dt * 6));
+        one.ajar += (near - one.ajar) * (calm ? 1 : 1 - Math.exp(-dt * 6));
         one.open(one.ajar);
       }
       const want = clear && overhead(body) ? (hand === "roof" ? FAINT : 0) : clear && aimed && overhead(aim) ? 0.2 : 1, before = solid;

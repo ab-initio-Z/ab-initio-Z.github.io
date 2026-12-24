@@ -1128,7 +1128,7 @@ function draw(dt) {
   lookForPrey();
   showWay();
   cell = garden.aim(hand, camera.position, ahead);
-  garden.see(dt, { from: camera.position, at: player.place === home && !player.back ? player.at : null, clear: !firstPerson && !free.on && !show, hand, cell, others: pets.deck, knock: () => sound.play("door") });
+  garden.see(dt, { from: camera.position, at: player.place === home && !player.back ? player.at : null, clear: !firstPerson && !free.on && !show, hand, cell, others: pets.deck, knock: () => sound.play("door"), calm });
   ui.aim.hidden = free.on || hud.busy || !(document.pointerLockElement || firstPerson || hand);
   paint(camera, free.on ? camera.position : player.world, dt);
 }
