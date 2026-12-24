@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 const SCALE = 2.6;    // 天上的大小，1 是 V3 影片裡的視角
+const TILT = 39;      // 在天上斜幾度，左低右高；開場的鏡頭看起來約 45 度
 const SPEED = 8;      // 吸積盤轉多快，V3 影片是 30
 const EXPOSURE = 0.32;
 const SPIN = 0.94, MASS = 5e9, MDOT = 0.35, OUTER = 160; // 自旋、質量（太陽）、每年吸積量、吸積盤外緣
@@ -14,6 +15,7 @@ const HALF_X = 36 / 68.5 / 2 * 1.5; // V3 鏡頭的半寬，再往外多算一�
 
 export const HOLE = { value: null }; // 算好的圖，天空、倒影和拍照模式共用
 export const HOLE_SIZE = new THREE.Vector2(HALF_X * SCALE, HALF_X * SCALE * 9 / 16);
+const [TILT_COS, TILT_SIN] = [Math.cos, Math.sin].map((f) => f(TILT * Math.PI / 180).toFixed(6));
 export const HOLE_GLSL = /* glsl */ `
   uniform sampler2D uHole;
   // rgb 是光，a 是擋住後面多少（1 = 黑洞本身）
@@ -21,7 +23,8 @@ export const HOLE_GLSL = /* glsl */ `
     float facing = dot(rd, sun);
     if (facing < 0.5) return vec4(0.0);
     vec3 side = normalize(cross(sun, vec3(0, 1, 0)));
-    vec2 q = vec2(dot(rd, side), dot(rd, cross(side, sun))) / facing / vec2(${HOLE_SIZE.x.toFixed(6)}, ${HOLE_SIZE.y.toFixed(6)});
+    vec2 q = vec2(dot(rd, side), dot(rd, cross(side, sun))) / facing;
+    q = vec2(${TILT_COS} * q.x + ${TILT_SIN} * q.y, ${TILT_COS} * q.y - ${TILT_SIN} * q.x) / vec2(${HOLE_SIZE.x.toFixed(6)}, ${HOLE_SIZE.y.toFixed(6)});
     if (max(abs(q.x), abs(q.y)) >= 1.0) return vec4(0.0);
     return textureLod(uHole, q * 0.5 + 0.5, 0.0);
   }
