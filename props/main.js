@@ -21,6 +21,7 @@ import { radio } from "../drift2/props/radio.js";
 import { rug } from "../drift2/props/rug.js";
 import { sapling } from "../drift2/props/sapling.js";
 import { toolbox } from "../drift2/props/toolbox.js";
+import { ANIMALS, animal, specimen } from "../drift2/animals.js";
 import { createFinale } from "../drift2/finale.js";
 import { TREE, createHome } from "../drift2/home.js";
 import { createHologram } from "../drift2/hologram.js";
@@ -53,6 +54,10 @@ const THINGS = {
   bottle: { name: "漂流瓶", make: bottle, lift: 0.9 },
   toolbox: { name: "舊工具箱", make: toolbox, lift: 0.9 },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
+  ...Object.fromEntries(Object.entries(ANIMALS).flatMap(([id, { name }]) => [
+    [id, { name: `動物：${name}`, make: () => pet(id), amount: ["走多快", 0, (thing, k) => (thing.pace = k)], act: ["摸摸牠", (thing) => { thing.pat(); sound.play("pet"); }] }],
+    [`${id}Amber`, { name: `琥珀標本：${name}`, make: () => amberPet(id), amount: ["化開多少", 0, (thing, k) => thing.to(k)], act: ["化開，再包起來", (thing) => thing.play()] }],
+  ])),
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
   planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
@@ -158,6 +163,46 @@ function finaleScene() {
       mist.update(dt, { home: middle, radius: 35 });
     },
   };
+}
+
+// 動物：走路時繞圈，停下時看著旅人
+function pet(kind) {
+  const group = new THREE.Group(), made = animal(kind, seed), head = new THREE.Vector3();
+  group.add(made.group);
+  let last = null, way = 0, joy = 0, happy = 0;
+  return {
+    group, pace: 0,
+    pat() { joy = 2.4; },
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1);
+      last = t;
+      joy -= dt;
+      happy += ((joy > 0 ? 1 : 0) - happy) * (1 - Math.exp(-dt * 6));
+      const pace = joy > 0 ? 0 : this.pace; // 摸的時候停下來
+      way += pace * dt / 0.7;
+      made.group.position.set(0.7 * Math.sin(way), 0, 0.7 * Math.cos(way) - 0.7);
+      made.group.rotation.y = way + Math.PI / 2 * Math.min(1, way * 4);
+      made.group.updateMatrixWorld();
+      made.update(dt, t, { pace, happy, look: traveler.group.visible && !pace ? head.copy(traveler.group.position).setY(1.5) : null });
+    },
+  };
+}
+function amberPet(kind) {
+  const made = specimen(kind, seed);
+  let last = null, k = 0, way = 0;
+  made.to = (to) => { k = to; way = 0; made.melt(k); };
+  made.play = () => { way = k < 0.5 ? 1 : -1; sound.play(way > 0 ? "melt" : "catch"); };
+  made.update = (t) => {
+    const dt = last === null ? 0 : Math.min(t - last, 0.1);
+    last = t;
+    if (!way) return;
+    k = THREE.MathUtils.clamp(k + way * dt / (way > 0 ? 1.8 : 0.7), 0, 1);
+    made.melt(k);
+    $("amount").value = k;
+    $("amountValue").textContent = `${Math.round(k * 100)}%`;
+    if (k === 0 || k === 1) way = 0;
+  };
+  return made;
 }
 
 // 光雨：從開始下到放晴結束，和遊戲用同一份時間表（game/rain.js）
@@ -331,7 +376,7 @@ $("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](th
 $("person").addEventListener("change", () => { look(); aim(); });
 $("space").addEventListener("change", look);
 
-const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", finale: "結尾" };
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", finale: "結尾" };
 for (const key of sound.names) {
   const b = document.createElement("button");
   b.type = "button";

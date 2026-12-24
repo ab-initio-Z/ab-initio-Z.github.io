@@ -79,6 +79,9 @@ export function createSound() {
     build(t) { for (const d of [0, 0.13]) { note(43, t + d, 0.14, 0.5, { type: "triangle", slide: -7 }); noise(t + d, 0.07, 0.4, 700, 300, 1); } },          // 鋪地基
     plant(t) { [50, 57, 62, 66, 69, 74, 81].forEach((p, i) => bell(p, t + i * 0.13, 0.17, 2.6)); noise(t + 0.2, 1.8, 0.16, 300, 2400, 0.7); },              // 種樹，光擴散出去
     harvest(t) { noise(t, 0.12, 0.25, 1800, 900, 1.2); [66, 71, 74, 78].forEach((p, i) => bell(p, t + 0.05 + i * 0.07, 0.17, 1.2)); }, // 收成
+    catch(t) { noise(t, 0.3, 0.16, 2600, 700, 1.6); [81, 78, 74, 69].forEach((p, i) => bell(p, t + 0.05 + i * 0.06, 0.15, 1.4)); }, // 動物包進琥珀，音往下收
+    melt(t) { note(50, t, 1.4, 0.12, { type: "triangle", attack: 0.4, slide: 7 }); [69, 74, 78, 81].forEach((p, i) => bell(p, t + 0.25 + i * 0.22, 0.14, 1.8)); }, // 琥珀化開，音慢慢往上
+    pet(t) { for (const [d, p] of [[0, 76], [0.13, 81], [0.3, 79]]) note(p, t + d, 0.16, 0.16, { type: "triangle", attack: 0.02, slide: 3 }); bell(86, t + 0.42, 0.08, 0.9); }, // 摸動物，牠開心地叫
     finale(t) { // 結尾：和 finale.js 的時間對齊。十顆符文各一個音，光環連起來是長和弦，光推開時最亮
       [57, 62, 64, 66, 69, 74, 76, 78, 81, 86].forEach((p, i) => bell(p, t + 1.6 + i * 0.34, 0.13, 3));
       [38, 50, 57, 62, 66].forEach((p) => note(p, t + 6.4, 6.4, 0.1, { type: "triangle", attack: 2.2 }));
