@@ -7,6 +7,7 @@ import { createTraveler } from "../drift/models/traveler.js";
 import { dry } from "../drift2/dry.js";
 import { alchemy } from "../drift2/props/alchemy.js";
 import { amber } from "../drift2/props/amber.js";
+import { bottle } from "../drift2/props/bottle.js";
 import { cherry } from "../drift2/props/cherry.js";
 import { chest } from "../drift2/props/chest.js";
 import { chime } from "../drift2/props/chime.js";
@@ -18,6 +19,7 @@ import { lantern } from "../drift2/props/lantern.js";
 import { radio } from "../drift2/props/radio.js";
 import { rug } from "../drift2/props/rug.js";
 import { sapling } from "../drift2/props/sapling.js";
+import { toolbox } from "../drift2/props/toolbox.js";
 import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
@@ -41,6 +43,8 @@ const THINGS = {
   chime: { name: "風鈴", make: chime },
   lamppost: { name: "燈柱", make: lamppost },
   fence: { name: "圍欄", make: fence },
+  bottle: { name: "漂流瓶", make: bottle, lift: 0.9 },
+  toolbox: { name: "舊工具箱", make: toolbox, lift: 0.9 },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
