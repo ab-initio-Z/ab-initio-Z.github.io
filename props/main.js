@@ -26,6 +26,7 @@ import { createFinale } from "../drift2/finale.js";
 import { TREE, createHome } from "../drift2/home.js";
 import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
+import { createKun } from "../drift2/kun.js";
 import { createMist } from "../drift2/mist.js";
 import { createSound } from "../drift2/sound.js";
 import { createSky, setSkyScale, setTime } from "../drift2/sky.js";
@@ -36,7 +37,7 @@ import { FACTIONS, settlement, settlementReady } from "../drift2/settlement.js";
 const $ = (id) => document.getElementById(id);
 const sound = createSound();
 
-// make 回傳模型；amount 是滑桿：[名稱, 一開始的值, 拉動時做什麼]；act 是按鈕：[名稱, 按下時做什麼]
+// make 回傳模型；amount 是滑桿：[名稱, 一開始的值, 拉動時做什麼]；more 是更多滑桿，寫法一樣；act 是按鈕：[名稱, 按下時做什麼]
 const THINGS = {
   chest: { name: "生鏽資源箱", make: chest, amount: ["打開多少", 0, (thing, k) => thing.open(k)] },
   alchemy: { name: "初級煉金台", make: alchemy, amount: ["運轉多快", 0, (thing, k) => thing.work(k)] },
@@ -63,6 +64,8 @@ const THINGS = {
   planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
   rain: { name: "天氣：光雨", make: rainScene, wide: true, amount: ["天氣走到哪裡", 0.4, (thing, k) => thing.to(k)], act: ["從頭播放（快 4 倍）", (thing) => thing.play()] },
+  kun: { name: "鯤（全長 180 公尺）", make: kunScene, wide: true, amount: ["游多快", 0.4, (thing, k) => (thing.pace = k * 20)], act: ["叫一聲", () => sound.play("kunCall")],
+    more: [["往哪邊彎（中間是直的）", 0.5, (thing, k) => (thing.turn = k * 2 - 1)], ["光點多亮", 1, (thing, k) => (thing.glow = k)], ["離多近（低頻的聲音）", 0, (thing, k) => sound.mood({ kun: k })]] },
   finale: { name: "結尾：樹頂的光環", make: finaleScene, wide: true, act: ["播放", (thing) => { thing.play(); sound.play("finale"); }] },
 };
 
@@ -161,6 +164,24 @@ function finaleScene() {
       finale.update(dt, t);
       mist.away = finale.opened;
       mist.update(dt, { home: middle, radius: 35 });
+    },
+  };
+}
+
+// 鯤：旁邊放漂浮物，比出牠有多大
+function kunScene() {
+  const group = new THREE.Group(), kun = createKun(), home = createHome();
+  home.group.position.set(-46, 24, 40).sub(TREE);
+  home.group.traverse((o) => { o.userData.ground = true; }); // 三角形只算鯤的
+  group.add(kun.group, home.group);
+  let last = null;
+  return {
+    group, pace: 8, turn: 0, glow: 1,
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1);
+      last = t;
+      home.update(t, dt, 0, 0);
+      kun.update(dt, t, this);
     },
   };
 }
@@ -285,7 +306,10 @@ for (const [key, { name: text }] of Object.entries(THINGS)) $("model").add(new O
 const narrow = () => THREE.MathUtils.clamp(1.1 / camera.aspect, 1, 2.4); // 畫面窄的時候站遠一點
 function aim() {
   const { wide } = THINGS[name];
-  if (name === "finale" || name === "rain") { // 從船頭往船尾看，樹、光環和後面的黑霧都在畫面裡
+  if (name === "kun") {
+    controls.target.set(0, 2, 0);
+    camera.position.set(-190, 62, 130).multiplyScalar(narrow());
+  } else if (name === "finale" || name === "rain") { // 從船頭往船尾看，樹、光環和後面的黑霧都在畫面裡
     controls.target.set(0, 4.2, 0);
     camera.position.set(-7, 5.5, -17).multiplyScalar(narrow());
   } else if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
@@ -324,6 +348,16 @@ function load() {
     $("amount").value = amount[1];
     slide();
   }
+  $("more").replaceChildren(...(THINGS[name].more ?? []).flatMap(([text, value, set], i) => {
+    const label = document.createElement("label"), shown = document.createElement("output"), input = document.createElement("input");
+    const change = () => { shown.textContent = `${Math.round(input.value * 100)}%`; set(thing, Number(input.value)); };
+    Object.assign(input, { id: `more${i}`, type: "range", min: 0, max: 1, step: 0.01, value });
+    label.htmlFor = input.id;
+    label.append(text, " ", shown);
+    input.addEventListener("input", () => { sound.start(); change(); });
+    change();
+    return [label, input];
+  }));
   $("act").hidden = !act;
   if (act) $("act").textContent = act[0];
   sound.mood({ danger: 0, dark: 0 });
@@ -345,7 +379,7 @@ function look() {
   stars.visible = dark && name !== "rain"; // 光雨有遊戲裡的整片天空
   scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
   fill.intensity = dark ? 0.75 : 2;
-  traveler.group.visible = wide || name === "hook" || $("person").checked;
+  traveler.group.visible = name !== "kun" && (wide || name === "hook" || $("person").checked);
   traveler.group.position.set(name === "finale" || name === "rain" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
 }
 function count() {
@@ -376,7 +410,7 @@ $("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](th
 $("person").addEventListener("change", () => { look(); aim(); });
 $("space").addEventListener("change", look);
 
-const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", finale: "結尾" };
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", kunCall: "鯤的長鳴", finale: "結尾" };
 for (const key of sound.names) {
   const b = document.createElement("button");
   b.type = "button";

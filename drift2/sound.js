@@ -2,7 +2,7 @@
 //   const sound = createSound();
 //   sound.start();                    第一次點擊時呼叫，瀏覽器才准出聲。重複呼叫沒關係
 //   sound.play("hook");               名稱見 EFFECTS，沒有的名稱會略過
-//   sound.mood({ danger, dark, rain }); 每一格都可以呼叫，0 到 1。danger 是氧氣快用完，dark 是極暗區域，rain 是光雨有多大
+//   sound.mood({ danger, dark, rain, kun }); 每一格都可以呼叫，0 到 1。danger 是氧氣快用完，dark 是極暗區域，rain 是光雨有多大，kun 是鯤離得多近
 //   sound.muted = true;
 const MUSIC = 0.34, EFFECT = 0.5;
 const BAR = 9.6; // 一個和弦幾秒
@@ -13,8 +13,8 @@ const CHORDS = [[38, 57, 62, 66, 69], [35, 54, 62, 66, 69], [31, 55, 59, 62, 69]
 const TUNE = [74, 76, 78, 81, 83, 86, 88];
 
 export function createSound() {
-  let ctx = null, master, music, effects, echo, tone, low, lowGain, rainGain, muted = false, timer = null, next = 0, bar = 0;
-  const now = { danger: 0, dark: 0, rain: 0 };
+  let ctx = null, master, music, effects, echo, tone, low, lowGain, rainGain, kunGain, muted = false, timer = null, next = 0, bar = 0;
+  const now = { danger: 0, dark: 0, rain: 0, kun: 0 };
 
   // 一段會自己衰減的回聲，讓聲音像在很大的地方
   function space(seconds) {
@@ -82,6 +82,13 @@ export function createSound() {
     catch(t) { noise(t, 0.3, 0.16, 2600, 700, 1.6); [81, 78, 74, 69].forEach((p, i) => bell(p, t + 0.05 + i * 0.06, 0.15, 1.4)); }, // 動物包進琥珀，音往下收
     melt(t) { note(50, t, 1.4, 0.12, { type: "triangle", attack: 0.4, slide: 7 }); [69, 74, 78, 81].forEach((p, i) => bell(p, t + 0.25 + i * 0.22, 0.14, 1.8)); }, // 琥珀化開，音慢慢往上
     pet(t) { for (const [d, p] of [[0, 76], [0.13, 81], [0.3, 79]]) note(p, t + d, 0.16, 0.16, { type: "triangle", attack: 0.02, slide: 3 }); bell(86, t + 0.42, 0.08, 0.9); }, // 摸動物，牠開心地叫
+    kunCall(t) { // 鯤的長鳴：先往上揚，再慢慢沉下去。高的那幾個音讓手機喇叭也聽得到
+      for (const [p, loud, detune] of [[38, 0.26, 0], [50, 0.2, 4], [57, 0.1, -5], [62, 0.07, 3], [69, 0.025, -4]]) {
+        note(p - 3, t, 1.9, loud * 0.8, { attack: 1.1, slide: 4, detune });
+        note(p + 1, t + 1.5, 4.2, loud, { attack: 0.7, slide: -6, detune });
+      }
+      noise(t + 0.4, 4.6, 0.05, 420, 130, 2);
+    },
     finale(t) { // 結尾：和 finale.js 的時間對齊。十顆符文各一個音，光環連起來是長和弦，光推開時最亮
       [57, 62, 64, 66, 69, 74, 76, 78, 81, 86].forEach((p, i) => bell(p, t + 1.6 + i * 0.34, 0.13, 3));
       [38, 50, 57, 62, 66].forEach((p) => note(p, t + 6.4, 6.4, 0.1, { type: "triangle", attack: 2.2 }));
@@ -166,6 +173,15 @@ export function createSound() {
       soft.Q.value = 0.5;
       fall.connect(soft).connect(rainGain);
       fall.start();
+      kunGain = gain(0, master); // 鯤經過時的低頻：兩個很近的低音，疊出慢慢的起伏
+      kunGain.connect(gain(0.3, echo));
+      for (const [p, detune, loud] of [[26, 0, 1], [26, 9, 1], [38, -4, 0.45], [45, 5, 0.16]]) {
+        const o = ctx.createOscillator();
+        o.frequency.value = hz(p);
+        o.detune.value = detune;
+        o.connect(gain(loud, kunGain));
+        o.start();
+      }
       next = ctx.currentTime + 0.2;
       timer = setInterval(schedule, 250);
       document.addEventListener("visibilitychange", quiet);
@@ -174,14 +190,15 @@ export function createSound() {
     play(name) {
       if (ctx?.state === "running" && !muted && Object.hasOwn(EFFECTS, name)) EFFECTS[name](ctx.currentTime + 0.01);
     },
-    mood({ danger = 0, dark = 0, rain = 0 }) {
-      if (!ctx || (Math.abs(danger - now.danger) < 0.01 && Math.abs(dark - now.dark) < 0.01 && Math.abs(rain - now.rain) < 0.01)) return; // 沒變就不用一直設定
-      Object.assign(now, { danger, dark, rain });
+    mood({ danger = 0, dark = 0, rain = 0, kun = 0 }) {
+      if (!ctx || (Math.abs(danger - now.danger) < 0.01 && Math.abs(dark - now.dark) < 0.01 && Math.abs(rain - now.rain) < 0.01 && Math.abs(kun - now.kun) < 0.01)) return; // 沒變就不用一直設定
+      Object.assign(now, { danger, dark, rain, kun });
       const t = ctx.currentTime;
       tone.frequency.setTargetAtTime(2600 * (1 - 0.6 * dark) * (1 - 0.78 * danger), t, 0.6);
       lowGain.gain.setTargetAtTime(0.32 * danger ** 1.5 + 0.05 * dark, t, 0.8);
       rainGain.gain.setTargetAtTime(0.022 * rain, t, 1);
-      music.gain.setTargetAtTime(MUSIC * (1 - 0.3 * rain), t, 1.5); // 下雨時音樂輕一點
+      music.gain.setTargetAtTime(MUSIC * (1 - 0.3 * rain) * (1 - 0.35 * kun), t, 1.5); // 下雨和鯤靠近時音樂輕一點
+      kunGain.gain.setTargetAtTime(0.13 * kun ** 1.4, t, 1.2);
     },
     stop() {
       if (!ctx) return;
