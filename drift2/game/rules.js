@@ -1,18 +1,21 @@
 // 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
 // 所有時間的單位是秒，長度是公尺
 import { ANIMALS, animalOn } from "./animals.js";
+import { dice } from "./dice.js";
+import { catchOf } from "./fish.js";
 import { ACROSS, SIDES, held, mirror, nextTo, wallAt } from "./house.js";
-import { DRIFTING, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
+import { DRIFTING, GROW, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
 import { RECORDS } from "./story.js";
 
 export const RULES = {
   amberEvery: 80,   // 樹多久結一顆琥珀
   amberMost: 3,     // 樹上最多同時掛幾顆，滿了就先不長
   amberStart: 1,    // 醒來時樹上已經有幾顆
-  twigMost: 5,      // 採一顆琥珀，最多一起拿到幾根枝條。主樹一根，每多一棵樹多一根
+  twigMost: 8,      // 採一顆琥珀，最多一起拿到幾根枝條。主樹一根，每多一棵樹多一根，長大的再多一根
   iceBoost: 40,     // 餵一塊冰，少等幾秒
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
+  airPerGrown: 3,   // 一棵樹苗長大，範圍再大多少
   airPerRune: 2,    // 每找到一個符文，範圍大多少
   air: 25,          // 離開範圍可以撐多久。拿遠處的箱子，來回大約有 11 到 16 秒在範圍外（島嶼預覽頁量得到）
   airPerSaplingTime: 5, // 每多一棵樹，多撐多久。樹主要是加大範圍，想撐久一點靠氧氣瓶
@@ -25,11 +28,12 @@ export const RULES = {
   mealPace: 1.25,   // 吃了以後，走路是平常的幾倍快
   catchFirst: 1,    // 抓第一隻動物要幾顆琥珀，之後每多一隻貴一顆
   catchMost: 5,     // 最貴幾顆
+  bowlMost: 3,      // 一個玻璃缸最多養幾隻星魚
   petsOut: 6,       // 甲板上最多同時幾隻，其他的留在琥珀裡
   rainAmber: 2,     // 下光雨時，琥珀長得是平常的幾倍快
   rainWets: 0.5,    // 光雨下到幾成時，作物會自己澆到水
 };
-export { SIDES, nextTo };
+export { SIDES, dice, nextTo };
 
 const VERSION = 1;
 
@@ -40,8 +44,9 @@ const fresh = () => ({
   amber: { ripe: RULES.amberStart, wait: RULES.amberEvery },
   air: RULES.air,
   saplings: [],          // 種在哪一格
+  grown: [],             // 哪幾格的樹苗長大了
   plates: [],            // 鋪在哪一格
-  deco: [],              // { item, cell }
+  deco: [],              // { item, cell }。玻璃缸多一個 fish：裡面養了哪幾隻
   fences: [],            // 裝在哪一格的哪一邊
   walls: [],             // { edge, item }：裝在哪一邊、是牆還是窗還是門
   roofs: [],             // 蓋在哪一格
@@ -53,19 +58,9 @@ const fresh = () => ({
   read: [],              // 讀過第幾段紀錄（從 0 開始），一段一個符文
   late: {},              // 第十座以後的島：第幾座 → 補上漏讀的第幾段
   pets: [],              // 抓到的動物 { order, kind, at }：第幾座島抓的、哪一種、在哪裡（bag 剛抓到、deck 甲板上、kept 收在琥珀裡）
+  fished: 0,             // 釣到過幾次
   done: {},              // 第一次做到的事
 });
-
-// 固定的亂數：同一座島每次都一樣
-export function dice(text) {
-  let h = 2166136261;
-  for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6d2b79f5 | 0;
-    let t = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((t ^= t >>> 16) >>> 0) / 4294967296;
-  };
-}
 
 // 第 order 座島的石碑是第幾段紀錄。前十座照順序；之後的島補上漏讀的，都讀過了就是 -1
 const recordAt = (state, order) => (!Number.isInteger(order) || order < 0 ? -1 : order < RECORDS.length ? order : state.late[order] ?? RECORDS.findIndex((_, i) => !state.read.includes(i)));
@@ -93,7 +88,7 @@ export function createGame(saved) {
   const game = {
     state, count, has,
     get airMost() { return longest(state); },
-    get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling + state.read.length * RULES.airPerRune; },
+    get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling + state.grown.length * RULES.airPerGrown + state.read.length * RULES.airPerRune; },
 
     // 每一格呼叫一次。breathing：在不在氧氣範圍裡；rain：光雨多大，0 到 1。回傳這段時間發生的事
     tick(dt, breathing, rain = 0) {
@@ -130,7 +125,7 @@ export function createGame(saved) {
       if (!n) return 0;
       state.amber.ripe = 0;
       give("amber", n);
-      give("twig", n * Math.min(1 + state.saplings.length, RULES.twigMost));
+      give("twig", n * Math.min(1 + state.saplings.length + state.grown.length, RULES.twigMost));
       first("amber");
       return n;
     },
@@ -215,6 +210,19 @@ export function createGame(saved) {
       return true;
     },
 
+    // 釣竿：做一支就一直能用。拋竿、等、咬餌在 fish.js
+    canRod: () => !count("rod") && has(RECIPES.rod.needs),
+    landed() { // 釣上來了。回傳釣到什麼
+      const what = catchOf(state.fished++);
+      if (SPECIAL.kinds[what]) {
+        const { name, gives } = SPECIAL.kinds[what];
+        tell("found", { kind: what, name, fished: true });
+        for (const [item, n] of Object.entries(gives)) give(item, n);
+      } else give(what);
+      first("fish");
+      return what;
+    },
+
     save: () => JSON.stringify(state),
   };
   // 鋪地基和種樹：哪些格子能用由畫面那邊決定，這裡只管材料和重複
@@ -243,7 +251,30 @@ export function createGame(saved) {
   };
   game.decorate = (cell, item) => {
     if (!ITEMS[item]?.deco || !bare(cell) || (ITEMS[item].tall && at(state.roofs, cell)) || !spend(item)) return false;
-    state.deco.push({ item, cell });
+    state.deco.push(item === "bowl" ? { item, cell, fish: [] } : { item, cell });
+    return true;
+  };
+  // 玻璃缸：把背包裡的星魚放進去，先放缸裡還沒有的那一種
+  const bowl = (cell) => state.deco.find((d) => d.cell === cell && d.item === "bowl");
+  const nextFish = (cell) => { const mine = Object.keys(ITEMS).filter((i) => ITEMS[i].fish && count(i)); return mine.find((i) => !bowl(cell).fish.includes(i)) ?? mine[0]; };
+  game.canStock = (cell) => !!bowl(cell) && bowl(cell).fish.length < RULES.bowlMost && !!nextFish(cell);
+  game.stock = (cell) => {
+    if (!game.canStock(cell)) return null;
+    const fish = nextFish(cell);
+    take({ [fish]: 1 });
+    bowl(cell).fish.push(fish);
+    first("stock");
+    return fish;
+  };
+  // 樹苗長大：玩家決定。上下左右有屋頂就長不開；長大以後，那幾格也不能再蓋屋頂
+  const around = (cell) => Object.keys(SIDES).map((side) => nextTo(cell, side));
+  const shaded = (cell) => around(cell).some((c) => at(state.grown, c));
+  // 不能長大的原因：none 這裡沒有樹苗、grown 已經長大了、roof 旁邊有屋頂、food 養分不夠。可以長大就是 null
+  game.whyNoGrow = (cell) => (!at(state.saplings, cell) ? "none" : at(state.grown, cell) ? "grown" : around(cell).some((c) => at(state.roofs, c)) ? "roof" : has(GROW) ? null : "food");
+  game.grow = (cell) => {
+    if (game.whyNoGrow(cell) || !take(GROW)) return false;
+    state.grown.push(cell);
+    first("grow");
     return true;
   };
   // 農地：種下、用冰澆水、收成。收成後留在原地，再澆水就會再長
@@ -321,9 +352,9 @@ export function createGame(saved) {
     first("wall");
     return true;
   };
-  // 屋頂：旁邊要有牆撐著，樹苗和燈柱上面不能蓋
-  game.canRoof = (cell) => at(state.plates, cell) && !at(state.roofs, cell) && !at(state.saplings, cell) && !state.deco.some((d) => d.cell === cell && ITEMS[d.item].tall) && held(state.walls, [...state.roofs, cell]).includes(cell);
-  // 現在哪裡都不能蓋屋頂的原因：full 都蓋滿了、wall 旁邊沒有牆、tall 有牆的地方種了樹或立了燈柱
+  // 屋頂：旁邊要有牆撐著，樹苗和燈柱上面、長大的樹旁邊不能蓋
+  game.canRoof = (cell) => at(state.plates, cell) && !shaded(cell) && !at(state.roofs, cell) && !at(state.saplings, cell) && !state.deco.some((d) => d.cell === cell && ITEMS[d.item].tall) && held(state.walls, [...state.roofs, cell]).includes(cell);
+  // 現在哪裡都不能蓋屋頂的原因：full 都蓋滿了、wall 旁邊沒有牆、tall 有牆的地方種了樹、立了燈柱，或旁邊是大樹
   game.whyNoRoof = () => {
     const left = state.plates.filter((cell) => !at(state.roofs, cell));
     return !left.length ? "full" : left.some((cell) => held(state.walls, [...state.roofs, cell]).includes(cell)) ? "tall" : "wall";
@@ -344,6 +375,8 @@ export function createGame(saved) {
     else if (what === "roof") item = drop(state.roofs, (cell) => cell === where) && "roof";
     else if (what === "thing") {
       if (crop(where)?.wait === 0) game.harvest(where); // 長好的先收成
+      for (const fish of bowl(where)?.fish ?? []) give(fish);
+      if (drop(state.grown, (cell) => cell === where)) for (const [food, n] of Object.entries(GROW)) give(food, n); // 變回樹苗，養分也還給玩家
       item = drop(state.deco, (d) => d.cell === where)?.item ?? (drop(state.crops, (c) => c.cell === where) && "seed") ?? (drop(state.saplings, (cell) => cell === where) && "sapling");
     }
     if (!item) return null;
@@ -413,11 +446,14 @@ function load(saved) {
   for (const d of Array.isArray(old.deco) ? old.deco : []) if (d && ITEMS[d.item]?.deco && state.plates.includes(d.cell) && !used.has(d.cell)) {
     used.add(d.cell);
     state.deco.push({ item: d.item, cell: d.cell });
+    if (d.item === "bowl") state.deco.at(-1).fish = (Array.isArray(d.fish) ? d.fish : []).filter((f) => Object.hasOwn(ITEMS, f) && ITEMS[f].fish).slice(0, RULES.bowlMost);
   }
   for (const c of Array.isArray(old.crops) ? old.crops : []) if (c && state.plates.includes(c.cell) && !used.has(c.cell)) {
     used.add(c.cell);
     state.crops.push({ cell: c.cell, wait: number(c.wait) ? Math.min(c.wait, RULES.cropTime) : null });
   }
+  state.grown = cells(old.grown).filter((c) => state.saplings.includes(c));
+  if (Number.isInteger(old.fished) && old.fished > 0) state.fished = old.fished;
   if (number(old.meal)) state.meal = Math.min(old.meal, RULES.mealTime);
   if (Array.isArray(old.fences)) state.fences = [...new Set(old.fences.filter((e) => typeof e === "string"))].filter((e) => { const [cell, side] = e.split("/"); return Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !state.plates.includes(nextTo(cell, side)); });
   for (const w of Array.isArray(old.walls) ? old.walls : []) if (w && typeof w.edge === "string" && Object.hasOwn(ITEMS, w.item) && ITEMS[w.item].wall) {
@@ -425,7 +461,7 @@ function load(saved) {
     if (Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !wallAt(state.walls, w.edge)) state.walls.push({ edge: w.edge, item: w.item });
   }
   state.fences = state.fences.filter((edge) => !wallAt(state.walls, edge));
-  state.roofs = held(state.walls, cells(old.roofs).filter((c) => state.plates.includes(c) && !state.saplings.includes(c) && !state.deco.some((d) => d.cell === c && ITEMS[d.item].tall)));
+  state.roofs = held(state.walls, cells(old.roofs).filter((c) => state.plates.includes(c) && !Object.keys(SIDES).some((side) => state.grown.includes(nextTo(c, side))) && !state.saplings.includes(c) && !state.deco.some((d) => d.cell === c && ITEMS[d.item].tall)));
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
   if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];

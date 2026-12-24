@@ -27,6 +27,11 @@ const ICONS = {
   window: ["M2 3h16v15H2zM5 6v4h4V6zM11 6v4h4V6zM5 11.5v3.5h4v-3.5zM11 11.5v3.5h4v-3.5z", "#a8e4ff"],
   door: ["M4 2h12v16H4zM12.6 9a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4z", "#d79a6a"],
   roof: ["M10 2l9 9h-3v1H4v-1H1zM4 13h2v5H4zM14 13h2v5h-2z", "#8fd07a"],
+  rod: ["M3 18L15.5 2l1.2.9L4.4 18.8zM16 3.2h1.2v8H16zM16.6 11a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 1 0 0-3.8zM6.6 12.4a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 1 1 0-3.4z", "#e0c46a"],
+  bowl: ["M5 3h10v2l1.6 2.4a7 7 0 0 1 .4 6L15 17H5l-2-3.6a7 7 0 0 1 .4-6L5 5zM6 9v1.6h8V9z", "#a8e4ff"],
+  fishA: ["M10 1.5l2.200 5 5.800.5-4.400 3.700 1.400 5.800-5-3.100-5 3.100 1.400-5.800L2 7l5.800-.5z", "#7fc4ff"],
+  fishB: ["M10 1.5l2.200 5 5.800.5-4.400 3.700 1.400 5.800-5-3.100-5 3.100 1.400-5.800L2 7l5.800-.5zM10 7.600a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 1 0 0-3.600z", "#ffd36b"],
+  fishC: ["M10 1.5l2.200 5 5.800.5-4.400 3.700 1.400 5.800-5-3.100-5 3.100 1.400-5.800L2 7l5.800-.5zM7.400 8.200h5.200v2H7.400z", "#ff8f9a"],
   undo: ["M8 3L2 8l6 5v-3.4c4-.3 6.5 1 8 4.4C16 9 13 6.2 8 6.2z", "#ff9d8a"],
   fence: ["M3 5l1.2-1.6L5.4 5v12H3zM8.8 5L10 3.4 11.2 5v12H8.8zM14.6 5l1.2-1.6L17 5v12h-2.4zM1 7.5h18v1.7H1zM1 12.5h18v1.7H1z", "#c98f5a"],
   specimen: ["M10 1.5l7 4v9l-7 4-7-4v-9z M10 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6z", "#ffb347"],
@@ -55,9 +60,10 @@ export function createHud(game, { onBuild, onKind, onPick, onPet, toNext, how })
     const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), caught = game.petsAt("bag").length, now = items.map((i) => i + has[i]).join() + caught + !!shownBuild;
     if (now === shownBag) return;
     shownBag = now;
-    const decos = items.filter((i) => ITEMS[i].deco), row = (item, name, n, title = name) => make("li", { title }, icon(item), make("span", { className: "name", textContent: name }), make("b", { textContent: n }));
-    bag.replaceChildren(...items.filter((i) => !ITEMS[i].deco).map((i) => row(i, ITEMS[i].name, has[i])));
+    const decos = items.filter((i) => ITEMS[i].deco), fish = items.filter((i) => ITEMS[i].fish), row = (item, name, n, title = name) => make("li", { title }, icon(item), make("span", { className: "name", textContent: name }), make("b", { textContent: n }));
+    bag.replaceChildren(...items.filter((i) => !ITEMS[i].deco && !ITEMS[i].fish).map((i) => row(i, ITEMS[i].name, has[i])));
     if (decos.length) bag.append(row(decos.length > 1 ? "deco" : decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
+    if (fish.length) bag.append(row(fish[0], fish.length > 1 ? "星魚" : ITEMS[fish[0]].name, fish.reduce((n, i) => n + has[i], 0), fish.map((i) => `${ITEMS[i].name} ${has[i]}`).join("、")));
     if (caught) bag.append(row("specimen", "睡在琥珀裡的動物", caught));
     bag.hidden = !(items.length || caught) || !!shownBuild;
   }

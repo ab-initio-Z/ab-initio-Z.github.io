@@ -5,6 +5,7 @@ import { Build, PALETTE as P, TAU, randomFrom, roughen } from "../drift/models/k
 import { rod, sheet } from "../drift/models/alive.js";
 import { createRaft } from "../drift/models/raft.js";
 import { dry } from "./dry.js";
+import { leafGlow, leavesOn, wind } from "./leaves.js";
 
 export const DECK = 0.45;
 export const TREE = new THREE.Vector3(0, DECK, -3.2);
@@ -120,20 +121,6 @@ const POLES = [[-3.3, -5.35], [3.35, -4.6]];
 
 /* ---------- 發亮的樹 ---------- */
 
-const LEAF = new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide });
-const wind = { value: 0 }, leafGlow = { value: 0.42 };
-LEAF.onBeforeCompile = (shader) => {
-  Object.assign(shader.uniforms, { uTime: wind, uGlow: leafGlow });
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform float uTime;")
-    .replace("#include <project_vertex>", `
-      float turn = instanceMatrix[3].x * 2.1 + instanceMatrix[3].z * 1.7;
-      transformed.x += (position.y + 0.3) * 0.22 * sin(uTime * 1.3 + turn);
-      transformed.z += (position.y + 0.3) * 0.16 * sin(uTime * 0.9 + turn * 1.6);
-      #include <project_vertex>`);
-  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor * vColor * uGlow;");
-};
-
 function tree(b, random) {
   const tips = [], up = new THREE.Vector3(0, 1, 0), bark = { top: 0xc79a68 };
   const grow = (from, dir, length, r, depth) => {
@@ -159,20 +146,7 @@ function tree(b, random) {
     rod(b, at(0.08, 0.95), at(0.45, 0.5), 0.13, 0x7c5a40, { end: 0.1, ...bark });
     rod(b, at(0.45, 0.5), at(0.95, 0.24), 0.1, 0x7c5a40, { end: 0.045, ...bark });
   }
-  // 葉子：金黃色，會發光、會搖
-  const shape = new THREE.OctahedronGeometry(1).scale(0.062, 0.135, 0.018);
-  const each = 46, leaves = new THREE.InstancedMesh(shape, LEAF, tips.length * each), spot = new THREE.Object3D(), color = new THREE.Color(), high = new THREE.Color(0xffe6a8), low = new THREE.Color(0xff9a3d);
-  let n = 0;
-  for (const [tip, wide] of tips) for (let i = 0; i < each; i++) {
-    const a = random() * TAU, h = random() * 2 - 1, r = wide * Math.cbrt(random()), flat = Math.sqrt(1 - h * h);
-    spot.position.set(tip.x + Math.sin(a) * flat * r, tip.y + h * r * 0.72, tip.z + Math.cos(a) * flat * r);
-    spot.rotation.set(random() * 2.4 - 0.4, a, random() * 1.4 - 0.7);
-    spot.scale.setScalar(0.7 + random() * 0.7);
-    spot.updateMatrix();
-    leaves.setMatrixAt(n, spot.matrix);
-    leaves.setColorAt(n++, color.lerpColors(low, high, THREE.MathUtils.clamp((spot.position.y - 3) / 3.2 + (random() - 0.5) * 0.7, 0, 1)));
-  }
-  leaves.frustumCulled = false;
+  const leaves = leavesOn(tips, 46, random, 3, 3.2);
   // 琥珀：樹上分泌出來的，掛在枝頭
   for (let i = 0; i < 16; i++) {
     const [tip] = tips[Math.floor(random() * tips.length)];

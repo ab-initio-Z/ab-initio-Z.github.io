@@ -244,12 +244,22 @@
   </dialog>
   <script>
     // 3D 函式庫載入失敗，或瀏覽器不支援 WebGL 時，不要停在「載入中」
-    window.addEventListener("error", () => {
-      if (!window.drift2) document.getElementById("message").textContent = "場景無法載入，請檢查網路，或換一個瀏覽器試試。";
-    }, true);
-    window.addEventListener("unhandledrejection", () => {
-      if (!window.drift2) document.getElementById("message").textContent = "場景無法載入，請換一個瀏覽器試試。";
-    });
+    // 網站剛更新的那一兩分鐘，偶爾會有檔案拿不到，所以先自己重新整理一次；一分鐘內第二次失敗才顯示說明
+    function failed(text) {
+      if (window.drift2) return;
+      const message = document.getElementById("message");
+      try {
+        if (Date.now() - (Number(sessionStorage.getItem("drift2-retry")) || 0) > 60000) {
+          sessionStorage.setItem("drift2-retry", Date.now());
+          message.textContent = "載入中斷，正在重試…";
+          setTimeout(() => location.reload(), 2000);
+          return;
+        }
+      } catch { /* 瀏覽器不讓網頁記東西時，就不重試 */ }
+      if (message.textContent !== "載入中斷，正在重試…") message.textContent = text;
+    }
+    window.addEventListener("error", () => failed("場景無法載入，請檢查網路，或換一個瀏覽器試試。"), true);
+    window.addEventListener("unhandledrejection", () => failed("場景無法載入，請換一個瀏覽器試試。"));
   </script>
   <script type="module" src="main.js?v=c1b44266"></script>
 </body>

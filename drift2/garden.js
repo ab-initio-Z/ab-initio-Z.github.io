@@ -1,24 +1,27 @@
 // 漂浮物上會改變的東西：樹上的琥珀、鋪出去的地基、種下的樹苗和裝飾，還有靠岸時的跳板
 // 每一格寫成 "欄,列"。欄是中心的 x；列 0 緊接船頭，往前是正的，左舷旁邊是負的
 import * as THREE from "three";
-import { Build, PALETTE as P, roughen } from "../drift/models/kit.js";
+import { Build, PALETTE as P, randomFrom, roughen } from "../drift/models/kit.js";
 import { dry } from "./dry.js";
 import { ITEMS } from "./game/items.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
 import { createHouse } from "./house.js";
 import { amber } from "./props/amber.js";
+import { bigtree } from "./props/bigtree.js";
 import { cherry } from "./props/cherry.js";
 import { chime } from "./props/chime.js";
 import { crop } from "./props/crop.js";
 import { fence } from "./props/fence.js";
+import { fishbowl } from "./props/fishing.js";
 import { lamppost } from "./props/lamppost.js";
 import { lantern } from "./props/lantern.js";
 import { radio } from "./props/radio.js";
 import { rug } from "./props/rug.js";
+import { FISH } from "./game/fish.js";
 import { RULES, SIDES } from "./game/rules.js";
 import { sapling } from "./props/sapling.js";
 
-const MODELS = { sapling, seed: crop, lantern, radio, cherry, rug, chime, lamppost };
+const MODELS = { sapling, bigtree, seed: crop, lantern, radio, cherry, rug, chime, lamppost, bowl: fishbowl };
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
 const FRONT = [-7, -5, -3, -1, 1], LEFT = [-7, -5], ROWS = 5, BACK = -8; // 右邊要靠岸，所以不往右鋪
 const ROOTS = ["-1,0", "1,0"]; // 直接接著船頭的兩格
@@ -101,13 +104,21 @@ export function createGarden(home, game) {
   }
   function put(cell, item, born) {
     if (!ALL.includes(cell) || things.has(cell)) return;
-    const thing = MODELS[item](), at = middleOf(cell);
+    const big = item === "sapling" && state.grown.includes(cell), thing = big ? MODELS.bigtree(randomFrom(cell.split(",").reduce((n, c) => n * 31 + +c, 97) >>> 0)) : MODELS[item](), at = middleOf(cell);
+    if (item === "bowl") thing.tank = state.deco.find((d) => d.cell === cell);
     if (item === "seed") thing.plot = state.crops.find((c) => c.cell === cell);
     thing.group.position.copy(at);
     group.add(thing.group);
     const block = item !== "rug" && item !== "seed" ? { x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 } : null;
     if (block) home.walls.push(block);
-    things.set(cell, { ...thing, item, block, size: born ? 0 : 1 });
+    things.set(cell, { ...thing, item, block, big, size: born ? 0 : 1 });
+  }
+  function drop(cell) {
+    const thing = things.get(cell);
+    group.remove(thing.group);
+    thing.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else o.geometry?.dispose(); }); // 葉子的形狀是共用的
+    if (thing.block) home.walls.splice(home.walls.indexOf(thing.block), 1);
+    things.delete(cell);
   }
   // 圍欄：照規則那邊的清單，多的裝上、少的拆掉
   const rails = new Map();
@@ -167,7 +178,7 @@ export function createGarden(home, game) {
     for (const { edge, item, mid, along } of house.walls.values()) list.push({ what: "wall", where: edge, item, at: [mid.x, DECK + 1.2, mid.z], size: along === "x" ? [2.05, 2.5, 0.4] : [0.4, 2.5, 2.05] });
     for (const edge of rails.keys()) { const { at, turned } = edgeOf(edge, spot); list.push({ what: "fence", where: edge, item: "fence", at: [at.x, DECK + 0.45, at.z], size: turned ? [0.25, 1, 2] : [2, 1, 0.25] }); }
     for (const cell of house.roofs.keys()) { const { x, z } = middleOf(cell, spot); list.push({ what: "roof", where: cell, item: "roof", at: [x, DECK + 2.8, z], size: [2.1, 1, 2.1] }); }
-    for (const [cell, { item }] of things) { const { x, z } = middleOf(cell, spot); list.push({ what: "thing", where: cell, item, at: [x, DECK + 0.5, z], size: item === "rug" ? [1.9, 0.15, 1.9] : [1.2, 1.2, 1.2] }); }
+    for (const [cell, { item, big }] of things) { const { x, z } = middleOf(cell, spot); list.push({ what: "thing", where: cell, item, big, at: [x, DECK + (big ? 1.2 : 0.5), z], size: item === "rug" ? [1.9, 0.15, 1.9] : [1.2, big ? 2.6 : 1.2, 1.2] }); }
     return list;
   }
 
@@ -176,6 +187,12 @@ export function createGarden(home, game) {
   link.frustumCulled = false;
   group.add(link);
   let linked = 9;
+  function connect(cell, high) { // high：光從多高的地方出發
+    const a = middleOf(cell).setY(DECK + high), b = TREE.clone().setY(DECK + 1.4), m = a.clone().lerp(b, 0.5).setY(DECK + 2.6);
+    link.geometry.dispose();
+    link.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 32, 0.05, 6);
+    linked = 0;
+  }
 
   function aimAtBuilt(eye, way) { // 要拆的是離畫面中央最近的那一樣
     const from = home.group.worldToLocal(eye.clone()), to = home.group.worldToLocal(eye.clone().add(way)).sub(from);
@@ -201,12 +218,7 @@ export function createGarden(home, game) {
     // 拆掉一樣東西以後，照規則那邊的清單重新擺
     removed() {
       const used = new Set([...state.saplings, ...[...state.deco, ...state.crops].map((d) => d.cell)]);
-      for (const [cell, thing] of things) if (!used.has(cell)) {
-        group.remove(thing.group);
-        thing.group.traverse((o) => { o.geometry?.dispose(); });
-        if (thing.block) home.walls.splice(home.walls.indexOf(thing.block), 1);
-        things.delete(cell);
-      }
+      for (const cell of [...things.keys()]) if (!used.has(cell)) drop(cell);
       railAll();
       house.sync();
       shelter(state.roofs);
@@ -242,11 +254,13 @@ export function createGarden(home, game) {
       if (ITEMS[item].edge) return railAll(true); // 換成牆的地方，圍欄要拆掉
       if (item === "roof") return shelter(state.roofs);
       put(cell, item, true);
-      if (item !== "sapling") return;
-      const a = middleOf(cell).setY(DECK + 0.5), b = TREE.clone().setY(DECK + 1.4), m = a.clone().lerp(b, 0.5).setY(DECK + 2.6);
-      link.geometry.dispose();
-      link.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 32, 0.05, 6);
-      linked = 0;
+      if (item === "sapling") connect(cell, 0.5);
+    },
+    // 樹苗長大：換成大樹的模型，從樹苗那麼高慢慢長
+    grown(cell) {
+      drop(cell);
+      put(cell, "sapling", true);
+      connect(cell, 1.1);
     },
     // docked：正靠著島
     update(t, dt, docked) {
@@ -275,9 +289,13 @@ export function createGarden(home, game) {
       });
       for (const thing of things.values()) {
         const { plot } = thing, full = !plot ? 1 : plot.wait === null ? 0 : 1 - plot.wait / RULES.cropTime; // 作物照規則那邊的進度長
-        thing.size += (full - thing.size) * k * 0.4;
+        thing.size += (full - thing.size) * k * (thing.big ? 0.22 : 0.4);
         if (Math.abs(full - thing.size) < 0.004) thing.size = full;
         thing.wet?.(plot?.wait !== null);
+        if (thing.tank && thing.shown !== thing.tank.fish.length) { // 放了一隻進去
+          thing.shown = thing.tank.fish.length;
+          thing.show(thing.tank.fish.map((f) => FISH.indexOf(f)));
+        }
         if (thing.grow) thing.grow(thing.size);
         else thing.group.scale.setScalar(Math.max(thing.size, 0.001));
         thing.update(t);

@@ -1,7 +1,8 @@
 // 測試 drift2/game/ 的遊戲規則：node --test tools/test-game.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ITEMS, RECIPES, SPECIAL, TRADES } from "../drift2/game/items.js";
+import { GROW, ITEMS, RECIPES, SPECIAL, TRADES } from "../drift2/game/items.js";
+import { CATCHES, FISH, FISHING, catchOf, createFishing, waitOf } from "../drift2/game/fish.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
 import { PLAN, ROUTE } from "../drift2/game/plan.js";
 import { RAIN, weatherAt } from "../drift2/game/rain.js";
@@ -614,4 +615,127 @@ test("屋子存得起來，壞掉的部分會修好", () => {
 test("模擬：第一間小屋不用等太久", () => {
   const { events } = simulate(1800), done = events.find((e) => e.text === "第一間小屋蓋好了");
   assert.ok(done && done.t > 300 && done.t < 1200, `${done?.t}`);
+});
+
+test("釣竿：材料夠了才能做，只能做一支，沒有釣竿不能拋", () => {
+  const g = createGame(), f = createFishing(g);
+  assert.equal(f.cast(), false);
+  assert.equal(g.canRod(), false);
+  Object.assign(g.state.bag, RECIPES.rod.needs);
+  assert.ok(g.canRod() && g.make("rod"));
+  assert.equal(g.count("twig") + g.count("iron"), 0);
+  Object.assign(g.state.bag, RECIPES.rod.needs);
+  assert.equal(g.canRod(), false, "已經有一支了");
+  assert.ok(f.cast());
+  assert.equal(f.cast(), false, "拋出去了，不能再拋一次");
+});
+const rodded = () => { const g = createGame(); g.state.bag.rod = 1; return [g, createFishing(g)]; };
+const until = (f, what, most = 60) => { for (let t = 0; t < most; t += 0.05) if (f.tick(0.05) === what) return t; assert.fail("沒等到 " + what); };
+test("釣魚：5 到 15 秒咬餌，及時拉就釣到一樣，還沒咬餌就拉只是收竿", () => {
+  const [g, f] = rodded();
+  f.cast();
+  until(f, "land", 2);
+  const t = until(f, "bite", 16);
+  assert.ok(t >= FISHING.wait[0] - 0.1 && t <= FISHING.wait[1] + 0.1);
+  const before = Object.values(g.state.bag).reduce((a, b) => a + b);
+  assert.ok(f.pull());
+  assert.equal(f.state, "idle");
+  assert.ok(Object.values(g.state.bag).reduce((a, b) => a + b) > before);
+  assert.equal(g.state.fished, 1);
+  f.cast();
+  until(f, "land", 2);
+  assert.equal(f.pull(), null);
+  assert.equal(g.state.fished, 1);
+});
+test("釣魚：沒拉到不扣東西，不用重拋，下一次給久一點，釣到就恢復", () => {
+  const [g, f] = rodded(), bag = JSON.stringify(g.state.bag);
+  f.cast();
+  for (let i = 0; i < 6; i++) {
+    until(f, "bite");
+    assert.equal(f.left, Math.min(FISHING.most, FISHING.bite + i * FISHING.more));
+    until(f, "slip", 6);
+  }
+  assert.equal(JSON.stringify(g.state.bag), bag);
+  until(f, "bite");
+  assert.ok(f.pull());
+  assert.equal(f.window, FISHING.bite);
+});
+test("釣魚：第二次一定是星魚，比例照設定，三種都有，比勾索慢", () => {
+  assert.ok(FISH.includes(catchOf(FISHING.lucky)));
+  const got = {}, many = 6000;
+  let time = 0;
+  for (let n = 10; n < 10 + many; n++) { const c = catchOf(n); got[c] = (got[c] ?? 0) + 1; time += waitOf(n) + FISHING.fly + 2; }
+  const all = CATCHES.reduce((n, c) => n + c.weight, 0);
+  for (const { what, weight } of CATCHES) {
+    const n = what === "fish" ? FISH.reduce((a, k) => a + got[k], 0) : got[what];
+    assert.ok(Math.abs(n / many - weight / all) < 0.02, what + " " + n / many);
+  }
+  for (const kind of FISH) assert.ok(got[kind] > many * 0.03 && ITEMS[kind].fish);
+  assert.ok(many / time < 0.5 * 2.2 / 10, "每秒拿到的數量不到勾索的一半");
+});
+test("漂流瓶：釣到的和勾到的裡面一樣", () => {
+  const g = createGame();
+  let n = 2;
+  while (catchOf(n) !== "bottle") n++;
+  g.state.fished = n;
+  assert.equal(g.landed(), "bottle");
+  assert.equal(g.count("seed"), SPECIAL.kinds.bottle.gives.seed);
+  assert.ok(g.flush().some((e) => e.type === "found" && e.fished));
+});
+test("玻璃缸：最多三隻，先放沒有的那一種，拆掉時全部還給玩家，存檔記得", () => {
+  const g = lot("-1,0", "1,0");
+  Object.assign(g.state.bag, RECIPES.bowl.needs);
+  assert.equal(g.canStock("-1,0"), false);
+  assert.ok(g.decorate("-1,0", "bowl"));
+  assert.equal(g.stock("-1,0"), null, "沒有魚");
+  Object.assign(g.state.bag, { fishA: 3, fishC: 1 });
+  assert.equal(g.stock("-1,0"), "fishA");
+  assert.equal(g.stock("-1,0"), "fishC");
+  assert.equal(g.stock("-1,0"), "fishA");
+  assert.equal(g.stock("-1,0"), null, "滿了");
+  const again = createGame(g.save());
+  assert.deepEqual(again.state.deco, [{ item: "bowl", cell: "-1,0", fish: ["fishA", "fishC", "fishA"] }]);
+  assert.equal(again.takeDown("thing", "-1,0").item, "bowl");
+  assert.deepEqual([again.count("fishA"), again.count("fishC"), again.count("bowl")], [3, 1, 1]);
+  const bad = JSON.parse(g.save());
+  bad.deco[0].fish = ["stone", "fishB", 3, "fishA", "fishA", "fishA"];
+  assert.deepEqual(createGame(bad).state.deco[0].fish, ["fishB", "fishA", "fishA"]);
+});
+test("樹苗長大：玩家決定，要養分，範圍變大，枝條多一根，拆掉時養分也還", () => {
+  const g = lot("-1,0", "1,0");
+  assert.equal(g.whyNoGrow("-1,0"), "none");
+  g.state.bag.sapling = 1;
+  g.plant("-1,0");
+  assert.equal(g.whyNoGrow("-1,0"), "food");
+  assert.equal(g.grow("-1,0"), false);
+  Object.assign(g.state.bag, GROW);
+  const { airRadius } = g;
+  assert.ok(g.grow("-1,0"));
+  assert.equal(g.airRadius, airRadius + RULES.airPerGrown);
+  assert.equal(g.whyNoGrow("-1,0"), "grown");
+  g.state.amber.ripe = 1;
+  g.pick();
+  assert.equal(g.count("twig"), 3);
+  assert.deepEqual(createGame(g.save()).state.grown, ["-1,0"]);
+  assert.equal(g.takeDown("thing", "-1,0").item, "sapling");
+  assert.deepEqual([g.count("fruit"), g.count("ice"), g.state.grown.length], [GROW.fruit, GROW.ice, 0]);
+  assert.equal(g.airRadius, airRadius - RULES.airPerSapling);
+});
+test("樹苗長大：旁邊有屋頂長不開；長大以後，上下左右不能蓋屋頂，斜的可以", () => {
+  const g = lot("-1,0", "1,0", "-1,1", "1,1");
+  Object.assign(g.state.bag, { sapling: 1, wall: 9, roof: 9, fruit: 9, ice: 9 });
+  g.plant("-1,0");
+  g.wall("1,0/r", "wall");
+  g.wall("1,1/r", "wall");
+  assert.ok(g.roof("1,0"));
+  assert.equal(g.whyNoGrow("-1,0"), "roof");
+  g.takeDown("roof", "1,0");
+  assert.ok(g.grow("-1,0"));
+  assert.equal(g.canRoof("1,0"), false);
+  assert.ok(g.canRoof("1,1"), "斜的可以");
+  g.roof("1,1");
+  assert.equal(g.whyNoRoof(), "tall");
+  const bad = JSON.parse(g.save());
+  bad.roofs.push("1,0");
+  assert.deepEqual(createGame(bad).state.roofs, ["1,1"], "存檔裡不能有壓到大樹的屋頂");
 });

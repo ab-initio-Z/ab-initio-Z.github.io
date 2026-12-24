@@ -21,6 +21,11 @@ export const ITEMS = {
   window:  { name: "有窗的牆", from: "用石塊、枝條和冰拼成", edge: true, wall: true },
   door:    { name: "門",       from: "用枝條和鐵鎳拼成", edge: true, wall: true },
   roof:    { name: "屋頂",     from: "用枝條拼成" }, // 蓋在格子上面，不佔格子
+  rod:     { name: "釣竿",     from: "在甲板邊用枝條和鐵鎳做" }, // 做一支就一直能用
+  bowl:    { name: "玻璃缸",   from: "用冰和鐵鎳拼成", deco: true }, // 養星魚，一缸最多 RULES.bowlMost 隻
+  fishA:   { name: "藍星魚",   from: "釣竿", fish: true },
+  fishB:   { name: "金星魚",   from: "釣竿", fish: true },
+  fishC:   { name: "紅星魚",   from: "釣竿", fish: true },
 };
 
 // 煉金台付帳時的說法
@@ -51,7 +56,12 @@ export const RECIPES = {
   window:   { needs: { stone: 2, twig: 2, ice: 1 }, makes: 1 }, // 冰當玻璃
   door:     { needs: { twig: 3, iron: 1 }, makes: 1 },
   roof:     { needs: { twig: 3 }, makes: 1 },
+  bowl:     { needs: { ice: 3, iron: 1 }, makes: 1 },
+  rod:      { needs: { twig: 4, iron: 1 }, makes: 1 }, // 只能做一支
 };
+
+// 讓一棵樹苗長大，要餵的養分
+export const GROW = { fruit: 3, ice: 2 };
 
 // 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格，after 是做過那件事才會出現
 export const TRADES = {

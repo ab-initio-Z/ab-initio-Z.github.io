@@ -86,6 +86,8 @@ export function simulate(seconds, habits = HABITS) {
     if (!spare && game.canPlace("plate")) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
     const part = HUT[state.walls.length + state.roofs.length];
     if (part && state.plates.includes("1,2") && game[part[0]](...part.slice(1))) { act(t, "build", 3, state.roofs.length === 2 ? "第一間小屋蓋好了" : `小屋：裝上${ITEMS[part[2] ?? "roof"].name}`); return true; }
+    const young = state.roofs.length === 2 && state.saplings.find((c) => !game.whyNoGrow(c));
+    if (young && game.grow(young)) { act(t, "grow", 3, `讓樹苗長成大樹，氧氣範圍變成 ${game.airRadius} 公尺`); return true; }
     return false;
   }
   return { events, samples, hooked, state };
