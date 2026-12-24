@@ -42,6 +42,7 @@ export const SURFACE_GLSL = /* glsl */ `
 
   // 表面高低，單位公尺
   float surfaceHeight(int kind, vec3 g, float w) {
+    if (kind == 11) return 0.0;
     float h = 0.0;
     if (kind == 1) { // 木頭：順著長邊的纖維，加上幾道裂縫
       float bend = sNoise(vec3(g.x * 2.0, g.y * 0.9, g.z * 2.0)) * 2.2;
@@ -73,6 +74,10 @@ export const SURFACE_GLSL = /* glsl */ `
   void surfaceLook(int kind, vec3 g, float w, inout vec3 color, out float rough, out float metal) {
     rough = 0.7;
     metal = 0.0;
+    if (kind == 11) { // 顏色已經畫在模型上，不用再算紋路
+      rough = 0.85;
+      return;
+    }
     float big = sNoise(g * 1.1 + 3.0);
     if (kind == 1) {
       float bend = sNoise(vec3(g.x * 2.0, g.y * 0.9, g.z * 2.0)) * 2.2;
@@ -116,7 +121,7 @@ export const SURFACE_GLSL = /* glsl */ `
       color = mix(color, vec3(0.26, 0.10, 0.045), rust * 0.8);
       metal = 0.85 * (1.0 - rust);
       rough = mix(0.36, 0.9, rust);
-    } else if (kind == 11) rough = 0.85; // 顏色已經畫在模型上
+    }
   }
 
   // 靠近水線的地方是濕的：比較深、比較亮滑

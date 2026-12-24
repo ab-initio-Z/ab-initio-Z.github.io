@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>模型預覽</title>
-  <script src="../../fresh.js?v=ab9814a2" async></script>
+  <script src="../../fresh.js?v=3677b654" async></script>
   <style>
     body { margin: 0; overflow: hidden; background: #123c50; color: #fff; font: 16px/1.5 system-ui, "Microsoft JhengHei", sans-serif; }
     canvas { display: block; }
@@ -17,29 +17,31 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../blackhole.js": "../blackhole.js?v=ab9814a2",
-        "../main.js": "../main.js?v=ab9814a2",
-        "./alive.js": "./alive.js?v=ab9814a2",
-        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=ab9814a2",
-        "./asteroid-v6.js": "./asteroid-v6.js?v=ab9814a2",
-        "./asteroid.js": "./asteroid.js?v=ab9814a2",
-        "./belt.js": "./belt.js?v=ab9814a2",
-        "./creatures.js": "./creatures.js?v=ab9814a2",
-        "./debris.js": "./debris.js?v=ab9814a2",
-        "./island.js": "./island.js?v=ab9814a2",
-        "./kit.js": "./kit.js?v=ab9814a2",
-        "./raft.js": "./raft.js?v=ab9814a2",
-        "./reef.js": "./reef.js?v=ab9814a2",
-        "./ruin.js": "./ruin.js?v=ab9814a2",
-        "./surface.js": "./surface.js?v=ab9814a2",
-        "./traveler.js": "./traveler.js?v=ab9814a2",
-        "../observer.js": "../observer.js?v=ab9814a2",
-        "../post.js": "../post.js?v=ab9814a2",
-        "../raytrace.js": "../raytrace.js?v=ab9814a2",
-        "../shadow.js": "../shadow.js?v=ab9814a2",
-        "../sky.js": "../sky.js?v=ab9814a2",
-        "../things.js": "../things.js?v=ab9814a2",
-        "../zones.js": "../zones.js?v=ab9814a2"
+        "../blackhole.js": "../blackhole.js?v=3677b654",
+        "../main.js": "../main.js?v=3677b654",
+        "./alive.js": "./alive.js?v=3677b654",
+        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=3677b654",
+        "./asteroid-v6.js": "./asteroid-v6.js?v=3677b654",
+        "./asteroid.js": "./asteroid.js?v=3677b654",
+        "./belt.js": "./belt.js?v=3677b654",
+        "./creatures.js": "./creatures.js?v=3677b654",
+        "./debris.js": "./debris.js?v=3677b654",
+        "./gothic-ruin-data.js": "./gothic-ruin-data.js?v=3677b654",
+        "./gothic-ruin.js": "./gothic-ruin.js?v=3677b654",
+        "./island.js": "./island.js?v=3677b654",
+        "./kit.js": "./kit.js?v=3677b654",
+        "./raft.js": "./raft.js?v=3677b654",
+        "./reef.js": "./reef.js?v=3677b654",
+        "./ruin.js": "./ruin.js?v=3677b654",
+        "./surface.js": "./surface.js?v=3677b654",
+        "./traveler.js": "./traveler.js?v=3677b654",
+        "../observer.js": "../observer.js?v=3677b654",
+        "../post.js": "../post.js?v=3677b654",
+        "../raytrace.js": "../raytrace.js?v=3677b654",
+        "../shadow.js": "../shadow.js?v=3677b654",
+        "../sky.js": "../sky.js?v=3677b654",
+        "../things.js": "../things.js?v=3677b654",
+        "../zones.js": "../zones.js?v=3677b654"
       }
     }
   </script>
@@ -60,6 +62,7 @@
       raft: ["raft.js", "createRaft"], island: ["island.js", "island"], reef: ["reef.js", "reef"],
       ruin: ["ruin.js", "ruin"], debris: ["debris.js", "debris"], creatures: ["creatures.js", "school"],
       traveler: ["traveler.js", "createTraveler"], asteroid: ["asteroid.js", "asteroid"], asteroidV6: ["asteroid-v6.js", "asteroidV6"],
+      gothicRuin: ["gothic-ruin.js", "gothicRuin"],
     };
     const $ = (id) => document.getElementById(id);
     const query = new URLSearchParams(location.search);
@@ -96,7 +99,9 @@
       history.replaceState(null, "", `?m=${name}&seed=${seed}`);
       try {
         const [file, fn] = MODELS[name];
-        const made = (await import(`./${file}`))[fn](randomFrom(seed), time);
+        const model = await import(`./${file}`);
+        await model.gothicRuinReady; // 要先下載的模型
+        const made = model[fn](randomFrom(seed), time);
         thing = made.group ? made : { group: made };
         scene.add(thing.group);
         thing.update?.(0);

@@ -3,11 +3,10 @@ import * as THREE from "three";
 import { PALETTE } from "./models/kit.js";
 import { createRaft } from "./models/raft.js";
 import { createTraveler } from "./models/traveler.js";
-import { reef } from "./models/reef.js";
-import { debris } from "./models/debris.js";
 import { belt } from "./models/belt.js";
+import { gothicRuin } from "./models/gothic-ruin.js";
 
-export const MAKERS = { reef, debris, belt };
+export const MAKERS = { belt, monument: gothicRuin };
 
 export function createBoat() {
   const raft = createRaft();

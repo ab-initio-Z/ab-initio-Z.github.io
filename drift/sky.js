@@ -86,6 +86,11 @@ export const SKY = /* glsl */ `
     return mix(vec3(1.0, 0.10, 0.16), vec3(1.0, 0.28, 0.42), (c - 0.74) / 0.26);
   }
 
+  // 水裡的星星不要紫色，那一段換成藍色
+  vec3 waterTint(float c) {
+    return c < 0.42 || c > 0.74 ? starTint(c) : mix(vec3(0.16, 0.42, 1.0), vec3(0.42, 0.70, 1.0), (c - 0.42) / 0.32);
+  }
+
   // 少數比較大的星，外圍有一圈光
   vec3 bigStars(vec3 rd) {
     vec3 p = rd * 17.0, id = floor(p);
@@ -156,7 +161,7 @@ export const SKY = /* glsl */ `
     float d = length(f - at);
     float breathe = 0.6 + 0.4 * sin(uTime * 0.7 + h * 300.0);
     float c = hash(id + 41.0);
-    vec3 tint = starTint(c);
+    vec3 tint = waterTint(c);
     return tint * breathe * (smoothstep(0.09, 0.0, d) * 1.2 + 0.16 * exp(-d * 13.0));
   }
 
@@ -176,7 +181,7 @@ export const SKY = /* glsl */ `
     vec2 at = 0.3 + 0.4 * vec2(hash(id + 13.0), hash(id + 29.0));
     float d = length(q - id - at), size = pow(hash(id + 53.0), 4.0);
     float breathe = 0.85 + 0.15 * sin(uTime * 0.4 + h * 700.0);
-    return starTint(hash(id + 71.0)) * breathe * (0.5 + 2.2 * size) * (smoothstep(0.05 + 0.07 * size, 0.0, d) * 1.6 + 0.12 * exp(-d * 12.0) * smoothstep(0.3, 0.15, d));
+    return waterTint(hash(id + 71.0)) * breathe * (0.5 + 2.2 * size) * (smoothstep(0.05 + 0.07 * size, 0.0, d) * 1.6 + 0.12 * exp(-d * 12.0) * smoothstep(0.3, 0.15, d));
   }
   vec3 river(vec2 at, vec2 p, float down) {
     vec2 w = at + p * (9.0 + down);
@@ -185,7 +190,7 @@ export const SKY = /* glsl */ `
     float away = length(w - EYE.xz), fine = smoothstep(130.0, 35.0, away);
     float cloud = 0.62 * noise(w * 0.075 + 3.0) + 0.32 * noise(w * 0.17 + 9.0); // 只疊兩層，銀河很寬所以要省
     float wisps = 0.62 * noise(w * 0.24 - uTime * 0.01) + 0.32 * noise(w * 0.61 + 5.0);
-    vec3 col = mix(vec3(0.05, 0.13, 0.42), vec3(0.24, 0.07, 0.42), smoothstep(0.35, 0.65, cloud)) * band * (0.25 + 1.5 * wisps * wisps) * 0.75;
+    vec3 col = mix(vec3(0.03, 0.10, 0.40), vec3(0.04, 0.21, 0.44), smoothstep(0.35, 0.65, cloud)) * band * (0.25 + 1.5 * wisps * wisps) * 0.75;
     if (fine > 0.0) {
       col += fine * (riverStars(w, 1.5, band * 0.75)
         + riverStars(at + p * (13.0 + down), 0.95, band * 0.7) * 0.8
@@ -205,7 +210,7 @@ export const SKY = /* glsl */ `
 
     vec3 col = vec3(0.0015, 0.018, 0.046);
     vec3 tint = mix(vec3(1.0, 0.72, 0.5), vec3(0.28, 0.45, 1.0), smoothstep(0.05, 0.5, r));
-    tint = mix(tint, vec3(0.75, 0.3, 0.85), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
+    tint = mix(tint, vec3(0.16, 0.48, 0.95), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
     col += tint * glow * 1.1;
     col += vec3(1.0, 0.8, 0.55) * (0.9 * exp(-r * r * 40.0) + 0.22 * exp(-r * 5.0));
     // 銀河裡的細碎星點

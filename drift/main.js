@@ -3,6 +3,7 @@ import "./shadow.js";
 import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
+import { gothicRuinReady } from "./models/gothic-ruin.js";
 import { createZones } from "./zones.js";
 import { createHole } from "./blackhole.js";
 import { createPost } from "./post.js";
@@ -82,15 +83,13 @@ const enterZone = createZones(scene, [[ambient, 0.10], [skyLight, 0.07], [fill, 
 
 // size：格子大小；chance：每格出現的機率；reach：往外看幾格；seed：決定位置的亂數，每種不同
 const RULES = {
-  reef: { size: 120, chance: 0.35, reach: 1, seed: 4 },
-  debris: { size: 70, chance: 0.4, reach: 2, seed: 5 },
   belt: { size: 800, chance: 0.6, reach: 1, seed: 6 },
+  monument: { size: 420, chance: 0, reach: 2, seed: 7 }, // 只有正中央那一座
 };
 const OPENING = [ // 一開始就看得到的東西
-  { kind: "reef", x: -14, z: -30, seed: 2 },
-  { kind: "debris", x: 9, z: -22, seed: 3 },
   { kind: "belt", x: 10, z: -95, seed: 2 },
 ];
+const MONUMENT = { kind: "monument", x: 0, z: -150, seed: 1 }; // 正中央的遺跡，下載好才加進 OPENING
 const CLEAR = 130; // 起點附近只放 OPENING
 
 const things = new Map();
@@ -100,7 +99,7 @@ let nextPopulate = 0;
 function add(key, kind, x, z, random) {
   const thing = MAKERS[kind](random, time);
   thing.group.position.set(x, 0, z);
-  if (kind === "reef" || kind === "belt") thing.group.traverse((o) => o.layers.set(UNDERWATER));
+  if (kind === "belt") thing.group.traverse((o) => o.layers.set(UNDERWATER));
   scene.add(thing.group);
   things.set(key, { ...thing, kind, x, z });
 }
@@ -380,7 +379,7 @@ function drift(dt, t) {
   velocity.z += (vz - velocity.z) * ease;
   boat.position.addScaledVector(velocity, dt);
 
-  // 碰到星球或遺跡就沿著邊緣滑開
+  // 碰到遺跡就沿著邊緣滑開
   for (const { x, z, blocks } of things.values()) {
     for (const b of blocks) {
       const dx = boat.position.x - x - b.x;
@@ -452,20 +451,21 @@ resize();
 
 // 先把會用到的材質都準備好（畫面和水面倒影各一份），漂流時遇到新東西才不會頓住
 {
-  const samples = new THREE.Group();
-  samples.add(MAKERS.debris(randomFrom(1)).group);
-  scene.add(samples);
-  const jobs = [];
+  const jobs = [gothicRuinReady];
   for (const target of [water.getRenderTarget(), post.target]) {
     renderer.setRenderTarget(target);
     jobs.push(renderer.compileAsync(scene, camera));
   }
   renderer.setRenderTarget(null);
-  await Promise.all(jobs);
+  const [hasRuin] = await Promise.all(jobs);
+  if (hasRuin) {
+    OPENING.push(MONUMENT);
+    populate();
+    while (waiting.has(`opening:${OPENING.length - 1}`)) buildNext();
+  }
   look(0);
   aimSun(boat.position);
   post.render(scene, camera, quality.full); // 影子和後製的部分要真的畫一次才會準備好
-  scene.remove(samples);
 }
 
 let frame = 0;
