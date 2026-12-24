@@ -3,6 +3,19 @@ import { Build, TAU, randomFrom, roughen } from "../../drift/models/kit.js";
 import { rod } from "../../drift/models/alive.js";
 import { AMBER, AMBER_LIGHT, IRON, IRON_LIGHT, STONE, STONE_LIGHT, box, metal, done } from "./common.js";
 
+// 照在地上的光暈：中間暖、邊緣暗，剛好一格地基大。不是真的光源，放再多盞也不會變慢
+const POOL = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+POOL.userData = { shared: true, dry: true };
+function pool() {
+  const rings = [0, 0.3, 0.6, 0.98], bright = [0.5, 0.36, 0.14, 0], at = [], colors = [], N = 24;
+  for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) {
+    const p = (ring, j) => { const a = j / N * TAU; at.push(Math.cos(a) * rings[ring], 0, Math.sin(a) * rings[ring]); colors.push(bright[ring], bright[ring] * 0.52, bright[ring] * 0.16); };
+    p(k, i); p(k + 1, i + 1); p(k + 1, i);
+    if (k) { p(k, i); p(k, i + 1); p(k + 1, i + 1); }
+  }
+  return new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("color", new THREE.Float32BufferAttribute(colors, 3)), POOL);
+}
+
 // 燈柱：疊起來的石墩，鐵柱頂上一盞琥珀燈，比掛燈高，遠遠看得到。四面都一樣，不用管方向
 export function lamppost(random = randomFrom(1)) {
   const b = new Build(), flame = new Build(), iron = metal(IRON_LIGHT);
@@ -22,6 +35,9 @@ export function lamppost(random = randomFrom(1)) {
   flame.add(new THREE.OctahedronGeometry(0.1), AMBER, { scale: [1, 1.65, 1], top: AMBER_LIGHT, glow: true });
   const group = done(b), light = done(flame), lean = random() * TAU;
   light.position.y = 2.52;
-  group.add(light);
+  const glow = pool();
+  glow.position.y = 0.045; // 比地毯和石縫高一點
+  glow.renderOrder = 1;
+  group.add(light, glow);
   return { group, update(t) { light.position.y = 2.52 + Math.sin(t * 0.8 + lean) * 0.015; light.rotation.y = t * 0.3 + lean; } };
 }

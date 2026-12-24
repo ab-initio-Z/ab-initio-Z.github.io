@@ -3,16 +3,20 @@
 import * as THREE from "three";
 import { Build, PALETTE as P, roughen } from "../drift/models/kit.js";
 import { dry } from "./dry.js";
+import { ITEMS } from "./game/items.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
 import { amber } from "./props/amber.js";
 import { cherry } from "./props/cherry.js";
 import { chime } from "./props/chime.js";
+import { fence } from "./props/fence.js";
+import { lamppost } from "./props/lamppost.js";
 import { lantern } from "./props/lantern.js";
 import { radio } from "./props/radio.js";
 import { rug } from "./props/rug.js";
+import { SIDES } from "./game/rules.js";
 import { sapling } from "./props/sapling.js";
 
-const MODELS = { sapling, lantern, radio, cherry, rug, chime };
+const MODELS = { sapling, lantern, radio, cherry, rug, chime, lamppost };
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
 const FRONT = [-7, -5, -3, -1, 1], LEFT = [-7, -5], ROWS = 5, BACK = -8; // 右邊要靠岸，所以不往右鋪
 const ROOTS = ["-1,0", "1,0"]; // 直接接著船頭的兩格
@@ -23,6 +27,17 @@ export function middleOf(cell, out = new THREE.Vector3()) {
   const [i, j] = cell.split(",").map(Number);
   return out.set(i, DECK, BOW - CELL / 2 - j * CELL);
 }
+// 圍欄的位置：edge 是 "欄,列/邊"。turned：沿著 z 還是沿著 x
+function edgeOf(edge, out = new THREE.Vector3()) {
+  const [cell, side] = edge.split("/"), [i, j] = SIDES[side];
+  middleOf(cell, out);
+  out.x += i / 2 * 0.94;
+  out.z -= j * CELL / 2 * 0.94;
+  return { at: out, turned: side === "l" || side === "r" };
+}
+const RAIL_SIDE = { l: "left", r: "right", f: "front", b: "back" };
+// 貼著漂浮物的邊不裝圍欄，那裡是走過來的路
+const atShip = (cell, side) => { const [i, j] = cell.split(",").map(Number); return (side === "b" && j === 0 && Math.abs(i) <= 3) || (side === "r" && i === -5 && j < 0); };
 const beside = (cell) => { const [i, j] = cell.split(",").map(Number); return [`${i - CELL},${j}`, `${i + CELL},${j}`, `${i},${j - 1}`, `${i},${j + 1}`]; };
 
 export function createGarden(home, game) {
@@ -82,8 +97,27 @@ export function createGarden(home, game) {
     things.set(cell, { ...thing, item, size: born ? 0 : 1 });
     if (item !== "rug") home.walls.push({ x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 });
   }
+  // 圍欄：照規則那邊的清單，多的裝上、少的拆掉
+  const rails = new Map();
+  function railAll(born) {
+    for (const [edge, rail] of rails) if (!state.fences.includes(edge)) {
+      group.remove(rail.group);
+      rail.group.traverse((o) => o.geometry?.dispose());
+      home.walls.splice(home.walls.indexOf(rail.wall), 1);
+      rails.delete(edge);
+    }
+    for (const edge of state.fences) if (!rails.has(edge) && ALL.includes(edge.split("/")[0])) {
+      const [cell, side] = edge.split("/"), rail = fence(undefined, [RAIL_SIDE[side]]), at = middleOf(cell, rail.group.position), [{ x0, z0, x1, z1, r }] = rail.walls;
+      rail.size = born ? 0 : 1;
+      rail.wall = { x0: at.x + x0, z0: at.z + z0, x1: at.x + x1, z1: at.z + z1, y0: DECK, y1: DECK + 0.9, r };
+      group.add(rail.group);
+      home.walls.push(rail.wall);
+      rails.set(edge, rail);
+    }
+  }
   function restore() {
     layAll();
+    railAll();
     for (const cell of state.saplings) put(cell, "sapling");
     for (const { cell, item } of state.deco) put(cell, item);
   }
@@ -101,7 +135,9 @@ export function createGarden(home, game) {
   const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 1.9), new THREE.MeshBasicMaterial({ color: 0xffd48a, transparent: true, opacity: 0.5, depthWrite: false }));
   ghost.visible = false;
   group.add(ghost);
-  const roomFor = (item) => (item === "plate"
+  const roomFor = (item) => (ITEMS[item].edge
+    ? state.plates.filter((c) => ALL.includes(c)).flatMap((c) => Object.keys(SIDES).filter((side) => !atShip(c, side) && game.canFence(`${c}/${side}`)).map((side) => `${c}/${side}`))
+    : item === "plate"
     ? ALL.filter((c) => !state.plates.includes(c) && (ROOTS.includes(c) || beside(c).some((n) => state.plates.includes(n))))
     : state.plates.filter((c) => ALL.includes(c) && !things.has(c)));
 
@@ -116,24 +152,30 @@ export function createGarden(home, game) {
     roomFor,
     // 建造模式：item 是手上的東西，沒有就關掉。eye、way 是鏡頭的位置和方向（世界座標）。回傳瞄準的格子
     aim(item, eye, way) {
-      const cells = item ? roomFor(item) : [];
-      for (const { cell, line } of frames) line.visible = cells.includes(cell);
+      const cells = item ? roomFor(item) : [], edges = item && ITEMS[item].edge, whole = edges ? cells.map((e) => e.split("/")[0]) : cells;
+      for (const { cell, line } of frames) line.visible = whole.includes(cell);
       let best = null, least = Infinity;
       if (cells.length) {
         const from = home.group.worldToLocal(eye.clone()), to = home.group.worldToLocal(eye.clone().add(way)).sub(from);
         const far = to.y < -0.02 ? Math.min((DECK - from.y) / to.y, 30) : 12;
         from.addScaledVector(to, Math.max(far, 0));
         for (const cell of cells) {
-          const { x, z } = middleOf(cell, spot), d = Math.hypot(x - from.x, z - from.z);
+          const { x, z } = edges ? edgeOf(cell, spot).at : middleOf(cell, spot), d = Math.hypot(x - from.x, z - from.z);
           if (d < least) { least = d; best = cell; }
         }
       }
       ghost.visible = !!best;
-      if (best) middleOf(best, ghost.position).y += 0.08;
+      if (best) {
+        const turned = edges && edgeOf(best, ghost.position).turned;
+        if (!edges) middleOf(best, ghost.position);
+        ghost.position.y += edges ? 0.45 : 0.08;
+        ghost.scale.set(edges && turned ? 0.1 : 1, edges ? 7.5 : 1, edges && !turned ? 0.1 : 1);
+      }
       return best;
     },
-    laid: layAll,
+    laid() { layAll(); railAll(); },
     planted(cell, item) {
+      if (ITEMS[item].edge) return railAll(true);
       put(cell, item, true);
       if (item !== "sapling") return;
       const a = middleOf(cell).setY(DECK + 0.5), b = TREE.clone().setY(DECK + 1.4), m = a.clone().lerp(b, 0.5).setY(DECK + 2.6);
@@ -171,6 +213,10 @@ export function createGarden(home, game) {
         if (thing.grow) thing.grow(thing.size);
         else thing.group.scale.setScalar(Math.max(thing.size, 0.001));
         thing.update(t);
+      }
+      for (const rail of rails.values()) if (rail.size < 1) {
+        rail.size = Math.min(1, rail.size + (1.02 - rail.size) * k);
+        rail.group.scale.y = Math.max(rail.size, 0.001);
       }
       linked += dt;
       link.material.opacity = Math.max(0, Math.sin(Math.min(linked / 3.5, 1) * Math.PI)) * 0.8;

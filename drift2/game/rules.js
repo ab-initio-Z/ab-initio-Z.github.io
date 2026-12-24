@@ -1,6 +1,6 @@
 // 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
 // 所有時間的單位是秒，長度是公尺
-import { DRIFTING, ITEMS, RECIPES, TRADES } from "./items.js";
+import { DRIFTING, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
 import { RECORDS } from "./story.js";
 
 export const RULES = {
@@ -17,6 +17,11 @@ export const RULES = {
   airRefill: 6,     // 回到範圍裡，多久補滿
   airLow: 0.3,      // 剩下幾成時提醒
 };
+// 格子寫成 "欄,列"，一欄差 2、一列差 1。圍欄寫成 "欄,列/邊"
+export const SIDES = { l: [-2, 0], r: [2, 0], f: [0, 1], b: [0, -1] };
+const ACROSS = { l: "r", r: "l", f: "b", b: "f" };
+export const nextTo = (cell, side) => { const [i, j] = cell.split(",").map(Number); return `${i + SIDES[side][0]},${j + SIDES[side][1]}`; };
+
 const VERSION = 1;
 
 const fresh = () => ({
@@ -28,6 +33,7 @@ const fresh = () => ({
   saplings: [],          // 種在哪一格
   plates: [],            // 鋪在哪一格
   deco: [],              // { item, cell }
+  fences: [],            // 裝在哪一格的哪一邊
   opened: {},            // 開過的資源箱，用島的 key 記
   bought: {},            // 島的 key → 物品 → 換了幾個
   taken: {},             // 勾走的碎片
@@ -112,11 +118,12 @@ export function createGame(saved) {
     // 漂流的碎片：key 是第幾塊，內容由 key 決定
     hook(key) {
       if (state.taken[key]) return null;
-      const { kind, n } = drifting(key);
+      const { kind, gives, name } = drifting(key);
       state.taken[key] = 1;
-      give(kind, n);
+      if (name) tell("found", { kind, name });
+      for (const [item, n] of Object.entries(gives)) give(item, n);
       first("hook");
-      return { kind, n };
+      return { kind, gives };
     },
     // 很久以前漂過去的碎片不用再記
     forget(keep) { for (const key of Object.keys(state.taken)) if (!keep(key)) delete state.taken[key]; },
@@ -176,10 +183,18 @@ export function createGame(saved) {
   };
   // 鋪地基和種樹：哪些格子能用由畫面那邊決定，這裡只管材料和重複
   const at = (list, cell) => list.includes(cell);
-  game.canLay = () => count("plate") > 0 || has(RECIPES.plate.needs);
-  game.lay = (cell) => { // 沒有現成的石板時，直接用石塊拼一片
-    if (at(state.plates, cell) || !take(count("plate") ? { plate: 1 } : RECIPES.plate.needs)) return false;
+  // 有現成的就用現成的，沒有就照配方直接拼一個
+  game.canPlace = (item) => count(item) > 0 || (!!RECIPES[item] && has(RECIPES[item].needs));
+  const spend = (item) => take(count(item) ? { [item]: 1 } : RECIPES[item]?.needs ?? { [item]: 1 });
+  game.lay = (cell) => {
+    if (at(state.plates, cell) || !spend("plate")) return false;
     state.plates.push(cell);
+    for (const side of Object.keys(SIDES)) { // 新地基接在圍欄外面：拆下來還給玩家，路才不會被擋住
+      const old = state.fences.indexOf(`${nextTo(cell, side)}/${ACROSS[side]}`);
+      if (old < 0) continue;
+      state.fences.splice(old, 1);
+      give("fence");
+    }
     first("build");
     return true;
   };
@@ -190,8 +205,15 @@ export function createGame(saved) {
     return true;
   };
   game.decorate = (cell, item) => {
-    if (!ITEMS[item]?.deco || !at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !take({ [item]: 1 })) return false;
+    if (!ITEMS[item]?.deco || !at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !spend(item)) return false;
     state.deco.push({ item, cell });
+    return true;
+  };
+  // 圍欄只裝在外圍的邊
+  game.canFence = (edge) => { const [cell, side] = edge.split("/"); return !!SIDES[side] && at(state.plates, cell) && !at(state.plates, nextTo(cell, side)) && !at(state.fences, edge); };
+  game.fence = (edge) => {
+    if (!game.canFence(edge) || !spend("fence")) return false;
+    state.fences.push(edge);
     return true;
   };
   return game;
@@ -216,12 +238,18 @@ export function goalOf(state, docked = false, order = null) {
   return goal;
 }
 
-// 第 key 塊碎片是什麼
+// 第 key 塊碎片是什麼：{ kind, gives }。特別的東西多一個 name
 export function drifting(key) {
+  const [group, piece] = String(key).split(":").map(Number), turn = (group - SPECIAL.from) / SPECIAL.every;
+  if (piece === 0 && turn >= 0 && Number.isInteger(turn)) {
+    const kinds = Object.keys(SPECIAL.kinds), kind = kinds[turn % kinds.length], { name, gives: { deco, ...gives } } = SPECIAL.kinds[kind];
+    if (deco) { const { item } = TRADES.extra[Math.floor(dice("special" + key)() * TRADES.extra.length)]; gives[item] = deco; }
+    return { kind, name, gives };
+  }
   const random = dice("drift" + key), total = DRIFTING.reduce((n, d) => n + d.weight, 0);
   let at = random() * total;
   const { kind, gives: [least, most] } = DRIFTING.find((d) => (at -= d.weight) < 0) ?? DRIFTING[0];
-  return { kind, n: least + Math.floor(random() * (most - least + 1)) };
+  return { kind, gives: { [kind]: least + Math.floor(random() * (most - least + 1)) } };
 }
 
 // 讀存檔：壞掉或看不懂的部分用新的補，不讓遊戲打不開
@@ -246,6 +274,7 @@ function load(saved) {
     used.add(d.cell);
     state.deco.push({ item: d.item, cell: d.cell });
   }
+  if (Array.isArray(old.fences)) state.fences = [...new Set(old.fences.filter((e) => typeof e === "string"))].filter((e) => { const [cell, side] = e.split("/"); return Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !state.plates.includes(nextTo(cell, side)); });
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
   if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];

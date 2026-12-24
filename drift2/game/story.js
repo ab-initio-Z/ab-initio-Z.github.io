@@ -4,6 +4,6 @@
 const NUMBERS = "一二三四五六七八九十";
 export const RECORDS = [...NUMBERS].map((n) => ({
   title: `第${n}塊石碑`,
-  image: "globe",
+  image: "planet",
   text: `示範文字：這裡之後會換成第${n}段紀錄。`,
 }));
