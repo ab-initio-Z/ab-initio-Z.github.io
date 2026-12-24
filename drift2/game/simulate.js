@@ -1,12 +1,12 @@
 // 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
-import { ITEMS, RECIPES, SPECIAL } from "./items.js";
+import { ITEMS, RECIPES, SPECIAL, UNITS } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
 import { RULES, createGame } from "./rules.js";
 
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
 const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城" };
-export const REPEAT = ["hook", "feed", "amber", "water", "harvest"];
+export const REPEAT = ["hook", "feed", "amber", "water", "harvest", "eat"];
 const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
 
 export function simulate(seconds, habits = HABITS) {
@@ -44,8 +44,9 @@ export function simulate(seconds, habits = HABITS) {
     if (docked) { // 在島上：開箱、讀石碑、換東西，待夠了就回去
       if (game.open(docked, isles > 1)) { act(t, "chest", 8, "打開資源箱"); continue; }
       if (game.read(isles - 1)?.fresh) { act(t, "read", 12, `讀石碑，找到第 ${state.read.length} 個符文`); continue; }
-      const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? offers.find((o) => o.item === "tank") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
-      if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} ${pick.pay === "iron" ? "塊鐵鎳合金" : "顆琥珀"}換${ITEMS[pick.item].name}`); continue; }
+      if (game.eat()) { act(t, "eat", 1, "吃果實，走路變快"); continue; }
+      const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? offers.find((o) => o.item === "tank") ?? offers.find((o) => o.pay === "fruit") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
+      if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} ${UNITS[pick.pay]}換${ITEMS[pick.item].name}`); continue; }
       if (t - since < habits.visit) continue;
       if (t - since < habits.visit + STAY && game.count("sapling")) { // 回到漂浮物上種樹，等它自己漂走
         if (settle(t)) continue;

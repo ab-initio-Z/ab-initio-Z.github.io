@@ -11,13 +11,13 @@ export const RULES = {
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
   airPerRune: 2,    // 每找到一個符文，範圍大多少
-  air: 45,          // 離開範圍可以撐多久
-  airPerSaplingTime: 15, // 每多一棵樹，多撐多久
+  air: 25,          // 離開範圍可以撐多久。拿遠處的箱子，來回大約有 11 到 16 秒在範圍外（島嶼預覽頁量得到）
+  airPerSaplingTime: 5, // 每多一棵樹，多撐多久。樹主要是加大範圍，想撐久一點靠氧氣瓶
   airPerTank: 15,   // 身上每多一個氧氣瓶，多撐多久
   airRefill: 6,     // 回到範圍裡，多久補滿
-  airLow: 0.3,      // 剩下幾成時提醒
-  cropTime: 150,    // 作物澆過水後，多久可以收成
-  fruits: 2,        // 一次收成幾個果實
+  airLow: 0.4,      // 剩下幾成時提醒
+  cropTime: 180,    // 作物澆過水後，多久可以收成
+  fruits: 1,        // 一次收成幾個果實
   mealTime: 60,     // 吃一個果實，走路變快多久。在氧氣範圍裡不會用掉
   mealPace: 1.25,   // 吃了以後，走路是平常的幾倍快
 };
@@ -99,6 +99,7 @@ export function createGame(saved) {
       for (const crop of state.crops) if (crop.wait > 0 && !(crop.wait = Math.max(0, crop.wait - dt))) tell("grown", { cell: crop.cell });
       if (!breathing && state.meal > 0 && !(state.meal = Math.max(0, state.meal - dt))) tell("mealOver");
       const was = state.air, most = game.airMost;
+      if (state.done.finale) breathing = true; // 結束以後黑霧退開了，走到哪裡都不耗氧
       state.air = breathing ? Math.min(most, was + most * dt / RULES.airRefill) : Math.max(0, was - dt);
       if (!breathing && was > most * RULES.airLow && state.air <= most * RULES.airLow) tell("airLow", { left: state.air });
       if (!breathing && was > 0 && state.air === 0) tell("airOut");
@@ -150,7 +151,7 @@ export function createGame(saved) {
     offers(island) {
       const random = dice("trade" + island), pool = [...TRADES.extra], extra = [];
       while (extra.length < TRADES.extras && pool.length) extra.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-      return [...TRADES.basic, ...extra].map((o) => {
+      return [...TRADES.basic.filter((o) => !o.after || state.done[o.after]), ...extra].map((o) => {
         const left = o.limit - (state.bought[island]?.[o.item] ?? 0);
         const price = o.first && !state.done["trade:" + o.item] ? o.first : o.price;
         const pay = o.pay ?? "amber";

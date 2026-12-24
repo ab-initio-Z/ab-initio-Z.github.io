@@ -679,7 +679,7 @@ function live(dt) {
   sound.mood({ danger, dark: darknessAt(s) });
   holdGun();
   hook.update(dt);
-  hud.update(away && !free.on, !!docked, docked?.order ?? null);
+  hud.update(away && !free.on && !game.state.done.finale, !!docked, docked?.order ?? null);
 }
 
 let dirty = false, saving = true, kept = 0;
@@ -825,7 +825,7 @@ function endShow() {
     show = null;
     if (finale.playing) finale.set(true); // 跳過：直接變成播完的樣子
     document.body.classList.remove("show");
-    say("黑霧退開了。", 600, 5600);
+    say("黑霧退開了。從現在起，走到哪裡都不耗氧。", 600, 7000);
   });
 }
 function showCamera() {

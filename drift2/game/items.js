@@ -18,6 +18,9 @@ export const ITEMS = {
   fence:   { name: "圍欄",     from: "用石塊拼成", edge: true }, // 裝在地基的邊上，不佔格子
 };
 
+// 煉金台付帳時的說法
+export const UNITS = { amber: "顆琥珀", iron: "塊鐵鎳合金", fruit: "個果實" };
+
 // 漂在路上的碎片，weight 是相對的多寡，gives 是勾到一次拿到幾個（最少、最多）
 export const DRIFTING = [
   { kind: "stone", weight: 6, gives: [2, 3] },
@@ -41,13 +44,14 @@ export const RECIPES = {
   fence:    { needs: { stone: 3 }, makes: 1 },
 };
 
-// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格
+// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格，after 是做過那件事才會出現
 export const TRADES = {
   basic: [
     { item: "sapling", price: 3, limit: 1, first: 1 }, // 第一株比較便宜，開場送的那顆琥珀就夠
     { item: "tank",    price: 3, limit: 1, pay: "iron" }, // 鐵鎳合金的用處
     { item: "seed",    price: 1, limit: 3 },
     { item: "iron",    price: 1, limit: 4 },
+    { item: "amber",   price: 3, limit: 3, pay: "fruit", after: "harvest" }, // 多的果實拿來換琥珀。收成過才會出現
   ],
   extra: [
     { item: "lantern", price: 1, limit: 2 },
