@@ -4,58 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>數值調整</title>
-  <script src="../fresh.js?v=4b015aae" async></script>
-  <link rel="stylesheet" href="tune.css?v=4b015aae">
+  <script src="../fresh.js?v=d3a71145" async></script>
+  <link rel="stylesheet" href="tune.css?v=d3a71145">
   <script type="importmap" data-with="drift2">
     {
       "imports": {
-        "../drift2/dry.js": "../drift2/dry.js?v=4b015aae",
-        "../drift2/far.js": "../drift2/far.js?v=4b015aae",
-        "../drift2/finale.js": "../drift2/finale.js?v=4b015aae",
-        "../drift2/flotsam.js": "../drift2/flotsam.js?v=4b015aae",
-        "../drift2/game/items.js": "../drift2/game/items.js?v=4b015aae",
-        "../drift2/game/knobs.js": "../drift2/game/knobs.js?v=4b015aae",
-        "../drift2/game/plan.js": "../drift2/game/plan.js?v=4b015aae",
-        "../drift2/game/rules.js": "../drift2/game/rules.js?v=4b015aae",
-        "../drift2/game/simulate.js": "../drift2/game/simulate.js?v=4b015aae",
-        "../drift2/game/starts.js": "../drift2/game/starts.js?v=4b015aae",
-        "../drift2/game/story.js": "../drift2/game/story.js?v=4b015aae",
-        "../drift2/garden.js": "../drift2/garden.js?v=4b015aae",
-        "../drift2/ground.js": "../drift2/ground.js?v=4b015aae",
-        "../drift2/guide.js": "../drift2/guide.js?v=4b015aae",
-        "../drift2/hologram.js": "../drift2/hologram.js?v=4b015aae",
-        "../drift2/home.js": "../drift2/home.js?v=4b015aae",
-        "../drift2/hook.js": "../drift2/hook.js?v=4b015aae",
-        "../drift2/hud.js": "../drift2/hud.js?v=4b015aae",
-        "../drift2/islands.js": "../drift2/islands.js?v=4b015aae",
-        "../drift2/life.js": "../drift2/life.js?v=4b015aae",
-        "../drift2/main.js": "../drift2/main.js?v=4b015aae",
-        "../drift2/mist.js": "../drift2/mist.js?v=4b015aae",
-        "../drift2/player.js": "../drift2/player.js?v=4b015aae",
-        "../drift2/post.js": "../drift2/post.js?v=4b015aae",
-        "../drift2/props/alchemy.js": "../drift2/props/alchemy.js?v=4b015aae",
-        "../drift2/props/amber.js": "../drift2/props/amber.js?v=4b015aae",
-        "../drift2/props/bottle.js": "../drift2/props/bottle.js?v=4b015aae",
-        "../drift2/props/cherry.js": "../drift2/props/cherry.js?v=4b015aae",
-        "../drift2/props/chest.js": "../drift2/props/chest.js?v=4b015aae",
-        "../drift2/props/chime.js": "../drift2/props/chime.js?v=4b015aae",
-        "../drift2/props/common.js": "../drift2/props/common.js?v=4b015aae",
-        "../drift2/props/crop.js": "../drift2/props/crop.js?v=4b015aae",
-        "../drift2/props/fence.js": "../drift2/props/fence.js?v=4b015aae",
-        "../drift2/props/hookgun.js": "../drift2/props/hookgun.js?v=4b015aae",
-        "../drift2/props/ice.js": "../drift2/props/ice.js?v=4b015aae",
-        "../drift2/props/lamppost.js": "../drift2/props/lamppost.js?v=4b015aae",
-        "../drift2/props/lantern.js": "../drift2/props/lantern.js?v=4b015aae",
-        "../drift2/props/radio.js": "../drift2/props/radio.js?v=4b015aae",
-        "../drift2/props/rug.js": "../drift2/props/rug.js?v=4b015aae",
-        "../drift2/props/sapling.js": "../drift2/props/sapling.js?v=4b015aae",
-        "../drift2/props/toolbox.js": "../drift2/props/toolbox.js?v=4b015aae",
-        "../drift2/route.js": "../drift2/route.js?v=4b015aae",
-        "../drift2/ruins.js": "../drift2/ruins.js?v=4b015aae",
-        "../drift2/settlement.js": "../drift2/settlement.js?v=4b015aae",
-        "../drift2/sky.js": "../drift2/sky.js?v=4b015aae",
-        "../drift2/sound.js": "../drift2/sound.js?v=4b015aae",
-        "./main.js": "./main.js?v=4b015aae"
+        "../drift2/dry.js": "../drift2/dry.js?v=d3a71145",
+        "../drift2/far.js": "../drift2/far.js?v=d3a71145",
+        "../drift2/finale.js": "../drift2/finale.js?v=d3a71145",
+        "../drift2/flotsam.js": "../drift2/flotsam.js?v=d3a71145",
+        "../drift2/game/items.js": "../drift2/game/items.js?v=d3a71145",
+        "../drift2/game/knobs.js": "../drift2/game/knobs.js?v=d3a71145",
+        "../drift2/game/plan.js": "../drift2/game/plan.js?v=d3a71145",
+        "../drift2/game/rain.js": "../drift2/game/rain.js?v=d3a71145",
+        "../drift2/game/rules.js": "../drift2/game/rules.js?v=d3a71145",
+        "../drift2/game/simulate.js": "../drift2/game/simulate.js?v=d3a71145",
+        "../drift2/game/starts.js": "../drift2/game/starts.js?v=d3a71145",
+        "../drift2/game/story.js": "../drift2/game/story.js?v=d3a71145",
+        "../drift2/garden.js": "../drift2/garden.js?v=d3a71145",
+        "../drift2/ground.js": "../drift2/ground.js?v=d3a71145",
+        "../drift2/guide.js": "../drift2/guide.js?v=d3a71145",
+        "../drift2/hologram.js": "../drift2/hologram.js?v=d3a71145",
+        "../drift2/home.js": "../drift2/home.js?v=d3a71145",
+        "../drift2/hook.js": "../drift2/hook.js?v=d3a71145",
+        "../drift2/hud.js": "../drift2/hud.js?v=d3a71145",
+        "../drift2/islands.js": "../drift2/islands.js?v=d3a71145",
+        "../drift2/life.js": "../drift2/life.js?v=d3a71145",
+        "../drift2/main.js": "../drift2/main.js?v=d3a71145",
+        "../drift2/mist.js": "../drift2/mist.js?v=d3a71145",
+        "../drift2/player.js": "../drift2/player.js?v=d3a71145",
+        "../drift2/post.js": "../drift2/post.js?v=d3a71145",
+        "../drift2/props/alchemy.js": "../drift2/props/alchemy.js?v=d3a71145",
+        "../drift2/props/amber.js": "../drift2/props/amber.js?v=d3a71145",
+        "../drift2/props/bottle.js": "../drift2/props/bottle.js?v=d3a71145",
+        "../drift2/props/cherry.js": "../drift2/props/cherry.js?v=d3a71145",
+        "../drift2/props/chest.js": "../drift2/props/chest.js?v=d3a71145",
+        "../drift2/props/chime.js": "../drift2/props/chime.js?v=d3a71145",
+        "../drift2/props/common.js": "../drift2/props/common.js?v=d3a71145",
+        "../drift2/props/crop.js": "../drift2/props/crop.js?v=d3a71145",
+        "../drift2/props/fence.js": "../drift2/props/fence.js?v=d3a71145",
+        "../drift2/props/hookgun.js": "../drift2/props/hookgun.js?v=d3a71145",
+        "../drift2/props/ice.js": "../drift2/props/ice.js?v=d3a71145",
+        "../drift2/props/lamppost.js": "../drift2/props/lamppost.js?v=d3a71145",
+        "../drift2/props/lantern.js": "../drift2/props/lantern.js?v=d3a71145",
+        "../drift2/props/radio.js": "../drift2/props/radio.js?v=d3a71145",
+        "../drift2/props/rug.js": "../drift2/props/rug.js?v=d3a71145",
+        "../drift2/props/sapling.js": "../drift2/props/sapling.js?v=d3a71145",
+        "../drift2/props/toolbox.js": "../drift2/props/toolbox.js?v=d3a71145",
+        "../drift2/route.js": "../drift2/route.js?v=d3a71145",
+        "../drift2/ruins.js": "../drift2/ruins.js?v=d3a71145",
+        "../drift2/settlement.js": "../drift2/settlement.js?v=d3a71145",
+        "../drift2/sky.js": "../drift2/sky.js?v=d3a71145",
+        "../drift2/sound.js": "../drift2/sound.js?v=d3a71145",
+        "../drift2/weather.js": "../drift2/weather.js?v=d3a71145",
+        "./main.js": "./main.js?v=d3a71145"
       }
     }
   </script>
@@ -108,6 +110,6 @@
       <p id="said" role="status"></p>
     </div>
   </aside>
-  <script type="module" src="main.js?v=4b015aae"></script>
+  <script type="module" src="main.js?v=d3a71145"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>模型預覽</title>
-  <script src="../../fresh.js?v=4b015aae" async></script>
+  <script src="../../fresh.js?v=d3a71145" async></script>
   <style>
     body { margin: 0; overflow: hidden; background: #123c50; color: #fff; font: 16px/1.5 system-ui, "Microsoft JhengHei", sans-serif; }
     canvas { display: block; }
@@ -17,51 +17,51 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../../check/check.js": "../../check/check.js?v=4b015aae",
-        "../../check/picture.js": "../../check/picture.js?v=4b015aae",
-        "../../check/rules.js": "../../check/rules.js?v=4b015aae",
-        "../../check/scene.js": "../../check/scene.js?v=4b015aae",
-        "../blackhole.js": "../blackhole.js?v=4b015aae",
-        "../footing.js": "../footing.js?v=4b015aae",
-        "../galaxy-paint.js": "../galaxy-paint.js?v=4b015aae",
-        "../galaxy.js": "../galaxy.js?v=4b015aae",
-        "../lift.js": "../lift.js?v=4b015aae",
-        "../main.js": "../main.js?v=4b015aae",
-        "./alive.js": "./alive.js?v=4b015aae",
-        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=4b015aae",
-        "./asteroid-v6.js": "./asteroid-v6.js?v=4b015aae",
-        "./asteroid.js": "./asteroid.js?v=4b015aae",
-        "./belt.js": "./belt.js?v=4b015aae",
-        "./creatures.js": "./creatures.js?v=4b015aae",
-        "./debris.js": "./debris.js?v=4b015aae",
-        "./gothic-ruin-data.js": "./gothic-ruin-data.js?v=4b015aae",
-        "./gothic-ruin.js": "./gothic-ruin.js?v=4b015aae",
-        "./island.js": "./island.js?v=4b015aae",
-        "./kit.js": "./kit.js?v=4b015aae",
-        "./raft.js": "./raft.js?v=4b015aae",
-        "./reef.js": "./reef.js?v=4b015aae",
-        "./ruin.js": "./ruin.js?v=4b015aae",
-        "./shard.js": "./shard.js?v=4b015aae",
-        "./surface.js": "./surface.js?v=4b015aae",
-        "./traveler.js": "./traveler.js?v=4b015aae",
-        "../observer.js": "../observer.js?v=4b015aae",
-        "../post.js": "../post.js?v=4b015aae",
-        "../raytrace.js": "../raytrace.js?v=4b015aae",
-        "../shadow.js": "../shadow.js?v=4b015aae",
-        "../sky.js": "../sky.js?v=4b015aae",
-        "../things.js": "../things.js?v=4b015aae",
-        "../walker.js": "../walker.js?v=4b015aae",
-        "../zones.js": "../zones.js?v=4b015aae",
-        "../../shard/kinds.js": "../../shard/kinds.js?v=4b015aae",
-        "../../shard/main.js": "../../shard/main.js?v=4b015aae",
-        "../../shard/placing.js": "../../shard/placing.js?v=4b015aae",
-        "../../shard/props.js": "../../shard/props.js?v=4b015aae",
-        "../../shard/styles.js": "../../shard/styles.js?v=4b015aae",
-        "../../shard/terrain.js": "../../shard/terrain.js?v=4b015aae"
+        "../../check/check.js": "../../check/check.js?v=d3a71145",
+        "../../check/picture.js": "../../check/picture.js?v=d3a71145",
+        "../../check/rules.js": "../../check/rules.js?v=d3a71145",
+        "../../check/scene.js": "../../check/scene.js?v=d3a71145",
+        "../blackhole.js": "../blackhole.js?v=d3a71145",
+        "../footing.js": "../footing.js?v=d3a71145",
+        "../galaxy-paint.js": "../galaxy-paint.js?v=d3a71145",
+        "../galaxy.js": "../galaxy.js?v=d3a71145",
+        "../lift.js": "../lift.js?v=d3a71145",
+        "../main.js": "../main.js?v=d3a71145",
+        "./alive.js": "./alive.js?v=d3a71145",
+        "./asteroid-v6-data.js": "./asteroid-v6-data.js?v=d3a71145",
+        "./asteroid-v6.js": "./asteroid-v6.js?v=d3a71145",
+        "./asteroid.js": "./asteroid.js?v=d3a71145",
+        "./belt.js": "./belt.js?v=d3a71145",
+        "./creatures.js": "./creatures.js?v=d3a71145",
+        "./debris.js": "./debris.js?v=d3a71145",
+        "./gothic-ruin-data.js": "./gothic-ruin-data.js?v=d3a71145",
+        "./gothic-ruin.js": "./gothic-ruin.js?v=d3a71145",
+        "./island.js": "./island.js?v=d3a71145",
+        "./kit.js": "./kit.js?v=d3a71145",
+        "./raft.js": "./raft.js?v=d3a71145",
+        "./reef.js": "./reef.js?v=d3a71145",
+        "./ruin.js": "./ruin.js?v=d3a71145",
+        "./shard.js": "./shard.js?v=d3a71145",
+        "./surface.js": "./surface.js?v=d3a71145",
+        "./traveler.js": "./traveler.js?v=d3a71145",
+        "../observer.js": "../observer.js?v=d3a71145",
+        "../post.js": "../post.js?v=d3a71145",
+        "../raytrace.js": "../raytrace.js?v=d3a71145",
+        "../shadow.js": "../shadow.js?v=d3a71145",
+        "../sky.js": "../sky.js?v=d3a71145",
+        "../things.js": "../things.js?v=d3a71145",
+        "../walker.js": "../walker.js?v=d3a71145",
+        "../zones.js": "../zones.js?v=d3a71145",
+        "../../shard/kinds.js": "../../shard/kinds.js?v=d3a71145",
+        "../../shard/main.js": "../../shard/main.js?v=d3a71145",
+        "../../shard/placing.js": "../../shard/placing.js?v=d3a71145",
+        "../../shard/props.js": "../../shard/props.js?v=d3a71145",
+        "../../shard/styles.js": "../../shard/styles.js?v=d3a71145",
+        "../../shard/terrain.js": "../../shard/terrain.js?v=d3a71145"
       }
     }
   </script>
-  <script type="module" src="../../check/check.js?v=4b015aae"></script>
+  <script type="module" src="../../check/check.js?v=d3a71145"></script>
 </head>
 <body>
   <div id="bar">
