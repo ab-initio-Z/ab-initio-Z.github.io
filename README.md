@@ -21,4 +21,12 @@ node tools/version.mjs
 3. 在新頁面的 `<head>` 加上 `<script src="../fresh.js" async></script>`，再執行 `node tools/version.mjs`
 4. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
 
+用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理（例子見 `island/index.html`）。
+
+## 島嶼設計（`island/`）
+
+- `terrain.js`：地形、筆刷、隨機產生
+- `props.js`：可以擺的東西。要新增一種，在 `KINDS` 加一筆
+- `main.js`：畫面、操作、復原、存檔與匯出
+
 **這個專案和網站都是公開的**，不要放密碼、金鑰，或還不想公開的內容。正式開發在私人的 `game-zero`。

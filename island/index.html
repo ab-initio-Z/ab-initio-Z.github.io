@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>島嶼設計</title>
+  <script src="../fresh.js?v=c6ccbc36" async></script>
+  <link rel="stylesheet" href="island.css?v=c6ccbc36">
+  <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
+  <script type="importmap" data-with="drift/models">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=c6ccbc36",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=c6ccbc36",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=c6ccbc36",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=c6ccbc36",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=c6ccbc36",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=c6ccbc36",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=c6ccbc36",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=c6ccbc36",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=c6ccbc36",
+        "../drift/models/island.js": "../drift/models/island.js?v=c6ccbc36",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=c6ccbc36",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=c6ccbc36",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=c6ccbc36",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=c6ccbc36",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=c6ccbc36",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=c6ccbc36",
+        "./main.js": "./main.js?v=c6ccbc36",
+        "./props.js": "./props.js?v=c6ccbc36",
+        "./terrain.js": "./terrain.js?v=c6ccbc36"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="view" tabindex="0" aria-label="島嶼畫面。方向鍵轉視角，加減鍵縮放，Enter 在畫面中央使用目前的工具。"></canvas>
+    <p id="hint" role="status">載入中…</p>
+    <p id="stats"></p>
+  </main>
+
+  <aside id="panel" aria-label="設計工具">
+    <header>
+      <h1>島嶼設計</h1>
+      <a href="../">回草稿列表</a>
+    </header>
+
+    <div class="row">
+      <button id="undo" type="button" title="Ctrl+Z">復原</button>
+      <button id="redo" type="button" title="Ctrl+Y">重做</button>
+    </div>
+
+    <section aria-labelledby="toolsTitle">
+      <h2 id="toolsTitle">工具</h2>
+      <div id="tools" class="grid"></div>
+      <div id="options">
+        <div id="groundRow" class="grid" role="group" aria-label="地面種類"></div>
+        <div id="kindRow" class="grid" role="group" aria-label="要擺的東西"></div>
+        <div id="radiusRow" class="slider"><label for="radius">筆刷大小</label><output id="radiusValue"></output>
+          <input id="radius" type="range" min="1" max="14" step="0.5" value="5"></div>
+        <div id="powerRow" class="slider"><label for="power">力道</label><output id="powerValue"></output>
+          <input id="power" type="range" min="1" max="10" step="1" value="5"></div>
+        <div id="chosen">
+          <p id="chosenName"></p>
+          <div class="slider"><label for="turn">方向</label><output id="turnValue"></output>
+            <input id="turn" type="range" min="0" max="355" step="5"></div>
+          <div class="slider"><label for="size">大小</label><output id="sizeValue"></output>
+            <input id="size" type="range" min="0.4" max="2.5" step="0.05"></div>
+          <div class="row">
+            <button id="copy" type="button">複製一個</button>
+            <button id="remove" type="button">刪除</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="wholeTitle">
+      <h2 id="wholeTitle">整座島</h2>
+      <div class="slider"><label for="wide">直徑</label><output id="wideValue"></output>
+        <input id="wide" type="range" min="16" max="70" step="2" value="46"></div>
+      <div class="slider"><label for="tall">山的高度</label><output id="tallValue"></output>
+        <input id="tall" type="range" min="1" max="24" step="1" value="10"></div>
+      <div class="row">
+        <button id="random" type="button" class="main">隨機產生</button>
+        <button id="clear" type="button">清空</button>
+      </div>
+      <button id="light" type="button" aria-pressed="false">星海夜晚的光線</button>
+    </section>
+
+    <section aria-labelledby="fileTitle">
+      <h2 id="fileTitle">檔案</h2>
+      <label for="name">島的名字</label>
+      <input id="name" type="text" maxlength="40" autocomplete="off">
+      <div class="row">
+        <button id="save" type="button">存成檔案</button>
+        <button id="open" type="button">讀取檔案</button>
+      </div>
+      <div class="row">
+        <button id="glb" type="button">匯出 Blender</button>
+        <button id="picture" type="button">存成圖片</button>
+      </div>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <p class="note">設計會自動記在這個瀏覽器裡。要給別人看，請存成檔案傳給對方讀取。</p>
+    </section>
+  </aside>
+  <script type="module" src="main.js?v=c6ccbc36"></script>
+</body>
+</html>

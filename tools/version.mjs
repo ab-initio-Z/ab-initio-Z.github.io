@@ -19,11 +19,12 @@ function stamp(page, version) {
   const html = read(page).replaceAll("\r\n", "\n")
     .replace(/((?:src|href)="(?![a-z]+:|\/\/)[^"?]+\.(?:js|css))(?:\?v=\w*)?"/g, `$1?v=${version}"`);
   // 模組之間的 import：用 importmap 把每個檔案對應到加了版本號的網址，.js 裡面不用改
-  return html.replace(/([ \t]*)(<script type="importmap">)([\s\S]*?)(<\/script>)/, (_, pad, open, json, close) => {
+  return html.replace(/([ \t]*)(<script type="importmap"[^>]*>)([\s\S]*?)(<\/script>)/, (_, pad, open, json, close) => {
     const { imports } = JSON.parse(json);
     for (const key of Object.keys(imports)) if (/^\.\.?\//.test(key)) delete imports[key];
-    const top = page.split("/")[0] + "/";
-    for (const f of files.filter((f) => f.startsWith(top) && f.endsWith(".js"))) {
+    // 除了自己的資料夾，也包含 data-with 寫的資料夾（用到別的草稿的模組時）
+    const tops = [page.split("/")[0], open.match(/data-with="([^"]+)"/)?.[1]].filter(Boolean).map((t) => t + "/");
+    for (const f of files.filter((f) => tops.some((t) => f.startsWith(t)) && f.endsWith(".js"))) {
       const path = posix.relative(posix.dirname(page), f);
       const key = path.startsWith(".") ? path : "./" + path;
       imports[key] = `${key}?v=${version}`;
