@@ -262,7 +262,8 @@ function setHome() {
 /* ---------- 提示文字 ---------- */
 
 let sayTimers = [];
-function say(text, from = 0, until = 5000) { // 在 from 毫秒後顯示、until 毫秒後淡出；新的會取代舊的
+function say(text, from = 0, until = 5000, inShow = false) { // 在 from 毫秒後顯示、until 毫秒後淡出；新的會取代舊的
+  if (show && !inShow) return; // 結束的演出中不說別的，才不會蓋掉「跳過」
   sayTimers.forEach(clearTimeout);
   sayTimers = [];
   message.style.opacity = 0;
@@ -877,7 +878,7 @@ function startShow() {
     document.body.classList.add("show");
     finale.play();
     sound.play("finale");
-    say(weak ? "點一下畫面跳過" : "按任意鍵跳過", 2500, 5500);
+    say(weak ? "點一下畫面跳過" : "按任意鍵跳過", 2500, 5500, true);
   });
 }
 function endShow() {
