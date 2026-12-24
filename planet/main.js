@@ -13,6 +13,7 @@ const canvas = $("view");
 const { KINDS } = props;
 const STORE = "planet-design";
 
+const TOUCH = matchMedia("(pointer: coarse)").matches;
 const TOOLS = {
   raise: ["升高", "按住拖曳，把地面推高。從海上開始也可以，會長出新的陸地。"],
   lower: ["降低", "按住拖曳，把地面壓低。壓到海面下就變成海。"],
@@ -21,12 +22,12 @@ const TOOLS = {
   crater: ["隕石坑", "點一下撞出一個坑，筆刷越大坑越大。"],
   paint: ["塗地面", "選一種地面再塗。「自動」會依高度和坡度決定。"],
   put: ["擺東西", "選一種東西，點一下擺一個，拖曳會連續擺。"],
-  pick: ["選取", "點一個東西，可以拖動、轉向、縮放或刪除。"],
+  pick: ["選取", `點一個東西，可以拖動、轉向、縮放或刪除。${TOUCH ? "" : "按住 Shift 再點或拖出方框，可以選很多個。"}`],
   erase: ["擦掉", "拖過的地方，擺的東西會消失，地形不變。"],
   look: ["轉視角", "拖曳轉動視角。"],
 };
-const MOVE = matchMedia("(pointer: coarse)").matches ? "兩指可以隨時轉視角和縮放。" : "右鍵拖曳轉視角，滾輪縮放。";
-const state = { tool: "raise", ground: 0, kind: "pine", chosen: null, style: "green", space: false };
+const MOVE = TOUCH ? "兩指可以隨時轉視角和縮放。" : "右鍵拖曳轉視角，滾輪縮放。";
+const state = { tool: "raise", ground: 0, kind: "pine", chosen: [], style: "green", space: false };
 
 // ---------- 畫面 ----------
 
@@ -92,34 +93,74 @@ function fit() {
 const RING = 72;
 const ring = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(RING * 3), 3)),
   new THREE.LineBasicMaterial({ depthTest: false, transparent: true, fog: false, toneMapped: false }));
-ring.frustumCulled = false;
-ring.renderOrder = 5;
-ring.visible = false;
-const mark = ring.clone();
-mark.geometry = ring.geometry.clone();
-mark.material = ring.material.clone();
-mark.material.color.set(0xffb020);
+// 選取的圈：亮色在內、深色在外，什麼顏色的地面上都看得到。全部放在同一個模型裡，選幾百個也只畫一次
+const SIDES = 36, EDGES = [-0.14, 0.03, 0.03, 0.14]; // 一圈幾段；四條邊離圈多遠（公尺）
+const VERTS = SIDES * EDGES.length, CORNERS = SIDES * 12;
+const mark = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthTest: false, transparent: true, fog: false, toneMapped: false }));
+{
+  const index = [], color = [], bright = new THREE.Color(0xffd48a).toArray(), dark = new THREE.Color(0x14182c).toArray();
+  for (let n = 0; n < props.MAX; n++) for (let i = 0; i < SIDES; i++) {
+    const a = n * VERTS + i * 4, b = n * VERTS + (i + 1) % SIDES * 4;
+    for (const e of [0, 2]) index.push(a + e, a + e + 1, b + e, b + e, a + e + 1, b + e + 1);
+    color.push(...bright, ...bright, ...dark, ...dark);
+  }
+  mark.geometry.setIndex(index).setAttribute("color", new THREE.Float32BufferAttribute(color, 3))
+    .setAttribute("position", new THREE.BufferAttribute(new Float32Array(props.MAX * VERTS * 3), 3));
+}
+// 星球背面的圈不要透過來
+mark.material.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace("void main() {", "varying float vFront;\nvoid main() {\n  vFront = dot(position, cameraPosition - position);");
+  shader.fragmentShader = shader.fragmentShader.replace("void main() {", "varying float vFront;\nvoid main() {\n  if (vFront < 0.0) discard;");
+};
+for (const line of [ring, mark]) {
+  line.frustumCulled = false;
+  line.renderOrder = 5;
+  line.visible = false;
+}
 scene.add(ring, mark);
-const along = new THREE.Vector3(), side = new THREE.Vector3(), dot = new THREE.Vector3();
-function drawRing(line, d, size) {
-  const p = line.geometry.attributes.position, angle = size / land.shape.radius;
+const along = new THREE.Vector3(), side = new THREE.Vector3(), dot = new THREE.Vector3(), dotAt = new THREE.Vector3();
+// 讓 along、side 成為 d 這個位置地面上的兩個方向
+function lay(d) {
   along.set(0, 1, 0);
   if (Math.abs(d.y) > 0.9) along.set(1, 0, 0);
   along.cross(d).normalize();
   side.crossVectors(d, along);
+}
+const around = (d, angle, a) => dot.copy(d).multiplyScalar(Math.cos(angle)).addScaledVector(along, Math.sin(angle) * Math.cos(a)).addScaledVector(side, Math.sin(angle) * Math.sin(a));
+function drawRing(d, size) {
+  const p = ring.geometry.attributes.position;
+  lay(d);
   for (let i = 0; i < RING; i++) {
-    const a = i * TAU / RING;
-    dot.copy(d).multiplyScalar(Math.cos(angle)).addScaledVector(along, Math.sin(angle) * Math.cos(a)).addScaledVector(side, Math.sin(angle) * Math.sin(a));
+    around(d, size / land.shape.radius, i * TAU / RING);
     dot.multiplyScalar(land.surfaceAt(dot) + 0.12);
     p.setXYZ(i, dot.x, dot.y, dot.z);
   }
   p.needsUpdate = true;
-  line.visible = true;
+  ring.visible = true;
+}
+function drawMarks() {
+  const p = mark.geometry.attributes.position, R = land.shape.radius;
+  let at = 0;
+  for (const item of state.chosen) {
+    const size = KINDS[item.kind].radius * item.size;
+    lay(dotAt.copy(item));
+    for (let i = 0; i < SIDES; i++) {
+      const high = land.surfaceAt(around(dotAt, size / R, i * TAU / SIDES)) + 0.12;
+      for (const edge of EDGES) {
+        around(dotAt, (size + edge) / R, i * TAU / SIDES).multiplyScalar(high);
+        p.setXYZ(at++, dot.x, dot.y, dot.z);
+      }
+    }
+  }
+  p.clearUpdateRanges();
+  p.addUpdateRange(0, at * 3);
+  p.needsUpdate = true;
+  mark.geometry.setDrawRange(0, state.chosen.length * CORNERS);
 }
 
 // ---------- 復原、自動儲存 ----------
 
-let past = [], now = -1, dirtyLand = true, dirtyItems = true, dirtyLook = true;
+let past = [], now = -1, dirtyLand = true, dirtyItems = true, dirtyLook = true, dirtyMarks = true;
 const snapshot = () => ({
   heights: land.heights.slice(), ground: land.ground.slice(), items: props.items.map((i) => ({ ...i })),
   shape: { ...land.shape }, colors: { ...land.colors }, look: { ...sky.look }, style: state.style,
@@ -138,7 +179,7 @@ function restore(s) {
 
 // 整顆星球都換過：重新計算，並讓面板顯示目前的設定
 function changed() {
-  choose(null);
+  choose([]);
   dirtyLand = dirtyItems = true;
   showLook();
 }
@@ -306,13 +347,17 @@ function begin(e) {
   if (tool === "look") return;
   if (tool === "pick") {
     const item = props.pick(raycaster);
-    choose(item);
-    if (!item) return;
+    if (e.shiftKey) { // 放開時才知道是點一下還是拉方框
+      stroke = { item, box: true, sx: e.clientX, sy: e.clientY };
+      return;
+    }
+    if (!item) return choose([]);
+    if (!state.chosen.includes(item)) choose([item]);
     const at = land.hit(raycaster.ray, point);
     // 記住從抓的位置到東西腳下要轉多少，拖動時才不會跳一下
     const away = new THREE.Quaternion();
-    if (at) away.setFromUnitVectors(at, new THREE.Vector3(item.x, item.y, item.z));
-    stroke = { item, away, sx: e.clientX, sy: e.clientY };
+    if (at) away.setFromUnitVectors(at, dotAt.copy(item));
+    stroke = { item, away, from: state.chosen.map((i) => ({ ...i })), sx: e.clientX, sy: e.clientY };
     return;
   }
   const at = land.hit(raycaster.ray, point);
@@ -348,25 +393,69 @@ function work(dt) {
   }
 }
 
+// 把 from 裡的東西繞著球心一起轉到新位置，彼此的距離和方向都不變
+const move = new THREE.Quaternion(), upright = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+function moveAll(items, from, start, end) {
+  move.setFromUnitVectors(start, end);
+  for (const [n, item] of items.entries()) {
+    const old = from[n];
+    dot.copy(old);
+    const facing = new THREE.Quaternion().setFromUnitVectors(UP, dot).premultiply(move);
+    const { x, y, z } = dot.applyQuaternion(move).normalize();
+    facing.premultiply(upright.setFromUnitVectors(UP, dot).invert());
+    Object.assign(item, { x, y, z, turn: old.turn + 2 * Math.atan2(facing.y, facing.w) });
+  }
+}
+
 function drag(e) {
-  if (!stroke?.item) return;
-  if (!stroke.changed && Math.hypot(e.clientX - stroke.sx, e.clientY - stroke.sy) < 5) return;
+  if (stroke?.sx === undefined) return;
+  if (!stroke.moved && Math.hypot(e.clientX - stroke.sx, e.clientY - stroke.sy) < 5) return;
+  stroke.moved = true;
+  if (stroke.box) return showBox(e);
   const at = land.hit(raycaster.ray, point);
   if (!at) return;
-  const { x, y, z } = at.applyQuaternion(stroke.away).normalize();
-  Object.assign(stroke.item, { x, y, z });
+  const held = stroke.from[state.chosen.indexOf(stroke.item)];
+  moveAll(state.chosen, stroke.from, dotAt.copy(held), at.applyQuaternion(stroke.away).normalize());
   stroke.changed = dirtyItems = true;
 }
 
+function showBox(e) {
+  const box = canvas.getBoundingClientRect(), x = [stroke.sx, e.clientX].sort((a, b) => a - b), y = [stroke.sy, e.clientY].sort((a, b) => a - b);
+  stroke.area = { x, y };
+  Object.assign($("box").style, { left: `${x[0] - box.left}px`, top: `${y[0] - box.top}px`, width: `${x[1] - x[0]}px`, height: `${y[1] - y[0]}px` });
+  $("box").hidden = false;
+}
+
+// 方框裡看得到的東西。背面的不算
+function inBox({ x, y }) {
+  const box = canvas.getBoundingClientRect(), at = new THREE.Vector3(), eye = new THREE.Vector3();
+  camera.updateMatrixWorld();
+  return props.items.filter((item) => {
+    at.copy(props.place(item).position);
+    if (eye.subVectors(camera.position, at).dot(at) < 0) return false;
+    at.addScaledVector(dot.copy(item), KINDS[item.kind].radius * item.size).project(camera); // 大約在東西的中間
+    const px = box.left + (at.x + 1) / 2 * box.width, py = box.top + (1 - at.y) / 2 * box.height;
+    return px >= x[0] && px <= x[1] && py >= y[0] && py <= y[1];
+  });
+}
+
 function finish() {
-  const done = stroke?.changed;
+  const done = stroke;
   stroke = null;
-  if (done) commit();
+  $("box").hidden = true;
+  if (!done) return;
+  const { item } = done;
+  if (done.box) {
+    if (done.area) choose([...new Set([...state.chosen, ...inBox(done.area)])]);
+    else if (item) choose(state.chosen.includes(item) ? state.chosen.filter((i) => i !== item) : [...state.chosen, item]);
+  } else if (item) choose(done.moved ? state.chosen : [item]); // 在一群裡只點一下，就改成只選它
+  if (done.changed) commit();
 }
 
 function cancel() {
   if (stroke?.changed) restore(past[now]);
   stroke = null;
+  $("box").hidden = true;
 }
 
 const fingers = new Set();
@@ -408,7 +497,7 @@ canvas.addEventListener("keydown", (e) => {
     e.preventDefault();
     camera.updateMatrixWorld();
     const box = canvas.getBoundingClientRect();
-    lastPointer = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    lastPointer = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2, shiftKey: e.shiftKey };
     begin(lastPointer);
     if (stroke && SCULPT.includes(state.tool)) work(0.2);
     finish();
@@ -420,7 +509,7 @@ addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
     e.preventDefault();
     step(key === "y" || e.shiftKey ? 1 : -1);
-  } else if ((key === "delete" || key === "backspace") && state.chosen && !stroke) removeChosen();
+  } else if ((key === "delete" || key === "backspace") && state.chosen.length && !stroke) removeChosen();
 });
 
 // ---------- 面板 ----------
@@ -469,7 +558,7 @@ function choice(parent, entries, current, pick) {
 
 function setTool(tool) {
   state.tool = tool;
-  if (tool !== "pick") choose(null);
+  if (tool !== "pick") choose([]);
   $("groundRow").hidden = tool !== "paint";
   $("kindRow").hidden = tool !== "put";
   $("radiusRow").hidden = ["put", "pick", "look"].includes(tool);
@@ -482,20 +571,29 @@ function setTool(tool) {
   $("hint").textContent = TOOLS[tool][1] + MOVE;
 }
 
-function choose(item) {
-  state.chosen = item;
+// 選一個時，拉桿是它的方向和大小；選很多個時，拉桿是每一個再多轉多少、放大幾倍
+let base = [];
+function choose(items) {
+  const [item] = items, many = items.length > 1;
+  state.chosen = items;
+  base = items.map(({ turn, size }) => (many ? { turn, size } : { turn: 0, size: 1 }));
+  dirtyMarks = true;
   $("chosen").hidden = !item;
-  mark.visible = false;
   if (!item) return;
-  $("chosenName").textContent = `選取中：${KINDS[item.kind].name}`;
-  $("turn").value = Math.round(THREE.MathUtils.radToDeg(THREE.MathUtils.euclideanModulo(item.turn, TAU)) / 5) * 5 % 360;
-  $("size").value = item.size;
+  $("chosenName").textContent = many ? `選取了 ${items.length} 個` : `選取中：${KINDS[item.kind].name}`;
+  $("turnLabel").textContent = many ? "每個再轉" : "方向";
+  $("sizeLabel").textContent = many ? "每個縮放" : "大小";
+  $("copy").textContent = many ? `複製 ${items.length} 個` : "複製一個";
+  $("remove").textContent = many ? `刪除 ${items.length} 個` : "刪除";
+  $("turn").value = many ? 0 : Math.round(THREE.MathUtils.radToDeg(THREE.MathUtils.euclideanModulo(item.turn, TAU)) / 5) * 5 % 360;
+  $("size").value = many ? 1 : item.size;
   label();
 }
 
 function removeChosen() {
-  props.setItems(props.items.filter((i) => i !== state.chosen));
-  choose(null);
+  const gone = new Set(state.chosen);
+  props.setItems(props.items.filter((i) => !gone.has(i)));
+  choose([]);
   dirtyItems = true;
   commit();
 }
@@ -517,20 +615,30 @@ choice($("tools"), Object.entries(TOOLS).map(([k, v]) => [k, v[0]]), state.tool,
 choice($("groundRow"), [[0, "自動"], [1, "平原"], [2, "低地"], [3, "岩壁"], [4, "山頂"]], 0, (v) => (state.ground = v));
 choice($("kindRow"), Object.entries(KINDS).map(([k, v]) => [k, v.name]), state.kind, (v) => (state.kind = v));
 for (const input of document.querySelectorAll("input[type=range]")) input.addEventListener("input", label);
-$("turn").addEventListener("input", () => { state.chosen.turn = THREE.MathUtils.degToRad(Number($("turn").value)); dirtyItems = true; });
-$("size").addEventListener("input", () => { state.chosen.size = Number($("size").value); dirtyItems = true; });
+$("turn").addEventListener("input", () => {
+  for (const [n, item] of state.chosen.entries()) item.turn = base[n].turn + THREE.MathUtils.degToRad(Number($("turn").value));
+  dirtyItems = true;
+});
+$("size").addEventListener("input", () => {
+  for (const [n, item] of state.chosen.entries()) item.size = THREE.MathUtils.clamp(base[n].size * Number($("size").value), 0.4, 2.5);
+  dirtyItems = true;
+});
 $("turn").onchange = $("size").onchange = commit;
 $("undo").onclick = () => step(-1);
 $("redo").onclick = () => step(1);
 $("remove").onclick = removeChosen;
 $("copy").onclick = () => {
-  if (props.items.length >= props.MAX) return say(`最多擺 ${props.MAX} 個東西。`);
-  const from = state.chosen, d = new THREE.Vector3(from.x, from.y, from.z);
-  const aside = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).cross(d).normalize();
-  const { x, y, z } = d.addScaledVector(aside, KINDS[from.kind].radius * 1.5 / land.shape.radius).normalize();
-  const item = { ...from, x, y, z };
-  props.items.push(item);
-  choose(item);
+  const from = state.chosen, middle = new THREE.Vector3();
+  if (props.items.length + from.length > props.MAX) return say(`最多擺 ${props.MAX} 個東西，現在有 ${props.items.length} 個。`);
+  for (const item of from) middle.add(dot.copy(item));
+  if (middle.length() < 0.01) middle.copy(from[0]);
+  middle.normalize();
+  const aside = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).cross(middle).normalize();
+  const wide = Math.max(...from.map((i) => KINDS[i.kind].radius));
+  const copies = from.map((i) => ({ ...i }));
+  moveAll(copies, from, middle, middle.clone().addScaledVector(aside, wide * 1.5 / land.shape.radius).normalize());
+  props.items.push(...copies);
+  choose(copies);
   dirtyItems = true;
   commit();
 };
@@ -648,12 +756,12 @@ $("picture").onclick = () => {
 
 // ---------- 開始 ----------
 
-const dotAt = new THREE.Vector3();
 function refresh() {
   if (dirtyLand) land.rebuild();
   if (dirtyItems || dirtyLand) props.sync();
   if (dirtyLook || dirtyLand) { sky.apply(); fit(); }
-  dirtyLand = dirtyItems = dirtyLook = false;
+  if (dirtyMarks || dirtyItems || dirtyLand) drawMarks();
+  dirtyLand = dirtyItems = dirtyLook = dirtyMarks = false;
 }
 
 function resize() {
@@ -691,11 +799,11 @@ renderer.setAnimationLoop((time) => {
     camera.updateMatrixWorld();
     aim(lastPointer);
   }
-  if (stroke && !stroke.item && lastPointer) work(dt);
+  if (stroke && state.tool !== "pick" && lastPointer) work(dt);
   refresh();
   const at = lastPointer && !["look", "pick"].includes(state.tool) ? locate() : null;
-  if (at) drawRing(ring, at, radiusNow());
+  if (at) drawRing(at, radiusNow());
   else ring.visible = false;
-  if (state.chosen) drawRing(mark, dotAt.copy(state.chosen), KINDS[state.chosen.kind].radius * state.chosen.size);
+  mark.visible = state.chosen.length > 0;
   renderer.render(scene, camera);
 });

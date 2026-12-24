@@ -26,6 +26,8 @@ body {
 #view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 #view:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 
+/* 按住 Shift 拖出來的選取框。深色外圈讓它在亮的星球上也看得到 */
+#box { position: absolute; border: 2px solid var(--accent); outline: 2px solid #14182c; background: rgb(255 212 138 / 0.12); pointer-events: none; }
 #hint, #stats {
   position: absolute;
   left: 16px;

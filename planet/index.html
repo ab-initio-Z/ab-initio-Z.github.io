@@ -4,37 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>星球設計</title>
-  <script src="../fresh.js?v=177d8588" async></script>
-  <link rel="stylesheet" href="planet.css?v=177d8588">
+  <script src="../fresh.js?v=0c3f9238" async></script>
+  <link rel="stylesheet" href="planet.css?v=0c3f9238">
   <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
   <script type="importmap" data-with="drift/models">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../drift/models/alive.js": "../drift/models/alive.js?v=177d8588",
-        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=177d8588",
-        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=177d8588",
-        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=177d8588",
-        "../drift/models/belt.js": "../drift/models/belt.js?v=177d8588",
-        "../drift/models/creatures.js": "../drift/models/creatures.js?v=177d8588",
-        "../drift/models/debris.js": "../drift/models/debris.js?v=177d8588",
-        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=177d8588",
-        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=177d8588",
-        "../drift/models/island.js": "../drift/models/island.js?v=177d8588",
-        "../drift/models/kit.js": "../drift/models/kit.js?v=177d8588",
-        "../drift/models/raft.js": "../drift/models/raft.js?v=177d8588",
-        "../drift/models/reef.js": "../drift/models/reef.js?v=177d8588",
-        "../drift/models/ruin.js": "../drift/models/ruin.js?v=177d8588",
-        "../drift/models/surface.js": "../drift/models/surface.js?v=177d8588",
-        "../drift/models/traveler.js": "../drift/models/traveler.js?v=177d8588",
-        "./color.js": "./color.js?v=177d8588",
-        "./look.js": "./look.js?v=177d8588",
-        "./main.js": "./main.js?v=177d8588",
-        "./models.js": "./models.js?v=177d8588",
-        "./picker.js": "./picker.js?v=177d8588",
-        "./props.js": "./props.js?v=177d8588",
-        "./terrain.js": "./terrain.js?v=177d8588"
+        "../drift/models/alive.js": "../drift/models/alive.js?v=0c3f9238",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=0c3f9238",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=0c3f9238",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=0c3f9238",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=0c3f9238",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=0c3f9238",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=0c3f9238",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=0c3f9238",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=0c3f9238",
+        "../drift/models/island.js": "../drift/models/island.js?v=0c3f9238",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=0c3f9238",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=0c3f9238",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=0c3f9238",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=0c3f9238",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=0c3f9238",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=0c3f9238",
+        "./color.js": "./color.js?v=0c3f9238",
+        "./look.js": "./look.js?v=0c3f9238",
+        "./main.js": "./main.js?v=0c3f9238",
+        "./models.js": "./models.js?v=0c3f9238",
+        "./picker.js": "./picker.js?v=0c3f9238",
+        "./props.js": "./props.js?v=0c3f9238",
+        "./terrain.js": "./terrain.js?v=0c3f9238"
       }
     }
   </script>
@@ -42,6 +42,7 @@
 <body>
   <main id="stage">
     <canvas id="view" tabindex="0" aria-label="星球畫面。方向鍵轉視角，加減鍵縮放，Enter 在畫面中央使用目前的工具。"></canvas>
+    <div id="box" hidden></div>
     <p id="hint" role="status">載入中…</p>
     <p id="stats"></p>
   </main>
@@ -75,9 +76,9 @@
           <input id="power" type="range" min="1" max="10" step="1" value="5"></div>
         <div id="chosen">
           <p id="chosenName"></p>
-          <div class="slider"><label for="turn">方向</label><output id="turnValue"></output>
+          <div class="slider"><label id="turnLabel" for="turn">方向</label><output id="turnValue"></output>
             <input id="turn" type="range" min="0" max="355" step="5"></div>
-          <div class="slider"><label for="size">大小</label><output id="sizeValue"></output>
+          <div class="slider"><label id="sizeLabel" for="size">大小</label><output id="sizeValue"></output>
             <input id="size" type="range" min="0.4" max="2.5" step="0.05"></div>
           <div class="row">
             <button id="copy" type="button">複製一個</button>
@@ -146,6 +147,6 @@
       </section>
     </div>
   </aside>
-  <script type="module" src="main.js?v=177d8588"></script>
+  <script type="module" src="main.js?v=0c3f9238"></script>
 </body>
 </html>
