@@ -709,20 +709,25 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
   const y = top(onIsle.x, onIsle.z);
   return y === null ? null : group.localToWorld(onIsle.setY(y)).y;
 }
+let wet = false; // 正在下光雨
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
-  const away = outside(), got = [], sky = weatherAt(s);
-  let found = null;
-  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on, sky.rain)) {
+  const away = outside(), got = [], today = weatherAt(s);
+  let found = null, watered = false;
+  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on, today.rain)) {
     dirty = true;
     if (type === "got") got.push(`${ITEMS[item].name} ×${n}`);
     if (type === "found") found = name;
     if (type === "airLow") say("氧氣快用完了，往樹的光走回去。", 0, 6000);
-    if (type === "rained") say("光雨幫作物澆了水。", 0, 4500);
+    if (type === "rained") watered = true;
     if (type === "grown" && player.place === home) say("作物長好了，可以收成。", 0, 4500);
     if (type === "mealOver") say("果實的效果過了，腳步恢復平常的速度。", 0, 4000);
     if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
   }
+  const raining = today.rain >= RULES.rainWets;
+  if (watered) say("光雨落下來，幫作物澆了水。", 0, 5500);
+  else if (raining && !wet) say("下起光雨了，樹會長得快一點。", 0, 5500);
+  wet = raining;
   if (got.length && !hud.busy) say(found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}`, 0, found ? 6000 : 3500);
   player.haste = game.state.meal > 0 ? RULES.mealPace : 1;
   finale.update(dt, clock);
@@ -738,8 +743,8 @@ function live(dt) {
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
-  sound.mood({ danger, dark: darknessAt(s), rain: sky.rain });
-  weather.update(dt, clock, { ...sky, home: home.group, player: free.on ? camera.position : player.world, floor: player.place === home ? onDeck : player.place.top ? floorHere : null });
+  sound.mood({ danger, dark: darknessAt(s), rain: today.rain });
+  weather.update(dt, clock, { ...today, home: home.group, player: free.on ? camera.position : player.world, floor: player.place === home ? onDeck : player.place.top ? floorHere : null });
   holdGun();
   hook.update(dt);
   hud.update(away && !free.on && !game.state.done.finale, !!docked, docked?.order ?? null);
