@@ -1,4 +1,4 @@
-// 島上的聚落：用「文明素材組合」（culture/）的部位蓋。三個勢力各有固定的文明，遠遠看到屋頂和旗就知道是誰的島
+// 島上的聚落：用「文明素材組合」（culture/）的部位蓋。三個風格各有固定的文明，遠遠看到屋頂和旗就分得出是哪一種
 // 換長相改 FACTIONS。部位名稱見 culture/mix.js 的 MIX_SLOTS，樣式見同一個檔案的 FORMS
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -23,13 +23,13 @@ const all = (culture, other = {}) => ({ ...Object.fromEntries(MIX_SLOTS.map((slo
   flag   旗上的記號。三種形狀不同，不只靠顏色分
 */
 export const FACTIONS = {
-  fight: { name: "反擊派", slots: [all("teutonic", { crown: "medpunk", roof: "medpunk", door: "medpunk" }), all("medpunk", { base: "teutonic", window: "teutonic", column: "teutonic" })],
+  heavy: { name: "厚重", slots: [all("teutonic", { crown: "medpunk", roof: "medpunk", door: "medpunk" }), all("medpunk", { base: "teutonic", window: "teutonic", column: "teutonic" })],
     main: [{ form: "terrace", wide: 3, floors: 2 }, { form: "house", wide: 3, deep: 2, floors: 1 }, { form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 0, flag: "blade", color: 0xff7a2e, cloth: 0xa8322a },
-  leave: { name: "逃離派", slots: [all("astral", { wall: "hyperborea" }), all("hyperborea", { roof: "astral", base: "astral", door: "astral" })],
+  light: { name: "輕巧", slots: [all("astral", { wall: "hyperborea" }), all("hyperborea", { roof: "astral", base: "astral", door: "astral" })],
     main: [{ form: "house", wide: 3, deep: 1, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 1 }, { form: "house", wide: 1, deep: 2, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "house", wide: 1, deep: 1, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 0, flag: "star", color: 0x7ff4ff, cloth: 0x2c4a8c },
-  chaos: { name: "混亂派", slots: [all("industrial", { window: "maya", roof: "viking", base: "darkfantasy", column: "medpunk" }), all("darkfantasy", { wall: "industrial", door: "maya", roof: "medpunk", crown: "viking" }), all("maya", { wall: "teutonic", window: "industrial", column: "astral", crown: "darkfantasy" })],
+  mixed: { name: "混合", slots: [all("industrial", { window: "maya", roof: "viking", base: "darkfantasy", column: "medpunk" }), all("darkfantasy", { wall: "industrial", door: "maya", roof: "medpunk", crown: "viking" }), all("maya", { wall: "teutonic", window: "industrial", column: "astral", crown: "darkfantasy" })],
     main: [{ form: "house", wide: 3, deep: 2, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 2 }, { form: "tower", floors: 3 }, { form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 45, flag: "split", color: 0xff5ad0, cloth: 0x4b3a5a },
 };
