@@ -30,23 +30,156 @@ html, body {
   position: fixed;
   left: 1rem;
   right: 1rem;
-  bottom: 12%;
-  margin: 0;
+  bottom: max(12%, 6rem);
   text-align: center;
-  font-size: 1.1rem;
-  letter-spacing: 0.08em;
-  text-shadow: 0 0 12px #000;
+  font-size: 1rem;
+  line-height: 1.5;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
   pointer-events: none;
-  transition: opacity 1.2s;
+  transition: opacity 0.6s;
 }
 
-#back {
+/* ---------- 介面：底色夠深，疊在黑洞或銀河上都讀得到 ---------- */
+
+:root {
+  --surface: rgb(12 16 34 / 0.9);
+  --ink: #eef2ff;
+  --ink-soft: #b9c3e6;
+  --line: #7f8dbd;
+  --accent: #ffd48a;
+}
+
+[hidden] { display: none !important; }
+
+.button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #14182c;
+  font: inherit;
+  font-size: 1rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 180ms;
+}
+
+.button.quiet {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.button:hover { filter: brightness(1.15); }
+.button:active { filter: brightness(0.85); }
+
+.button:focus-visible, #speed:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #0c1022;
+}
+
+#bar {
   position: fixed;
-  top: 1rem;
-  left: 1rem;
-  color: #dfe6ff;
-  opacity: 0.6;
-  font-size: 0.9rem;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
 }
 
-#back:hover, #back:focus { opacity: 1; }
+#dock {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  pointer-events: none;
+}
+
+#bar > *, #panel, #pads { pointer-events: auto; }
+
+#panel {
+  box-sizing: border-box;
+  width: 240px;
+  padding: 16px;
+  display: grid;
+  gap: 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+#keys {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+#keys div {
+  display: flex;
+  justify-content: space-between;
+}
+
+#keys dt { color: var(--ink-soft); }
+#keys dd { margin: 0; }
+
+#speedRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+#speedRow label { color: var(--ink-soft); }
+#speedValue { font-variant-numeric: tabular-nums; }
+
+#speed {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#pads {
+  margin-left: auto;
+  display: none;
+  gap: 8px;
+}
+
+#pads .button {
+  min-width: 64px;
+  padding: 0 8px;
+  white-space: nowrap;
+  min-height: 56px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 觸控裝置：顯示按住移動的按鈕，收起鍵盤說明 */
+@media (pointer: coarse) {
+  #pads { display: flex; }
+  #keys, .key { display: none; }
+  #panel { gap: 16px; }
+  #speed { height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #veil, #message, .button { transition: none; }
+}

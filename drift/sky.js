@@ -46,6 +46,7 @@ const COMMON = /* glsl */ `
 const DOME_FRAGMENT = /* glsl */ `
   ${COMMON}
   uniform vec3 uSun;
+  uniform float uUnder; // 1 = 鏡頭在水裡
   varying vec3 vWorld;
 
   // 天上的星：細小、銳利、會閃爍
@@ -138,7 +139,19 @@ const DOME_FRAGMENT = /* glsl */ `
   void main() {
     vec3 rd = normalize(vWorld - cameraPosition);
     vec3 col;
-    if (rd.y < 0.0 && cameraPosition.y > 0.0) {
+    if (uUnder > 0.5) {
+      col = galaxy(vec3(rd.x, -abs(rd.y), rd.z)); // 斜著往上看，水面會把銀河反射回來
+      if (rd.y > 0.0) {
+        // 往正上方看，視線會折射穿出水面，看見一圈天空
+        float dist = -cameraPosition.y / max(rd.y, 0.001);
+        vec2 s = ripple(cameraPosition.xz + rd.xz * dist) / (1.0 + dist * 0.03);
+        vec3 n = normalize(vec3(s.x, -1.0, s.y));
+        vec3 through = refract(rd, n, 1.33);
+        float open = smoothstep(0.0, 0.35, through.y);
+        col = mix(col * 0.7, sky(normalize(through + vec3(0.0, 0.0001, 0.0))), open);
+      }
+      col = mix(vec3(0.010, 0.022, 0.065), col, smoothstep(0.05, 0.28, abs(rd.y))); // 水中的遠方是深藍
+    } else if (rd.y < 0.0 && cameraPosition.y > 0.0) {
       // 視線穿過水面時會折射，波紋讓底下的銀河晃動
       float dist = cameraPosition.y / max(-rd.y, 0.001);
       vec2 s = ripple(cameraPosition.xz + rd.xz * dist) / (1.0 + dist * 0.03);
@@ -155,7 +168,7 @@ const DOME_FRAGMENT = /* glsl */ `
 
 export function createDome(time) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uFog: { value: FOG }, uSun: { value: SUN } },
+    uniforms: { uTime: time, uFog: { value: FOG }, uSun: { value: SUN }, uUnder: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       void main() {
@@ -176,7 +189,7 @@ export function createDome(time) {
 }
 
 export function createWater(time) {
-  const water = new Reflector(new THREE.PlaneGeometry(4000, 4000), {
+  const water = new Reflector(new THREE.PlaneGeometry(14000, 14000), {
     textureWidth: 512,
     textureHeight: 512,
     shader: {

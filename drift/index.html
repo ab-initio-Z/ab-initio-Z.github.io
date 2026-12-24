@@ -17,8 +17,33 @@
 <body>
   <canvas id="view"></canvas>
   <div id="veil"></div>
-  <p id="message">載入中…</p>
-  <a id="back" href="../">草稿列表</a>
+  <p id="message" role="status">載入中…</p>
+
+  <nav id="bar">
+    <a class="button quiet" href="../">草稿列表</a>
+    <button class="button" id="observe" type="button" aria-keyshortcuts="O">觀察者模式</button>
+  </nav>
+
+  <div id="dock">
+    <section id="panel" aria-label="觀察者模式" hidden>
+      <dl id="keys">
+        <div><dt>看四周</dt><dd>拖曳</dd></div>
+        <div><dt>飛行</dt><dd>W A S D</dd></div>
+        <div><dt>上升、下降</dt><dd>E、Q</dd></div>
+      </dl>
+      <div id="speedRow">
+        <label for="speed">飛行速度</label>
+        <output id="speedValue" for="speed"></output>
+        <input id="speed" type="range" min="4" max="120" step="1">
+      </div>
+      <button class="button quiet" id="hide" type="button" aria-keyshortcuts="H">隱藏介面<span class="key">（H）</span></button>
+    </section>
+    <div id="pads">
+      <button class="button quiet" id="up" type="button" tabindex="-1" data-key="KeyE" hidden>上升</button>
+      <button class="button quiet" id="down" type="button" tabindex="-1" data-key="KeyQ" hidden>下降</button>
+      <button class="button quiet" type="button" tabindex="-1" data-key="KeyW">前進</button>
+    </div>
+  </div>
   <script>
     // 3D 函式庫載入失敗，或瀏覽器不支援 WebGL 時，不要停在「載入中」
     window.addEventListener("error", () => {
