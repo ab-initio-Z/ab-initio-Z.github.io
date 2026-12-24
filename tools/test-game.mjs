@@ -210,3 +210,22 @@ test("引導：石頭夠了就改說按建造", () => {
   g.state.bag.stone = 4;
   assert.notEqual(goalOf(g.state)[1], before);
 });
+test("石碑：第一次讀拿到符文、範圍變大，重讀沒有，第十座以後沒有紀錄", () => {
+  const g = createGame(), before = g.airRadius;
+  assert.equal(g.read(0).fresh, true);
+  assert.equal(g.read(0).fresh, false);
+  assert.equal(g.airRadius, before + RULES.airPerRune);
+  assert.equal(g.read(10), null);
+  assert.equal(g.read(undefined), null);
+  assert.deepEqual(createGame(g.save()).state.read, [0]);
+  assert.deepEqual(createGame({ version: 1, read: [0, 0, 99, -1, "1", 2.5] }).state.read, [0]);
+});
+test("引導：前面都做完了，靠岸時提醒讀石碑", () => {
+  const g = createGame();
+  Object.assign(g.state.done, { amber: 1, hook: 1, build: 1, trade: 1, plant: 1 });
+  assert.equal(goalOf(g.state, true, 1)[0], "read");
+  assert.equal(goalOf(g.state, false, null), null);
+  assert.equal(goalOf(g.state, true, 12), null);
+  g.read(1);
+  assert.equal(goalOf(g.state, true, 1), null);
+});

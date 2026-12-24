@@ -168,6 +168,7 @@ export function createHologram(scaleOf) {
   const side = new THREE.Vector3(), sway = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0); // 星圖繞著 side 朝旅人傾斜，才看得到整張
   const state = {
     group, kind: null, open: false,
+    kinds: ["voice", "globe"],
     get shown() { return uniforms.uShow.value; },
     // parent：掛在漂浮物或島上；at：影像中心；root：光從哪裡射出來
     show(kind, parent, at, root, route) {

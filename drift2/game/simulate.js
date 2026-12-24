@@ -41,8 +41,9 @@ export function simulate(seconds, habits = HABITS) {
     }
     if (t < free) continue;
 
-    if (docked) { // 在島上：開箱、換東西，待夠了就回去
+    if (docked) { // 在島上：開箱、讀石碑、換東西，待夠了就回去
       if (game.open(docked, isles > 1)) { act(t, "chest", 8, "打開資源箱"); continue; }
+      if (game.read(isles - 1)?.fresh) { act(t, "read", 12, `讀石碑，找到第 ${state.read.length} 個符文`); continue; }
       const offers = t - since < habits.visit ? game.offers(docked).filter((o) => o.ok) : [], pick = offers.find((o) => o.item === "sapling") ?? offers.find((o) => o.item === "tank") ?? (game.count("amber") > 0 && state.saplings.length ? offers.find((o) => ITEMS[o.item].deco) : null);
       if (pick) { game.buy(docked, pick.item); act(t, "trade", 4, `用 ${pick.price} ${pick.pay === "iron" ? "塊鐵鎳合金" : "顆琥珀"}換${ITEMS[pick.item].name}`); continue; }
       if (t - since < habits.visit) continue;

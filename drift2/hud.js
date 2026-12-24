@@ -1,6 +1,7 @@
 // 遊戲介面：引導、背包、氧氣、現在能做的事、建造列、煉金台。規則在 game/rules.js，這裡只負責顯示
 import { ITEMS } from "./game/items.js";
 import { goalOf } from "./game/rules.js";
+import { RECORDS } from "./game/story.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...inside) => {
@@ -26,8 +27,9 @@ export function icon(item) {
   return svg;
 }
 
-export function createHud(game, { onBuild, onPick }) {
-  const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result");
+// toNext()：離下一座島多遠 { meters, seconds }，靠岸時是 null
+export function createHud(game, { onBuild, onPick, toNext }) {
+  const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result"), book = $("book"), notebook = $("notebook");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
   // 裝飾合成一項，建造時才一樣一樣列出來。建造時背包先收起來，數量看建造列
@@ -40,13 +42,35 @@ export function createHud(game, { onBuild, onPick }) {
     if (decos.length) bag.append(row(decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
     bag.hidden = !items.length || !!shownBuild;
   }
-  function drawGoal(docked) {
-    const now = goalOf(game.state, docked)?.[1] ?? "";
+  function drawGoal(docked, order) {
+    const now = goalOf(game.state, docked, order)?.[1] ?? "";
     if (now === shownGoal) return;
     shownGoal = now;
     goal.hidden = !now;
     goal.lastElementChild.textContent = now;
   }
+
+  /* ---------- 旅人筆記 ---------- */
+  let shownRead = 0;
+  function drawBook() { // 讀過第一塊石碑才出現
+    const n = game.state.read.length;
+    if (n === shownRead) return;
+    shownRead = n;
+    book.hidden = !n;
+    book.firstElementChild.textContent = `旅人筆記 ${n}/${RECORDS.length}`;
+  }
+  function openBook() {
+    if (!game.state.read.length) return;
+    document.exitPointerLock?.();
+    const n = game.state.read.length, far = toNext();
+    $("runes").replaceChildren(...RECORDS.map((_, i) => make("li", { className: i < n ? "on" : "" })));
+    $("found").textContent = `找到 ${n} 個符文，共 ${RECORDS.length} 個。樹的氧氣範圍是 ${game.airRadius} 公尺。`;
+    $("ahead").textContent = far === null ? "現在就靠在島邊。" : `下一座島還有 ${Math.round(far.meters / 10) * 10} 公尺，大約要漂 ${far.seconds < 60 ? `${Math.max(10, Math.round(far.seconds / 10) * 10)} 秒` : `${Math.round(far.seconds / 60)} 分鐘`}。`;
+    $("records").replaceChildren(...[...game.state.read].sort((a, b) => a - b).map((i) => make("li", {}, make("h3", { textContent: RECORDS[i].title }), make("p", { textContent: RECORDS[i].text }))));
+    notebook.showModal();
+  }
+  book.addEventListener("click", () => { book.blur(); openBook(); });
+  notebook.addEventListener("click", (e) => { if (e.target === notebook) notebook.close(); });
 
   /* ---------- 煉金台 ---------- */
   function drawTrade() {
@@ -78,7 +102,7 @@ export function createHud(game, { onBuild, onPick }) {
   });
 
   return {
-    get busy() { return trade.open; },
+    get busy() { return trade.open || notebook.open; },
     trade(key) {
       island = key;
       result.textContent = "";
@@ -98,7 +122,7 @@ export function createHud(game, { onBuild, onPick }) {
         return button;
       }));
     },
-    press(code) { list.find((a) => "Key" + a.key === code)?.run(); },
+    press(code) { if (code === "KeyN") return openBook(); list.find((a) => "Key" + a.key === code)?.run(); },
     // choices：可以放的東西，held：手上的。沒有就收起來
     build(choices, held) {
       const text = choices ? choices.map((c) => `${c.item}${c.note}${c.ok}`).join() + held : "";
@@ -115,9 +139,11 @@ export function createHud(game, { onBuild, onPick }) {
       }));
       if (focused) build.querySelector(`[data-item="${focused}"]`)?.focus();
     },
-    update(outside, docked) {
+    // docked：正靠著島；order：是第幾座島
+    update(outside, docked, order) {
       drawBag();
-      drawGoal(docked);
+      drawBook();
+      drawGoal(docked, order);
       const left = game.state.air / game.airMost, show = outside || left < 0.995;
       air.hidden = !show;
       if (!show) return;

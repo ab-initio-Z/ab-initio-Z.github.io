@@ -41,6 +41,12 @@ export function createGarden(home, game) {
     return drop;
   });
 
+  /* ---------- 符文：找到幾個，樹幹旁邊就繞著幾個 ---------- */
+  const runes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.085).scale(0.7, 1.25, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7ff0ff).multiplyScalar(1.5) }), 10), one = new THREE.Object3D();
+  runes.frustumCulled = false;
+  group.add(runes);
+  let lit = state.read.length; // 慢慢增加到現在的數量，新的那個會長出來
+
   /* ---------- 跳板：靠岸時從右舷伸到島上。島只有這一段離得夠近，也讓人一眼看出從哪裡上島 ---------- */
   const PLANK = { x0: EDGE_X - 0.3, x1: EDGE_X + 1.15, z0: -2.35, z1: -0.05 }, b = new Build();
   for (let i = 0; i < 7; i++) b.add(new THREE.BoxGeometry(1.5, 0.07, 0.3), i % 2 ? P.wood : P.woodDark, { at: [0.1, -0.02 - (i % 3) * 0.006, (i - 3) * 0.325], turn: [0, (i % 3 - 1) * 0.012, 0], top: P.woodLight });
@@ -142,6 +148,17 @@ export function createGarden(home, game) {
       if (was !== reach > 0.7) was ? home.decks.splice(home.decks.indexOf(PLANK), 1) : home.decks.push(PLANK);
       plank.visible = reach > 0;
       plank.position.set(EDGE_X + 0.45 - 1.6 * (1 - THREE.MathUtils.smoothstep(reach, 0, 1)), DECK + 0.02 - 0.16 * (1 - reach), -1.2);
+      lit = Math.min(state.read.length, lit + dt * 0.7);
+      runes.count = Math.ceil(lit);
+      for (let i = 0; i < runes.count; i++) {
+        const a = t * 0.16 + i / 10 * Math.PI * 2;
+        one.position.set(TREE.x + Math.cos(a) * 1.25, DECK + 2.05 + Math.sin(t * 0.8 + i * 1.7) * 0.09, TREE.z + Math.sin(a) * 1.25);
+        one.rotation.y = -a;
+        one.scale.setScalar(Math.min(1, lit - i) || 0.001);
+        one.updateMatrix();
+        runes.setMatrixAt(i, one.matrix);
+      }
+      runes.instanceMatrix.needsUpdate = true;
       drops.forEach((drop, i) => {
         drop.size += ((i < state.amber.ripe) - drop.size) * (i < state.amber.ripe ? k * 0.4 : k * 2);
         drop.group.visible = drop.size > 0.02;

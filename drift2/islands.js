@@ -89,10 +89,11 @@ export function* island({ order, seed }) {
   const items = [], free = (x, z, r) => rockAt(x, z) > (r + 0.8) / S && items.every((i) => Math.hypot(i.x - x, i.z - z) * S > i.r + r + 0.7) && Math.hypot(x - dock.x, z - dock.z) * S > r + 3.5;
   const put = (kind, x, z, size, turn) => items.push({ kind, x, z, size, turn, r: KINDS[kind].radius * size, y: heightAt(x, z) });
   let stone = null;
+  // 石碑靠岸的那一面要走得到，不然摸不到符文
   for (let far = 7; far < 26 && !stone; far += 0.7) for (const a of [0, 0.35, -0.35, 0.7, -0.7]) {
     const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S;
     const flat = Math.abs(heightAt(x + 0.02, z) - heightAt(x - 0.02, z)) + Math.abs(heightAt(x, z + 0.02) - heightAt(x, z - 0.02));
-    if (!stone && flat < 0.02 && free(x, z, 1.2)) { put("rune", x, z, 1.05, Math.PI / 2 + a * 0.5); stone = items[0]; }
+    if (!stone && flat < 0.02 && free(x, z, 1.2) && reachable(x + Math.cos(a + Math.PI) * 2.2 / S, z + Math.sin(a + Math.PI) * 2.2 / S)) { put("rune", x, z, 1.05, Math.PI / 2 + a * 0.5); stone = items[0]; }
   }
   // 煉金台放在離岸不遠的地方，資源箱要多走幾步
   const spots = {};

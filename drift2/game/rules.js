@@ -1,6 +1,7 @@
 // 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
 // 所有時間的單位是秒，長度是公尺
 import { DRIFTING, ITEMS, RECIPES, TRADES } from "./items.js";
+import { RECORDS } from "./story.js";
 
 export const RULES = {
   amberEvery: 80,   // 樹多久結一顆琥珀
@@ -9,6 +10,7 @@ export const RULES = {
   iceBoost: 40,     // 餵一塊冰，少等幾秒
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
+  airPerRune: 2,    // 每找到一個符文，範圍大多少
   air: 45,          // 離開範圍可以撐多久
   airPerSaplingTime: 15, // 每多一棵樹，多撐多久
   airPerTank: 15,   // 身上每多一個氧氣瓶，多撐多久
@@ -29,6 +31,7 @@ const fresh = () => ({
   opened: {},            // 開過的資源箱，用島的 key 記
   bought: {},            // 島的 key → 物品 → 換了幾個
   taken: {},             // 勾走的碎片
+  read: [],              // 讀過第幾座島的石碑（從 0 開始），一座一個符文
   done: {},              // 第一次做到的事
 });
 
@@ -66,7 +69,7 @@ export function createGame(saved) {
   const game = {
     state, count, has,
     get airMost() { return longest(state); },
-    get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling; },
+    get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling + state.read.length * RULES.airPerRune; },
 
     // 每一格呼叫一次。breathing：在不在氧氣範圍裡。回傳這段時間發生的事
     tick(dt, breathing) {
@@ -149,6 +152,18 @@ export function createGame(saved) {
       return true;
     },
 
+    // 讀石碑：order 是第幾座島。第一次讀才拿到符文；十座以後的石碑沒有紀錄
+    read(order) {
+      const record = RECORDS[order];
+      if (!record) return null;
+      const fresh = !state.read.includes(order);
+      if (fresh) {
+        state.read.push(order);
+        first("read");
+      }
+      return { ...record, fresh };
+    },
+
     make(item) {
       const recipe = RECIPES[item];
       if (!recipe || !take(recipe.needs)) return false;
@@ -190,9 +205,10 @@ export const GOALS = [
   ["trade", "等小島靠近，用琥珀在煉金台換樹苗"],
   ["plant", "把樹苗種在地基上"],
 ];
-// docked：正靠著島
-export function goalOf(state, docked = false) {
-  const goal = GOALS.find(([what]) => !state.done[what]) ?? null;
+// docked：正靠著島。order：是第幾座島
+export function goalOf(state, docked = false, order = null) {
+  const goal = GOALS.find(([what]) => !state.done[what]) ?? null, unread = docked && order !== null && order < RECORDS.length && !state.read.includes(order);
+  if (unread && (!goal || goal[0] === "plant")) return ["read", "找到島上的石碑，觸碰符文"];
   if (goal?.[0] === "build" && (state.bag.stone ?? 0) >= RECIPES.plate.needs.stone) return ["build", "按「建造」，在船頭鋪一格地基"];
   if (goal?.[0] === "plant" && state.bag.sapling) return ["plant", "回到船頭按「建造」，把樹苗種在地基上"];
   if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
@@ -232,6 +248,7 @@ function load(saved) {
   }
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
+  if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];
   if (number(old.air)) state.air = Math.min(old.air, longest(state));
   return state;
 }

@@ -230,8 +230,8 @@ function drift(dt) {
 }
 drift.speed = ROUTE.speed;
 const onPlank = () => player.at.x > EDGE_X; // 站在跳板上時先不要走
-// 第一座島：等到換過東西才離開。想先走就按「啟程」
-const holding = () => docked?.order === 0 && !game.state.done.trade;
+// 第一座島：等到換過樹苗、讀過石碑才離開。想先走就按「啟程」
+const holding = () => docked?.order === 0 && (!game.state.done.trade || (docked.rune && !game.state.read.includes(0)));
 function depart() {
   left.add(docked.key);
   docked = null;
@@ -527,6 +527,11 @@ let heat = 0; // 剛交易完，煉金台轉得更快
 const hud = createHud(game, {
   onBuild: (item) => (hand = item),
   onPick: (name) => { sound.play(name); heat = 1; },
+  toNext() {
+    if (docked) return null;
+    const meters = Math.max(0, nextOf("island", s + 40).s - s);
+    return { meters, seconds: meters / ROUTE.speed };
+  },
 });
 
 let prey = null; // 瞄準到的碎片
@@ -634,7 +639,7 @@ function live(dt) {
   sound.mood({ danger, dark: darknessAt(s) });
   holdGun();
   hook.update(dt);
-  hud.update(away && !free.on, !!docked);
+  hud.update(away && !free.on, !!docked, docked?.order ?? null);
 }
 
 let dirty = false, saving = true, kept = 0;
@@ -672,7 +677,19 @@ function touchRune({ on, kind }) {
     // 影像出現在樹和旅人之間
     const a = Math.atan2(player.at.x - TREE.x, player.at.z - TREE.z), out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     hologram.show(kind, home.group, TREE.clone().addScaledVector(out, 1.75).setY(DECK + 2.35), TREE.clone().addScaledVector(out, 0.5).setY(DECK + 1.5), mapAhead());
-  } else hologram.show(kind, on.group, on.rune.clone().add(here.set(0, 5.1, 0)), on.rune.clone().add(here.set(0, 2.2, 0)));
+  } else {
+    const record = game.read(on.order), image = hologram.kinds.includes(record?.image) ? record.image : kind;
+    hologram.show(image, on.group, on.rune.clone().add(here.set(0, 5.1, 0)), on.rune.clone().add(here.set(0, 2.2, 0)), game.state.read.length);
+    if (record) {
+      dirty = true;
+      say(record.text, 600, 8600);
+      if (record.fresh) {
+        sound.play("plant");
+        sayTimers.push(setTimeout(() => say(`找到一個符文，樹的氧氣範圍變成 ${game.airRadius} 公尺。按 N 看旅人筆記。`.replace(weak ? "按 N 看旅人筆記。" : "", ""), 0, 7000), 9400));
+      }
+      return;
+    }
+  }
   say("");
 }
 // 旁邊有沒有可以飄過去的遺跡

@@ -15,6 +15,7 @@ export const KNOBS = [
   ["stone", "建造", "一格地基要幾塊石頭", "塊", 1, 20, 1, RECIPES.plate.needs, "stone", ITEM],
   ["airRadius", "氧氣", "主樹的範圍", "公尺", 5, 60, 1, RULES, "airRadius", RULE],
   ["airPerSapling", "氧氣", "每多一棵樹，範圍大多少", "公尺", 0, 30, 1, RULES, "airPerSapling", RULE],
+  ["airPerRune", "氧氣", "每找到一個符文，範圍大多少", "公尺", 0, 10, 1, RULES, "airPerRune", RULE],
   ["air", "氧氣", "離開範圍能撐多久", "秒", 15, 600, 5, RULES, "air", RULE],
   ["airPerSaplingTime", "氧氣", "每多一棵樹，多撐多久", "秒", 0, 120, 5, RULES, "airPerSaplingTime", RULE],
   ["airPerTank", "氧氣", "每個氧氣瓶，多撐多久", "秒", 0, 120, 5, RULES, "airPerTank", RULE],

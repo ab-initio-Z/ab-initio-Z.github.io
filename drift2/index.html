@@ -129,6 +129,7 @@
   <div id="notes">
     <p id="goal" hidden><span>下一步</span><b></b></p>
     <ul id="bag" aria-label="背包" hidden></ul>
+    <button class="button" id="book" type="button" aria-keyshortcuts="N" aria-haspopup="dialog" hidden><span></span><span class="key">N</span></button>
   </div>
   </div>
 
@@ -156,6 +157,14 @@
     <ul id="offers"></ul>
     <p id="result" role="status"></p>
     <form method="dialog"><button class="button" id="leave">離開</button></form>
+  </dialog>
+  <dialog id="notebook" aria-labelledby="notebook-title">
+    <h2 id="notebook-title">旅人筆記</h2>
+    <ul id="runes" aria-hidden="true"></ul>
+    <p id="found"></p>
+    <p id="ahead"></p>
+    <ol id="records"></ol>
+    <form method="dialog"><button class="button">合上筆記</button></form>
   </dialog>
   <script>
     // 3D 函式庫載入失敗，或瀏覽器不支援 WebGL 時，不要停在「載入中」
