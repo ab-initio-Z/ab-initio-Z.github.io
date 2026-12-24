@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
-export const FOG = new THREE.Color(0x141a38);
+export const FOG = new THREE.Color(0x3a8fa3);
 export const SUN = new THREE.Vector3(0.25, 1.15, -0.8).normalize(); // 黑洞的方向
 
 const COMMON = /* glsl */ `
@@ -64,10 +64,10 @@ const DOME_FRAGMENT = /* glsl */ `
 
   vec3 sky(vec3 rd) {
     float up = max(rd.y, 0.0);
-    vec3 col = mix(uFog, vec3(0.008, 0.008, 0.03), pow(up, 0.45));
+    vec3 col = mix(uFog, mix(vec3(0.03, 0.10, 0.22), vec3(0.012, 0.014, 0.06), smoothstep(0.2, 0.8, up)), pow(up, 0.5));
     vec2 cloud = rd.xz / (0.6 + up);
     float n = fbm(cloud * 2.0 + 4.0);
-    col += vec3(0.065, 0.022, 0.095) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.4, up);
+    col += vec3(0.12, 0.06, 0.15) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.4, up);
 
     // 黑洞平面上的座標，1 = 黑洞半徑
     vec3 side = normalize(cross(uSun, vec3(0, 1, 0)));
@@ -121,7 +121,7 @@ const DOME_FRAGMENT = /* glsl */ `
     float arm = 0.5 + 0.5 * cos(2.0 * a + 4.2 * log(r + 0.08) + (dust - 0.5) * 1.6);
     float glow = exp(-r * 1.25) * (0.05 + 1.1 * pow(arm, 3.0)) * (0.1 + 1.5 * dust * dust);
 
-    vec3 col = vec3(0.008, 0.016, 0.05);
+    vec3 col = vec3(0.010, 0.115, 0.165);
     vec3 tint = mix(vec3(1.0, 0.72, 0.5), vec3(0.28, 0.45, 1.0), smoothstep(0.05, 0.5, r));
     tint = mix(tint, vec3(0.75, 0.3, 0.85), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
     col += tint * glow * 1.1;
@@ -150,7 +150,7 @@ const DOME_FRAGMENT = /* glsl */ `
         float open = smoothstep(0.0, 0.35, through.y);
         col = mix(col * 0.7, sky(normalize(through + vec3(0.0, 0.0001, 0.0))), open);
       }
-      col = mix(vec3(0.010, 0.022, 0.065), col, smoothstep(0.05, 0.28, abs(rd.y))); // 水中的遠方是深藍
+      col = mix(vec3(0.012, 0.09, 0.17), col, smoothstep(0.05, 0.28, abs(rd.y))); // 水中的遠方是深藍
     } else if (rd.y < 0.0 && cameraPosition.y > 0.0) {
       // 視線穿過水面時會折射，波紋讓底下的銀河晃動
       float dist = cameraPosition.y / max(-rd.y, 0.001);
@@ -223,18 +223,20 @@ export function createWater(time) {
           float dist = length(toEye);
           vec2 s = ripple(vWorld.xz) / (1.0 + dist * 0.012);
 
-          // 小船漾開的漣漪
+          // 木筏漾開的漣漪
           vec2 fromBoat = vWorld.xz - uBoat;
           float br = length(fromBoat);
-          float ring = sin(br * 3.2 - uTime * 2.6) * exp(-br * 0.28) * smoothstep(1.2, 2.4, br);
+          float ring = sin(br * 3.2 - uTime * 2.6) * exp(-max(br - 4.0, 0.0) * 0.22) * smoothstep(3.0, 5.0, br);
           s += fromBoat / max(br, 0.01) * ring * 0.10;
 
           vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
           float facing = max(dot(n, toEye / dist), 0.0);
-          float mirror = mix(0.05, 1.0, pow(1.0 - facing, 3.6)); // 越平視越像鏡子，越往下看越透明
+          float mirror = mix(0.16, 1.0, pow(1.0 - facing, 3.6)); // 越平視越像鏡子，越往下看越透明
           vec2 uv = vMirror.xy / vMirror.w + s * vec2(0.45, 0.9);
           vec3 col = texture2D(tDiffuse, uv).rgb;
-          col += vec3(0.25, 0.6, 0.9) * max(ring, 0.0) * 0.25;
+          col = mix(vec3(0.02, 0.34, 0.42), col, 0.35 + 0.45 * mirror); // 水本身的藍綠色
+          float crest = smoothstep(0.050, 0.075, length(s)) * exp(-dist * 0.03);
+          col += vec3(0.55, 0.9, 0.95) * (crest * 0.25 + max(ring, 0.0) * 0.18);
 
           float haze = 1.0 - exp(-pow(dist * 0.0011, 2.0));
           col = mix(col, uFog, haze * 0.75);

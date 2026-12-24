@@ -1,4 +1,4 @@
-// 觀察者模式：鏡頭離開小船，自由飛行，也能潛進水裡
+// 觀察者模式：鏡頭離開木筏，自由飛行，也能潛進水裡
 import * as THREE from "three";
 
 export const observer = { active: false, speed: 24 };

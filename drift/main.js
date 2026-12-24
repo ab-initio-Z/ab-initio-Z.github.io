@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FOG, SUN, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
+import { randomFrom, setSeaTime } from "./models/kit.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
 const canvas = document.getElementById("view");
@@ -10,49 +11,52 @@ const message = document.getElementById("message");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(FOG, 0.0019);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 8000);
 camera.rotation.order = "YXZ";
+const UNDERWATER = 1; // 整個在水下的東西放這一層，水面倒影就不用再畫一次
+camera.layers.enable(UNDERWATER);
 
 const time = { value: 0 };
 const dome = createDome(time);
 const water = createWater(time);
-const boat = createBoat();
+const raft = createBoat();
+const boat = raft.group;
 scene.add(dome, water, boat);
 
-scene.add(new THREE.HemisphereLight(0x8a78b8, 0x6fa4ff, 2.6)); // 水下的銀河由下往上照亮東西
-const sunLight = new THREE.DirectionalLight(0xffa078, 2.2);
-sunLight.position.copy(SUN);
-scene.add(sunLight);
+scene.add(new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 2.3)); // 水下的銀河由下往上照亮東西
+const sunLight = new THREE.DirectionalLight(0xffcfa0, 3);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.normalBias = 0.06;
+Object.assign(sunLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
+scene.add(sunLight, sunLight.target);
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
 // size：格子大小；chance：每格出現的機率；reach：往外看幾格
 const RULES = {
-  planet: { size: 150, chance: 0.15, reach: 4 },
+  island: { size: 150, chance: 0.16, reach: 3 },
   ruin: { size: 420, chance: 0.35, reach: 2 },
   school: { size: 95, chance: 0.45, reach: 2 },
+  reef: { size: 120, chance: 0.35, reach: 1 },
+  debris: { size: 70, chance: 0.4, reach: 2 },
 };
 const OPENING = [ // 一開始就看得到的東西
-  { kind: "planet", x: -24, z: -62, seed: 5 },
+  { kind: "island", x: -26, z: -62, seed: 5 },
   { kind: "ruin", x: 95, z: -270, seed: 1 },
   { kind: "school", x: 14, z: -30, seed: 4 },
+  { kind: "reef", x: -14, z: -30, seed: 2 },
+  { kind: "debris", x: 9, z: -22, seed: 3 },
 ];
 const CLEAR = 130; // 起點附近只放 OPENING
 
-function randomFrom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const things = new Map();
+const waiting = new Map(); // 等著生成的東西，分散在不同格畫面做，才不會卡住
 let nextPopulate = 0;
 
 function add(key, kind, x, z, random) {
@@ -64,6 +68,7 @@ function add(key, kind, x, z, random) {
     const c = Math.cos(turn), s = Math.sin(turn);
     thing.blocks = thing.blocks.map((b) => ({ x: b.x * c + b.z * s, z: -b.x * s + b.z * c, r: b.r }));
   }
+  if (kind === "reef") thing.group.traverse((o) => o.layers.set(UNDERWATER));
   scene.add(thing.group);
   things.set(key, { ...thing, kind, x, z });
 }
@@ -73,13 +78,13 @@ function remove(key) {
   scene.remove(group);
   group.traverse((o) => {
     o.geometry?.dispose();
-    o.material?.dispose();
+    if (!o.material?.userData.shared) o.material?.dispose();
   });
   things.delete(key);
 }
 
 function populate() {
-  // 小船和觀察者的鏡頭可能離得很遠，兩邊都要有東西
+  // 木筏和觀察者的鏡頭可能離得很遠，兩邊都要有東西
   const centers = observer.active ? [boat.position, camera.position] : [boat.position];
   centers.forEach(populateAround);
   for (const [key, t] of things) {
@@ -87,13 +92,32 @@ function populate() {
     const isFar = (c) => Math.max(Math.abs(t.x - c.x), Math.abs(t.z - c.z)) > size * (reach + 1.5);
     if (centers.every(isFar)) remove(key);
   }
+  for (const [key, w] of waiting) {
+    const { size, reach } = RULES[w.kind];
+    if (centers.every((c) => Math.max(Math.abs(w.x - c.x), Math.abs(w.z - c.z)) > size * (reach + 1.5))) waiting.delete(key);
+  }
+}
+
+// 先做離鏡頭最近的
+function buildNext() {
+  let nearest = null;
+  let best = Infinity;
+  for (const [key, w] of waiting) {
+    const d = Math.hypot(w.x - camera.position.x, w.z - camera.position.z);
+    if (d < best) [best, nearest] = [d, key];
+  }
+  if (nearest === null) return;
+  const { kind, x, z, random } = waiting.get(nearest);
+  waiting.delete(nearest);
+  add(nearest, kind, x, z, random);
 }
 
 function populateAround(center) {
   OPENING.forEach((o, i) => {
     const { size, reach } = RULES[o.kind];
     const near = Math.max(Math.abs(o.x - center.x), Math.abs(o.z - center.z)) < size * (reach + 1);
-    if (near && !things.has(`opening:${i}`)) add(`opening:${i}`, o.kind, o.x, o.z, randomFrom(o.seed));
+    const key = `opening:${i}`;
+    if (near && !things.has(key) && !waiting.has(key)) waiting.set(key, { ...o, random: randomFrom(o.seed) });
   });
   Object.entries(RULES).forEach(([kind, { size, chance, reach }], k) => {
     const cx = Math.floor(center.x / size);
@@ -101,19 +125,20 @@ function populateAround(center) {
     for (let i = cx - reach; i <= cx + reach; i++) {
       for (let j = cz - reach; j <= cz + reach; j++) {
         const key = `${kind}:${i}:${j}`;
-        if (things.has(key)) continue;
+        if (things.has(key) || waiting.has(key)) continue;
         const random = randomFrom(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k + 1, 83492791));
         if (random() > chance) continue;
         const x = (i + 0.2 + random() * 0.6) * size;
         const z = (j + 0.2 + random() * 0.6) * size;
         if (Math.hypot(x, z) < CLEAR + (kind === "ruin" ? 200 : 0)) continue;
-        add(key, kind, x, z, random);
+        waiting.set(key, { kind, x, z, random });
       }
     }
   });
 }
 
 populate();
+for (let i = 0; i < OPENING.length; i++) buildNext(); // 開場看得到的先做好，其餘邊漂邊做
 
 /* ---------- 操作 ---------- */
 
@@ -206,7 +231,7 @@ function toggleObserver() {
   }
   const on = observer.active;
   say("");
-  ui.observe.textContent = on ? "回到小船" : "觀察者模式";
+  ui.observe.textContent = on ? "回到木筏" : "觀察者模式";
   ui.panel.hidden = !on;
   ui.up.hidden = ui.down.hidden = !on;
   nextPopulate = 0;
@@ -256,7 +281,7 @@ function drift(dt, t) {
   let vx = Math.sin(heading) * 3;
   let vz = -Math.cos(heading) * 3;
   const { ahead, right } = steering();
-  if (!observer.active && (ahead || right)) { // 觀察時按鍵控制鏡頭，小船自己漂
+  if (!observer.active && (ahead || right)) { // 觀察時按鍵控制鏡頭，木筏自己漂
     const n = 14 / Math.hypot(ahead, right);
     vx += (-Math.sin(yaw) * ahead + Math.cos(yaw) * right) * n;
     vz += (-Math.cos(yaw) * ahead - Math.sin(yaw) * right) * n;
@@ -272,16 +297,16 @@ function drift(dt, t) {
       const dx = boat.position.x - x - b.x;
       const dz = boat.position.z - z - b.z;
       const d = Math.hypot(dx, dz) || 0.001;
-      if (d < b.r + 1.7) {
-        boat.position.x += (dx / d) * (b.r + 1.7 - d);
-        boat.position.z += (dz / d) * (b.r + 1.7 - d);
+      if (d < b.r + raft.radius) {
+        boat.position.x += (dx / d) * (b.r + raft.radius - d);
+        boat.position.z += (dz / d) * (b.r + raft.radius - d);
       }
     }
   }
 
   boat.position.y = 0.05 + Math.sin(t * 0.9) * 0.07;
-  boat.rotation.z = Math.sin(t * 0.7) * 0.035;
-  boat.rotation.x = Math.cos(t * 0.55) * 0.03;
+  boat.rotation.z = Math.sin(t * 0.7) * 0.02;
+  boat.rotation.x = Math.cos(t * 0.55) * 0.018;
   const face = Math.atan2(-velocity.x, -velocity.z);
   const turn = Math.atan2(Math.sin(face - boat.rotation.y), Math.cos(face - boat.rotation.y));
   boat.rotation.y += turn * (1 - Math.exp(-dt * 1.2));
@@ -298,8 +323,8 @@ function look(dt) {
     return;
   }
   forward.set(0, 0, -1).applyEuler(camera.rotation);
-  camera.position.copy(boat.position).addScaledVector(forward, -9);
-  camera.position.y = Math.max(camera.position.y + 1.6, 1.3); // 抬頭時鏡頭不會跑到水裡
+  camera.position.copy(boat.position).addScaledVector(forward, -17);
+  camera.position.y = Math.max(camera.position.y + 4.5, 1.3); // 抬頭時鏡頭不會跑到水裡
 }
 
 function resize() {
@@ -317,19 +342,28 @@ window.addEventListener("resize", resize);
 resize();
 
 let last = performance.now();
+let frame = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
   time.value += dt;
   const t = time.value;
+  setSeaTime(t);
 
   drift(dt, t);
+  raft.update(t);
+  if (++frame % 4 === 0) buildNext();
   if (t > nextPopulate) {
     populate();
     nextPopulate = t + 1;
   }
   for (const thing of things.values()) thing.update(t);
   look(dt);
+
+  // 影子只算鏡頭附近
+  const middle = observer.active ? camera.position : boat.position;
+  sunLight.target.position.set(middle.x, 0, middle.z);
+  sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 140);
 
   dome.position.copy(camera.position);
   dome.material.uniforms.uUnder.value = camera.position.y < 0 ? 1 : 0;
