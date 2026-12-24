@@ -5,6 +5,7 @@ import { gothicRuin, gothicRuinReady } from "../drift/models/gothic-ruin.js";
 import { DRY, GLOW, dry } from "./dry.js";
 import { glyph } from "./home.js";
 import { bake, solidGround } from "./ground.js";
+import { lighten, swapByDistance } from "./far.js";
 
 /* ---------- 斷掉的巨環：直徑約 260 公尺，漂浮物從中間穿過 ---------- */
 
@@ -113,11 +114,19 @@ const painted = new Map([[DRY, DRY.clone()]]);
 }
 const RUIN = 1.75; // 比舊版放大幾倍
 let ruinShape = null;
+const LIGHTER = [[120, 0.13], [260, 0.22], [450, 0.55]]; // 離鏡頭多遠，就把多大範圍裡的頂點併成一個（模型的單位，乘 2.8 是公尺）
+const lighter = new Map(); // 原本的形狀 → 遠景用的形狀
 // 換算要零點幾秒，在開場時先做好，漂流途中才不會頓一下
 export const ruinReady = gothicRuinReady.then((ok) => {
   if (!ok) return false;
   const big = new THREE.Matrix4().makeScale(RUIN, RUIN, RUIN);
-  ruinShape = bake(gothicRuin().solids.parts().map(({ geometry, matrix }) => ({ geometry, matrix: matrix.clone().premultiply(big) })));
+  const model = gothicRuin();
+  model.group.traverse(({ geometry }) => {
+    if (!geometry) return;
+    let last = geometry; // 從上一級繼續簡化，比每次從頭算快
+    lighter.set(geometry, LIGHTER.map(([far, cell]) => [far, (last = lighten(last, cell))]));
+  });
+  ruinShape = bake(model.solids.parts().map(({ geometry, matrix }) => ({ geometry, matrix: matrix.clone().premultiply(big) })));
   return true;
 });
 export function* ruin({ seed, order }) {
@@ -128,6 +137,9 @@ export function* ruin({ seed, order }) {
     o.castShadow = o.receiveShadow = false;
     if (o.isMesh) o.userData.keep = true; // 每次共用同一份模型，不要釋放
   });
+  const meshes = [];
+  made.group.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) swapByDistance(o, lighter.get(o.geometry));
   made.group.scale.setScalar(RUIN);
   made.group.position.set(side * 158, -26, 0);
   made.group.rotation.set(0.05, side * -0.95 + (random() - 0.5) * 0.2, side * 0.07); // 正面朝著漂過來的方向
