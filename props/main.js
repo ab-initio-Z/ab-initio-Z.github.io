@@ -192,6 +192,7 @@ function houseScene() {
       for (const [dx, dz, turn] of [[0, -1, 0], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [1, 0, -Math.PI / 2]]) if (!has(x + dx, z + dz)) {
         const made = wall(dz === 1 && x === Math.floor(rows[0].length / 2) ? "door" : n++ % 3 === 1 ? "window" : "wall", random);
         made.group.rotation.y = turn;
+        made.group.position.set(dx * 0.07, 0, dz * 0.07); // 剛好在兩格正中間，和遊戲一樣
         cell.add(made.group);
       }
       const top = roof({ n: has(x, z - 1), s: has(x, z + 1), e: has(x + 1, z), w: has(x - 1, z), ne: has(x + 1, z - 1), nw: has(x - 1, z - 1), se: has(x + 1, z + 1), sw: has(x - 1, z + 1) }, random);

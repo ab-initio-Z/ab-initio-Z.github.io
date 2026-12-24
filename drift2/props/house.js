@@ -12,9 +12,9 @@ import { DRY } from "../dry.js";
 import { BRASS, BRASS_LIGHT, STONE, STONE_LIGHT, box, done, metal } from "./common.js";
 
 export const WALL_HIGH = 2.4, ROOF_HIGH = 0.9; // 牆多高；屋頂再高多少
-const AT = -0.93, THICK = 0.1;                 // 牆在格子的哪裡、木板多厚
+const AT = -0.93, THICK = 0.1, STONES = 0.86;  // 牆在格子的哪裡（drift2/house.js 會再往外移 0.07，剛好在兩格正中間）、木板多厚、石頭砌多高
 const WARM = new THREE.Color(0xff9f3d), wood = { top: P.woodLight, kind: KIND.wood }, { clamp, lerp } = THREE.MathUtils;
-const GAP = { window: { x: 0.46, y0: 0.95, y1: 1.78 }, door: { x: 0.54, y0: 0, y1: 2.06 } }; // 中間要留的洞：半寬、從哪裡到哪裡
+const GAP = { window: { x: 0.46, y0: STONES + 0.03, y1: 1.78 }, door: { x: 0.54, y0: 0, y1: 2.06 } }; // 中間要留的洞：半寬、從哪裡到哪裡
 
 function pane() { // 會亮的玻璃：每片牆一份材質，才能各自開關
   return new THREE.MeshBasicMaterial({ color: WARM, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
@@ -23,19 +23,34 @@ function pane() { // 會亮的玻璃：每片牆一份材質，才能各自開�
 export function wall(kind = "wall", random = randomFrom(1)) {
   const b = new Build(), gap = GAP[kind], group = new THREE.Group(), glass = gap && pane();
   const plank = (x0, x1, y0, y1) => box(b, [(x0 + x1) / 2, (y0 + y1) / 2, AT + (random() - 0.5) * 0.025], [x1 - x0, y1 - y0 - 0.012, THICK], random() < 0.5 ? P.wood : 0x8f6a48, wood);
-  // 底下一排石頭，和地基同一種
-  const stones = kind === "door" ? [[-1, -0.6], [0.6, 1]] : [[-1, -0.52], [-0.52, 0.02], [0.02, 0.48], [0.48, 1]];
-  for (const [x0, x1] of stones) b.add(roughen(new THREE.BoxGeometry(x1 - x0 - 0.015, 0.36, 0.22, 2, 1, 1), 0.012, random() * 9), STONE, { at: [(x0 + x1) / 2, 0.18, AT], top: STONE_LIGHT });
+  // 下半部是石頭，兩排錯開，和地基同一種
+  const inner = kind === "door" ? 0.58 : 0;
+  for (let row = 0; row < 2; row++) for (const side of inner ? [-1, 1] : [0]) {
+    const cuts = side ? [inner, 0.93] : row ? [-0.93, -0.3, 0.26, 0.93] : [-0.93, -0.56, 0.02, 0.5, 0.93], high = STONES / 2;
+    for (let i = 1; i < cuts.length; i++) {
+      const x0 = side ? side * cuts[i - 1] : cuts[i - 1], x1 = side ? side * cuts[i] : cuts[i];
+      b.add(roughen(new THREE.BoxGeometry(Math.abs(x1 - x0) - 0.015, high - 0.012, 0.2 - row * 0.02, 2, 1, 1), 0.012, random() * 9), STONE, { at: [(x0 + x1) / 2, high * (row + 0.5), AT], top: STONE_LIGHT });
+    }
+  }
   // 橫的木板，遇到窗和門就讓開
-  const ROWS = 7, tall = (WALL_HIGH - 0.12 - 0.36) / ROWS;
+  const ROWS = 5, tall = (WALL_HIGH - 0.12 - STONES) / ROWS;
   for (let i = 0; i < ROWS; i++) {
-    const y0 = 0.36 + i * tall, y1 = y0 + tall;
+    const y0 = STONES + i * tall, y1 = y0 + tall;
     if (gap && y1 > gap.y0 + 0.02 && y0 < gap.y1 - 0.02) for (const side of [-1, 1]) plank(Math.min(side * gap.x, side), Math.max(side * gap.x, side), y0, y1);
     else plank(-1, 1, y0, y1);
   }
-  // 柱子和上面的橫梁
-  for (const side of [-1, 1]) box(b, [side * 0.92, WALL_HIGH / 2, AT], [0.17, WALL_HIGH, 0.17], P.woodDark, wood);
-  box(b, [0, WALL_HIGH - 0.06, AT], [2, 0.13, 0.19], P.woodDark, wood);
+  if (gap) plank(-gap.x, gap.x, gap.y1, STONES + tall * Math.ceil((gap.y1 - 0.02 - STONES) / tall)); // 窗和門的上面補滿
+  // 木板中間夾一片薄板，縫裡才不會透光
+  const back = (x0, x1, y0, y1) => box(b, [(x0 + x1) / 2, (y0 + y1) / 2, AT], [x1 - x0, y1 - y0, 0.03], P.woodDark, wood), top = WALL_HIGH - 0.1;
+  if (!gap) back(-0.95, 0.95, 0, top);
+  else {
+    for (const side of [-1, 1]) back(Math.min(side * gap.x, side * 0.95), Math.max(side * gap.x, side * 0.95), 0, top);
+    back(-gap.x, gap.x, gap.y1, top);
+    if (gap.y0) back(-gap.x, gap.x, 0, gap.y0);
+  }
+  // 兩端的方柱和上面的橫梁。隔壁的牆會有一根柱子疊在同一個位置，所以每根粗細差一點點，表面才不會閃
+  for (const side of [-1, 1]) { const w = 0.19 + random() * 0.018; box(b, [side, WALL_HIGH / 2, AT], [w, WALL_HIGH, w], P.woodDark, wood); }
+  box(b, [0, WALL_HIGH - 0.06, AT], [2, 0.13, 0.165 + random() * 0.01], P.woodDark, wood);
   if (gap) { // 洞的框
     const { x, y0, y1 } = gap;
     for (const side of [-1, 1]) box(b, [side * x, (y0 + y1) / 2, AT], [0.09, y1 - y0 + 0.08, 0.17], P.woodDark, wood);
