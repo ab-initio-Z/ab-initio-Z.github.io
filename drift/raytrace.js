@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { MeshBVH, MeshBVHUniformStruct, FloatVertexAttributeTexture, BVHShaderGLSL, SAH } from "three-mesh-bvh";
 import { HOLE } from "./blackhole.js";
+import { SPIRAL, BAND } from "./galaxy.js";
 import { COMMON, SKY, FOG, SUN, SUN_COLOR, DIM } from "./sky.js";
 import { SURFACE_GLSL, surfaceUniforms } from "./models/surface.js";
 
@@ -166,6 +167,7 @@ const TRACE = /* glsl */ `
   precision highp isampler2D;
   precision highp usampler2D;
   #define EYE uEye
+  #define TRACING
   uniform vec3 uEye;
   ${COMMON}
   ${SKY}
@@ -396,7 +398,7 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern, show 
   const tracing = new THREE.ShaderMaterial({
     uniforms: {
       ...surfaceUniforms,
-      uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uHole: HOLE, uSunColor: { value: new THREE.Color() },
+      uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uHole: HOLE, uSpiral: SPIRAL, uBand: BAND, uSunColor: { value: new THREE.Color() },
       uSkyLight: { value: new THREE.Color() }, uGroundLight: { value: new THREE.Color() },
       uLanternAt: { value: new THREE.Vector3() },
       uLanternColor: { value: new THREE.Color() },

@@ -6,6 +6,7 @@ import { randomFrom, setSeaTime } from "./models/kit.js";
 import { gothicRuinReady } from "./models/gothic-ruin.js";
 import { createZones } from "./zones.js";
 import { createHole } from "./blackhole.js";
+import { paintGalaxies } from "./galaxy.js";
 import { createPost } from "./post.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
@@ -29,6 +30,7 @@ camera.layers.enable(UNDERWATER);
 
 const time = { value: 0 };
 const spinHole = createHole(renderer, weak);
+paintGalaxies(renderer, weak);
 const dome = createDome(time);
 const water = createWater(time);
 const raft = createBoat();

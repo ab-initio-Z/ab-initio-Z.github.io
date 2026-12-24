@@ -1,5 +1,5 @@
 // 極暗區域：漂進去時天光、霧和海水漸漸暗下來，只剩掛燈和會發光的東西
-// （另一種區域是水面下的長條星帶，在 sky.js 的 riverAt）
+// （另一種區域是水面下的長條星帶，在 sky.js 的 bandAt）
 import * as THREE from "three";
 import { DIM, FOG } from "./sky.js";
 import { setSeaDim } from "./models/kit.js";

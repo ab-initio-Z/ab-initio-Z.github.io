@@ -1,6 +1,7 @@
 // 天空、赤日黑洞、水面，以及水面下的銀河
 import * as THREE from "three";
 import { HOLE, HOLE_GLSL } from "./blackhole.js";
+import { SPIRAL, BAND } from "./galaxy.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
 export const FOG = new THREE.Color(0x0a2438);
@@ -77,6 +78,8 @@ export const COMMON = /* glsl */ `
 // 天空與水下銀河。用之前要先定義 EYE（鏡頭位置）
 export const SKY = /* glsl */ `
   uniform vec3 uSun;
+  uniform sampler2D uSpiral;
+  uniform sampler2D uBand;
   ${HOLE_GLSL}
 
   // 星星的顏色：藍白為主，混著紫色和紅色
@@ -165,14 +168,13 @@ export const SKY = /* glsl */ `
     return tint * breathe * (smoothstep(0.09, 0.0, d) * 1.2 + 0.16 * exp(-d * 13.0));
   }
 
-  // 水面下的星帶：一條很長、會彎曲的密集星星。at 是視線穿過水面的位置，p 是視線斜率
-  float riverAt(vec2 w) {
-    float u = w.x * 0.819 + w.y * 0.574 + 55.0, v = w.y * 0.819 - w.x * 0.574; // 斜著穿過漂流的方向
+  // 水面下的銀河帶：一條很長、會彎曲的星河。w 是世界座標，回傳 (沿著帶子, 橫越 -1 到 1)
+  vec2 bandAt(vec2 w, out float open) {
+    float u = w.x * 0.819 + w.y * 0.574 - 50.0, v = w.y * 0.819 - w.x * 0.574; // 斜著穿過漂流的方向
     u -= 60.0 * sin(v / 170.0) + 25.0 * sin(v / 61.0);
     float which = floor(u / 520.0 + 0.5); // 每 520 公尺有一條，各自有斷開的地方
-    float d = abs(u - which * 520.0);
-    float wide = 72.0 + 18.0 * sin(v / 47.0 + which);
-    return exp(-d * d / (wide * wide)) * smoothstep(-0.35, 0.15, sin(v / 330.0 + which * 2.4 + 2.0));
+    open = smoothstep(-0.35, 0.15, sin(v / 330.0 + which * 2.4 + 2.0));
+    return vec2(v / 640.0 + 0.42 + which * 0.37, (u - which * 520.0) / 80.0);
   }
   vec3 riverStars(vec2 w, float cell, float amount) {
     vec2 q = w / cell, id = floor(q);
@@ -185,41 +187,47 @@ export const SKY = /* glsl */ `
   }
   vec3 river(vec2 at, vec2 p, float down) {
     vec2 w = at + p * (9.0 + down);
-    float band = riverAt(w);
-    if (band < 0.01) return vec3(0.0);
-    float away = length(w - EYE.xz), fine = smoothstep(130.0, 35.0, away);
-    float cloud = 0.62 * noise(w * 0.075 + 3.0) + 0.32 * noise(w * 0.17 + 9.0); // 只疊兩層，銀河很寬所以要省
-    float wisps = 0.62 * noise(w * 0.24 - uTime * 0.01) + 0.32 * noise(w * 0.61 + 5.0);
-    vec3 col = mix(vec3(0.03, 0.10, 0.40), vec3(0.04, 0.21, 0.44), smoothstep(0.35, 0.65, cloud)) * band * (0.25 + 1.5 * wisps * wisps) * 0.75;
-    if (fine > 0.0) {
-      col += fine * (riverStars(w, 1.5, band * 0.75)
-        + riverStars(at + p * (13.0 + down), 0.95, band * 0.7) * 0.8
-        + riverStars(at + p * (19.0 + down), 0.8, band * 0.6) * 0.55);
+    vec2 wx = dFdx(w), wy = dFdy(w);
+    float open;
+    vec2 q = bandAt(w, open);
+    if (abs(q.y) > 1.0 || open < 0.01) return vec3(0.0);
+    vec2 uv = vec2(q.x, q.y * 0.5 + 0.5);
+    float away = length(w - EYE.xz), fine = smoothstep(190.0, 40.0, away);
+    #ifdef TRACING
+      vec3 col = textureLod(uBand, uv, 0.0).rgb; // 拍照時每次取樣都有一點偏移，會自己平均
+    #else
+      const mat2 turn = mat2(-0.574 / 640.0, 0.819 / 160.0, 0.819 / 640.0, 0.574 / 160.0);
+      vec3 col = textureGrad(uBand, uv, turn * wx, turn * wy).rgb;
+    #endif
+    if (fine > 0.0) { // 近處加上清楚的星點
+      float dense = clamp(dot(col, vec3(1.2)), 0.0, 1.0);
+      col += fine * (1.0 - q.y * q.y) * (riverStars(w, 1.3, 0.12 + dense * 0.6) * 0.8 + riverStars(at + p * (14.0 + down), 0.8, 0.10 + dense * 0.6) * 0.6);
     }
-    return col * mix(0.32, 0.72, uDim); // 在極暗區域裡也還看得見
+    return col * 2.4 * open * mix(0.32, 0.72, uDim); // 在極暗區域裡也還看得見
   }
 
+  // 水底深處的漩渦星系，斜斜地躺在左前方
+  const vec3 SPIRAL_AT = vec3(-0.446, -0.423, -0.789); // 從水面上看過去的方向
+  const vec2 SPIRAL_SIZE = vec2(0.50, 0.27);           // 長、短半徑
   vec3 galaxy(vec3 rd) {
     vec2 p = rd.xz / max(-rd.y, 0.05);
-    float r = length(p) * 1.9; // 數字越大，銀河看起來越小
-    float a = atan(p.y, p.x) + uTime * 0.006;
-    vec2 turned = r * vec2(cos(a), sin(a));
-    float dust = fbm(turned * 5.0);
-    float arm = 0.5 + 0.5 * cos(2.0 * a + 4.2 * log(r + 0.08) + (dust - 0.5) * 1.6);
-    float glow = exp(-r * 1.25) * (0.05 + 1.1 * pow(arm, 3.0)) * (0.1 + 1.5 * dust * dust);
-
     vec3 col = vec3(0.0015, 0.018, 0.046);
-    vec3 tint = mix(vec3(1.0, 0.72, 0.5), vec3(0.28, 0.45, 1.0), smoothstep(0.05, 0.5, r));
-    tint = mix(tint, vec3(0.16, 0.48, 0.95), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
-    col += tint * glow * 1.1;
-    col += vec3(1.0, 0.8, 0.55) * (0.9 * exp(-r * r * 40.0) + 0.22 * exp(-r * 5.0));
-    // 銀河裡的細碎星點
-    vec2 g = turned * 70.0, cell = floor(g);
-    vec2 at = 0.25 + 0.5 * vec2(hash(cell + 5.0), hash(cell + 17.0));
-    float speck = step(hash(cell), 0.28) * smoothstep(0.17, 0.0, length(g - cell - at));
-    col += vec3(0.8, 0.88, 1.0) * speck * (0.1 + 1.6 * glow);
-    col += waterStars(p * 9.0 + EYE.xz * 0.010, 0.33);
-    col += waterStars(p * 17.0 + EYE.xz * 0.004 + 31.0, 0.3) * 0.6;
+    // 把折射還原，星系才不會在遠處被壓扁
+    vec2 s = 1.33 * p / sqrt(1.0 + dot(p, p));
+    vec3 seen = vec3(s.x, -sqrt(max(1.0 - dot(s, s), 0.0)), s.y);
+    vec3 side = normalize(cross(SPIRAL_AT, vec3(0, 1, 0)));
+    vec2 q = vec2(dot(seen, side), dot(seen, cross(side, SPIRAL_AT))) / max(dot(seen, SPIRAL_AT), 0.2);
+    q = mat2(0.88, 0.47, -0.47, 0.88) * q / SPIRAL_SIZE; // 左上往右下斜，再壓扁
+    float a = uTime * 0.004;
+    q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q * 0.5;
+    #ifdef TRACING
+      vec3 spiral = textureLod(uSpiral, q + 0.5, 0.0).rgb;
+    #else
+      vec3 spiral = textureGrad(uSpiral, q + 0.5, dFdx(q), dFdy(q)).rgb;
+    #endif
+    if (dot(q, q) < 0.25 && dot(s, s) < 1.0) col += spiral * 2.6;
+    col += waterStars(p * 20.0 + EYE.xz * 0.010, 0.16);
+    col += waterStars(p * 34.0 + EYE.xz * 0.004 + 31.0, 0.22) * 0.7;
     return col * uDim;
   }
 `;
@@ -252,7 +260,8 @@ const DOME_FRAGMENT = /* glsl */ `
       float dist = cameraPosition.y / max(-rd.y, 0.001);
       vec2 s = ripple(cameraPosition.xz + rd.xz * dist) / (1.0 + dist * 0.03);
       vec3 through = refract(rd, normalize(vec3(-s.x, 1.0, -s.y)), 1.0 / 1.33);
-      col = galaxy(through) + river(cameraPosition.xz + rd.xz * dist, through.xz / max(-through.y, 0.05), 0.0);
+      vec3 calm = refract(rd, normalize(vec3(-s.x * 0.35, 1.0, -s.y * 0.35)), 1.0 / 1.33); // 星系晃得輕一點，才看得出旋臂
+      col = galaxy(calm) + river(cameraPosition.xz + rd.xz * dist, through.xz / max(-through.y, 0.05), 0.0);
       col = mix(uFog, col, smoothstep(0.0, 0.04, -rd.y)); // 海平線不要有硬邊
     } else {
       col = sky(rd);
@@ -265,7 +274,7 @@ const DOME_FRAGMENT = /* glsl */ `
 
 export function createDome(time) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uHole: HOLE, uUnder: { value: 0 } },
+    uniforms: { uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uHole: HOLE, uSpiral: SPIRAL, uBand: BAND, uUnder: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       void main() {
