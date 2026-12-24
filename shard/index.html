@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星球殘骸設計</title>
+  <script src="../fresh.js?v=576f5f30" async></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=576f5f30">
+  <link rel="stylesheet" href="../block/block.css?v=576f5f30">
+  <link rel="stylesheet" href="shard.css?v=576f5f30">
+  <!-- data-with：也會用到這些資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
+  <script type="importmap" data-with="drift/models planet">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=576f5f30",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=576f5f30",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=576f5f30",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=576f5f30",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=576f5f30",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=576f5f30",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=576f5f30",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=576f5f30",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=576f5f30",
+        "../drift/models/island.js": "../drift/models/island.js?v=576f5f30",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=576f5f30",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=576f5f30",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=576f5f30",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=576f5f30",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=576f5f30",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=576f5f30",
+        "../planet/color.js": "../planet/color.js?v=576f5f30",
+        "../planet/kinds.js": "../planet/kinds.js?v=576f5f30",
+        "../planet/look.js": "../planet/look.js?v=576f5f30",
+        "../planet/main.js": "../planet/main.js?v=576f5f30",
+        "../planet/models.js": "../planet/models.js?v=576f5f30",
+        "../planet/picker.js": "../planet/picker.js?v=576f5f30",
+        "../planet/props.js": "../planet/props.js?v=576f5f30",
+        "../planet/terrain.js": "../planet/terrain.js?v=576f5f30",
+        "./kinds.js": "./kinds.js?v=576f5f30",
+        "./main.js": "./main.js?v=576f5f30",
+        "./props.js": "./props.js?v=576f5f30",
+        "./styles.js": "./styles.js?v=576f5f30",
+        "./terrain.js": "./terrain.js?v=576f5f30"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage">
+    <p id="hint" role="status">載入中…</p>
+    <div id="scene">
+      <canvas id="view" tabindex="0" aria-label="殘骸畫面。方向鍵轉視角，加減鍵縮放。在「捏塑」分頁按 Enter，會在畫面中央使用目前的工具。"></canvas>
+      <div id="box" hidden></div>
+      <div id="foot">
+        <p id="stats"></p>
+        <div id="views" role="group" aria-label="視角">
+          <button id="whole" type="button">看整塊</button>
+          <button id="above" type="button">從上面看</button>
+          <button id="below" type="button">看底部</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside id="panel" aria-label="設計工具">
+    <div id="top">
+      <header>
+        <h1>星球殘骸設計</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div class="row">
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="設計分類">
+        <button id="tab-land" type="button" role="tab" aria-controls="page-land" aria-selected="true">殘骸</button>
+        <button id="tab-style" type="button" role="tab" aria-controls="page-style" aria-selected="false" tabindex="-1">風格</button>
+        <button id="tab-shape" type="button" role="tab" aria-controls="page-shape" aria-selected="false" tabindex="-1">捏塑</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">檔案</button>
+      </div>
+    </div>
+
+    <div id="page-land" class="page" role="tabpanel" aria-labelledby="tab-land">
+      <section aria-labelledby="landTitle">
+        <h2 id="landTitle">選一種碎法</h2>
+        <div id="lands" role="group" aria-label="碎法"></div>
+        <div class="slider"><label for="pieces">裂成幾塊</label><output id="piecesValue"></output>
+          <input id="pieces" type="range" min="1" max="14" step="1"></div>
+        <div class="slider"><label for="gap">裂縫寬度</label><output id="gapValue"></output>
+          <input id="gap" type="range" min="0" max="100" step="5"></div>
+        <div class="slider"><label for="drift">高低錯開</label><output id="driftValue"></output>
+          <input id="drift" type="range" min="0" max="100" step="5"></div>
+        <div class="slider"><label for="rough">地表起伏</label><output id="roughValue"></output>
+          <input id="rough" type="range" min="0" max="100" step="5"></div>
+        <button id="random" type="button" class="main">換一個樣子</button>
+        <button id="clear" type="button">清成一整塊平台</button>
+      </section>
+      <section aria-labelledby="blockTitle">
+        <h2 id="blockTitle">岩塊</h2>
+        <div class="slider"><label for="wide">邊長</label><output id="wideValue"></output>
+          <input id="wide" type="range" min="20" max="120" step="5"></div>
+        <div class="slider"><label for="thick">岩底深度</label><output id="thickValue"></output>
+          <input id="thick" type="range" min="6" max="50" step="2"></div>
+      </section>
+      <section aria-labelledby="manaTitle">
+        <h2 id="manaTitle">殘留的魔力</h2>
+        <div class="slider"><label for="veins">岩石裡的魔脈</label><output id="veinsValue"></output>
+          <input id="veins" type="range" min="0" max="100" step="5"></div>
+        <div class="slider"><label for="motes">飄散的微粒</label><output id="motesValue"></output>
+          <input id="motes" type="range" min="0" max="100" step="5"></div>
+      </section>
+    </div>
+
+    <div id="page-style" class="page" role="tabpanel" aria-labelledby="tab-style" hidden>
+      <section aria-labelledby="styleTitle">
+        <h2 id="styleTitle">選一種風格</h2>
+        <div id="looks" role="group" aria-label="風格"></div>
+        <p class="note">岩塊形狀不變，只換顏色和自動擺的東西。</p>
+        <div class="slider"><label for="density">岩塊上的東西</label><output id="densityValue"></output>
+          <input id="density" type="range" min="0" max="100" step="5"></div>
+        <div class="slider"><label for="floating">四周的漂浮碎片</label><output id="floatingValue"></output>
+          <input id="floating" type="range" min="0" max="100" step="5"></div>
+      </section>
+      <section aria-labelledby="colorTitle">
+        <h2 id="colorTitle">自己調顏色</h2>
+        <div id="slots" role="group" aria-label="要調色的部分"></div>
+        <div id="picker"></div>
+      </section>
+    </div>
+
+    <div id="page-shape" class="page" role="tabpanel" aria-labelledby="tab-shape" hidden>
+      <div id="tools" class="grid" role="group" aria-label="工具"></div>
+      <div id="options">
+        <div id="groundRow" class="grid" role="group" aria-label="地面種類"></div>
+        <div id="kindRow" role="group" aria-label="要擺的東西"></div>
+        <p id="breakNote" class="note">敲開會把站在上面的東西一起收掉，漂浮的會留著。</p>
+        <div id="radiusRow" class="slider"><label for="radius">筆刷大小</label><output id="radiusValue"></output>
+          <input id="radius" type="range" min="1" max="20" step="0.5" value="6"></div>
+        <div id="powerRow" class="slider"><label for="power">力道</label><output id="powerValue"></output>
+          <input id="power" type="range" min="1" max="10" step="1" value="5"></div>
+        <div id="chosen">
+          <p id="chosenName"></p>
+          <div class="slider"><label id="turnLabel" for="turn">方向</label><output id="turnValue"></output>
+            <input id="turn" type="range" min="0" max="355" step="5"></div>
+          <div class="slider"><label id="sizeLabel" for="size">大小</label><output id="sizeValue"></output>
+            <input id="size" type="range" min="0.4" max="2.5" step="0.05"></div>
+          <div id="liftRow" class="slider"><label id="liftLabel" for="lift">離地表</label><output id="liftValue"></output>
+            <input id="lift" type="range" min="-25" max="25" step="0.5"></div>
+          <div class="row">
+            <button id="copy" type="button">複製一個</button>
+            <button id="remove" type="button">刪除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-label="檔案">
+        <label for="name">殘骸的名字</label>
+        <input id="name" type="text" maxlength="40" autocomplete="off">
+        <div class="row">
+          <button id="save" type="button">存成檔案</button>
+          <button id="open" type="button">讀取檔案</button>
+        </div>
+        <div class="row">
+          <button id="glb" type="button">匯出 Blender</button>
+          <button id="picture" type="button">存成圖片</button>
+        </div>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <p class="note">設計會自動記在這個瀏覽器裡。要給別人改，請存成檔案傳給對方讀取。</p>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=576f5f30"></script>
+</body>
+</html>

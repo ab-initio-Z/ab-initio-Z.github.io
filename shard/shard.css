@@ -1,0 +1,19 @@
+/* 版面和元件沿用 planet/planet.css 與 block/block.css，這裡只放殘骸工具不同的部分。 */
+#lands button { padding: 4px 0; }
+#slots { grid-template-columns: repeat(3, 1fr); }
+#slots button, #slots button:nth-child(n + 5) { grid-column: auto !important; margin-top: 0; }
+
+/* 十二個工具排三列：捏地表、敲與補、擺東西 */
+#tools { grid-template-columns: repeat(4, 1fr); }
+#tools button { padding: 4px 0; }
+#tools button:nth-child(n + 7) { margin-top: 0; }
+#tools button:nth-child(n + 9) { margin-top: 12px; }
+#tools button:last-child { grid-column: auto; }
+
+#kindRow h3 { margin: 16px 0 8px; }
+#kindRow h3:first-child { margin-top: 0; }
+
+@media (max-width: 720px) {
+  #tools { grid-template-columns: repeat(4, 1fr); }
+  #tools button:nth-child(n + 9) { margin-top: 0; }
+}
