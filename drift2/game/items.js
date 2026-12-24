@@ -6,6 +6,7 @@ export const ITEMS = {
   amber:   { name: "琥珀",     from: "樹" },
   plate:   { name: "石板地基", from: "用石塊拼成" },
   sapling: { name: "樹苗",     from: "煉金台" },
+  tank:    { name: "氧氣瓶",   from: "煉金台、遠處的資源箱" }, // 帶在身上就有用
   seed:    { name: "種子",     from: "煉金台、資源箱" },
   lantern: { name: "掛燈",     from: "煉金台", deco: true },
   radio:   { name: "收音機",   from: "煉金台", deco: true },
@@ -26,10 +27,11 @@ export const RECIPES = {
   plate: { needs: { stone: 4 }, makes: 1 },
 };
 
-// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀，limit 是一座島最多換幾個，first 是第一次換的價格
+// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格
 export const TRADES = {
   basic: [
     { item: "sapling", price: 3, limit: 1, first: 1 }, // 第一株比較便宜，開場送的那顆琥珀就夠
+    { item: "tank",    price: 3, limit: 1, pay: "iron" }, // 鐵鎳合金的用處
     { item: "seed",    price: 1, limit: 3 },
     { item: "iron",    price: 1, limit: 4 },
   ],

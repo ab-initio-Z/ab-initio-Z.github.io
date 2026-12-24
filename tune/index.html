@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>數值調整</title>
+  <script src="../fresh.js?v=61ed10c5" async></script>
+  <link rel="stylesheet" href="tune.css?v=61ed10c5">
+  <script type="importmap" data-with="drift2">
+    {
+      "imports": {
+        "../drift2/dry.js": "../drift2/dry.js?v=61ed10c5",
+        "../drift2/far.js": "../drift2/far.js?v=61ed10c5",
+        "../drift2/flotsam.js": "../drift2/flotsam.js?v=61ed10c5",
+        "../drift2/game/items.js": "../drift2/game/items.js?v=61ed10c5",
+        "../drift2/game/knobs.js": "../drift2/game/knobs.js?v=61ed10c5",
+        "../drift2/game/plan.js": "../drift2/game/plan.js?v=61ed10c5",
+        "../drift2/game/rules.js": "../drift2/game/rules.js?v=61ed10c5",
+        "../drift2/game/simulate.js": "../drift2/game/simulate.js?v=61ed10c5",
+        "../drift2/garden.js": "../drift2/garden.js?v=61ed10c5",
+        "../drift2/ground.js": "../drift2/ground.js?v=61ed10c5",
+        "../drift2/hologram.js": "../drift2/hologram.js?v=61ed10c5",
+        "../drift2/home.js": "../drift2/home.js?v=61ed10c5",
+        "../drift2/hook.js": "../drift2/hook.js?v=61ed10c5",
+        "../drift2/hud.js": "../drift2/hud.js?v=61ed10c5",
+        "../drift2/islands.js": "../drift2/islands.js?v=61ed10c5",
+        "../drift2/life.js": "../drift2/life.js?v=61ed10c5",
+        "../drift2/main.js": "../drift2/main.js?v=61ed10c5",
+        "../drift2/mist.js": "../drift2/mist.js?v=61ed10c5",
+        "../drift2/player.js": "../drift2/player.js?v=61ed10c5",
+        "../drift2/post.js": "../drift2/post.js?v=61ed10c5",
+        "../drift2/props/alchemy.js": "../drift2/props/alchemy.js?v=61ed10c5",
+        "../drift2/props/amber.js": "../drift2/props/amber.js?v=61ed10c5",
+        "../drift2/props/cherry.js": "../drift2/props/cherry.js?v=61ed10c5",
+        "../drift2/props/chest.js": "../drift2/props/chest.js?v=61ed10c5",
+        "../drift2/props/chime.js": "../drift2/props/chime.js?v=61ed10c5",
+        "../drift2/props/common.js": "../drift2/props/common.js?v=61ed10c5",
+        "../drift2/props/hookgun.js": "../drift2/props/hookgun.js?v=61ed10c5",
+        "../drift2/props/ice.js": "../drift2/props/ice.js?v=61ed10c5",
+        "../drift2/props/lantern.js": "../drift2/props/lantern.js?v=61ed10c5",
+        "../drift2/props/radio.js": "../drift2/props/radio.js?v=61ed10c5",
+        "../drift2/props/rug.js": "../drift2/props/rug.js?v=61ed10c5",
+        "../drift2/props/sapling.js": "../drift2/props/sapling.js?v=61ed10c5",
+        "../drift2/route.js": "../drift2/route.js?v=61ed10c5",
+        "../drift2/ruins.js": "../drift2/ruins.js?v=61ed10c5",
+        "../drift2/sky.js": "../drift2/sky.js?v=61ed10c5",
+        "../drift2/sound.js": "../drift2/sound.js?v=61ed10c5",
+        "./main.js": "./main.js?v=61ed10c5"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../">草稿列表</a>
+      <h1>數值調整</h1>
+      <p>拉動數值，馬上看到一位玩家前幾分鐘會遇到什麼。這裡用的是遊戲真正的規則，但玩家的動作是假設的，真人會有快有慢。</p>
+    </header>
+
+    <section aria-labelledby="check-title">
+      <h2 id="check-title">節奏檢查</h2>
+      <ul id="checks" role="status"></ul>
+    </section>
+
+    <section aria-labelledby="line-title">
+      <div class="head">
+        <h2 id="line-title">時間表</h2>
+        <label>看多久 <select id="minutes"><option value="10">前 10 分鐘</option><option value="20">前 20 分鐘</option><option value="30">前 30 分鐘</option></select></label>
+      </div>
+      <p id="key" class="soft" hidden><i class="now"></i>現在 <i class="was"></i>原本的數值</p>
+      <div id="charts" tabindex="0" role="group" aria-label="時間表和數量圖。用左右方向鍵移動時間，數字會顯示在上面"></div>
+      <div id="tip" hidden></div>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">發生的事</h2>
+      <label class="tick"><input id="all" type="checkbox"> 連重複的事也列出來（勾碎片、採琥珀、餵樹）</label>
+      <table><thead><tr><th scope="col">時間</th><th scope="col">事情</th></tr></thead><tbody id="events"></tbody></table>
+    </section>
+  </main>
+
+  <aside aria-label="數值">
+    <div id="knobs"></div>
+    <div id="out">
+      <h2>改動</h2>
+      <p id="none" class="soft">還沒有改動。</p>
+      <ul id="changes"></ul>
+      <a class="button main" id="play" href="../drift2/?tune=">用這些數值試玩</a>
+      <p class="soft">試玩的進度分開記，不會蓋掉平常的進度。</p>
+      <div class="row">
+        <button class="button" id="copy" type="button">複製改動</button>
+        <button class="button" id="reset" type="button">全部還原</button>
+      </div>
+      <p id="said" role="status"></p>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=61ed10c5"></script>
+</body>
+</html>

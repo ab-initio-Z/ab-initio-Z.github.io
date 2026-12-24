@@ -9,8 +9,9 @@ export const RULES = {
   iceBoost: 40,     // 餵一塊冰，少等幾秒
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
-  air: 90,          // 離開範圍可以撐多久
-  airPerSaplingTime: 20,
+  air: 45,          // 離開範圍可以撐多久
+  airPerSaplingTime: 15, // 每多一棵樹，多撐多久
+  airPerTank: 15,   // 身上每多一個氧氣瓶，多撐多久
   airRefill: 6,     // 回到範圍裡，多久補滿
   airLow: 0.3,      // 剩下幾成時提醒
 };
@@ -42,6 +43,8 @@ export function dice(text) {
   };
 }
 
+const longest = (state) => RULES.air + state.saplings.length * RULES.airPerSaplingTime + (state.bag.tank ?? 0) * RULES.airPerTank;
+
 export function createGame(saved) {
   const state = load(saved);
   let events = [];
@@ -62,7 +65,7 @@ export function createGame(saved) {
 
   const game = {
     state, count, has,
-    get airMost() { return RULES.air + state.saplings.length * RULES.airPerSaplingTime; },
+    get airMost() { return longest(state); },
     get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling; },
 
     // 每一格呼叫一次。breathing：在不在氧氣範圍裡。回傳這段時間發生的事
@@ -116,11 +119,12 @@ export function createGame(saved) {
     forget(keep) { for (const key of Object.keys(state.taken)) if (!keep(key)) delete state.taken[key]; },
 
     // 島上
-    open(island) {
+    open(island, far = false) { // far：放在遠處的箱子，裡面有氧氣瓶
       if (state.opened[island]) return null;
       state.opened[island] = 1;
       const random = dice("chest" + island), gifts = { stone: 4 + Math.floor(random() * 4), seed: 1 };
       gifts[random() < 0.5 ? "iron" : "ice"] = 2;
+      if (far) gifts.tank = 1;
       for (const [item, n] of Object.entries(gifts)) give(item, n);
       first("chest");
       return gifts;
@@ -131,16 +135,17 @@ export function createGame(saved) {
       return [...TRADES.basic, ...extra].map((o) => {
         const left = o.limit - (state.bought[island]?.[o.item] ?? 0);
         const price = o.first && !state.done["trade:" + o.item] ? o.first : o.price;
-        return { item: o.item, price, limit: o.limit, left, ok: left > 0 && count("amber") >= price };
+        const pay = o.pay ?? "amber";
+        return { item: o.item, price, pay, limit: o.limit, left, ok: left > 0 && count(pay) >= price };
       });
     },
     buy(island, item) {
       const offer = game.offers(island).find((o) => o.item === item);
-      if (!offer?.ok || !take({ amber: offer.price })) return false;
+      if (!offer?.ok || !take({ [offer.pay]: offer.price })) return false;
       (state.bought[island] ??= {})[item] = (state.bought[island][item] ?? 0) + 1;
       give(item);
       state.done["trade:" + item] = true;
-      first("trade");
+      if (item === "sapling") first("trade"); // 引導和第一座島都在等這一件
       return true;
     },
 
@@ -188,6 +193,8 @@ export const GOALS = [
 // docked：正靠著島
 export function goalOf(state, docked = false) {
   const goal = GOALS.find(([what]) => !state.done[what]) ?? null;
+  if (goal?.[0] === "build" && (state.bag.stone ?? 0) >= RECIPES.plate.needs.stone) return ["build", "按「建造」，在船頭鋪一格地基"];
+  if (goal?.[0] === "plant" && state.bag.sapling) return ["plant", "回到船頭按「建造」，把樹苗種在地基上"];
   if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
   if (goal?.[0] === "plant" && !state.bag.sapling) return ["plant", "在煉金台換一株樹苗，種在地基上"];
   return goal;
@@ -225,6 +232,6 @@ function load(saved) {
   }
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
-  if (number(old.air)) state.air = Math.min(old.air, RULES.air + state.saplings.length * RULES.airPerSaplingTime);
+  if (number(old.air)) state.air = Math.min(old.air, longest(state));
   return state;
 }

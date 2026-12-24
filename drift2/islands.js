@@ -6,7 +6,7 @@ import { Build, TAU, randomFrom } from "../drift/models/kit.js";
 import * as land from "../shard/terrain.js";
 import { KINDS } from "../shard/kinds.js";
 import { STYLES } from "../shard/styles.js";
-import { DECK, EDGE_X } from "./home.js";
+import { DECK, EDGE_X, TREE } from "./home.js";
 import { alchemy } from "./props/alchemy.js";
 import { chest } from "./props/chest.js";
 
@@ -96,14 +96,28 @@ export function* island({ order, seed }) {
   }
   // 煉金台放在離岸不遠的地方，資源箱要多走幾步
   const spots = {};
+  const levelAt = (x, z, y) => Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => Math.abs(heightAt(x + dx / S, z + dz / S) - y))) * S;
+  const claim = (name, x, z, r, far = false) => {
+    const y = heightAt(x, z), turn = Math.atan2(dock.x - x, dock.z - z); // 正面朝著岸邊
+    spots[name] = { x: x * S, y: y * S, z: z * S, r, turn, far };
+    items.push({ kind: null, x, z, size: 1, turn, r, y });
+  };
+  // 第二座島開始，箱子放在主樹的氧氣範圍外，離樹 31 到 44 公尺，讓玩家自己決定要不要走過去
+  if (order > 0) {
+    const tx = dock.x + (TREE.x - EDGE_X - GAP) / S, tz = dock.z + (TREE.z + 1.2) / S;
+    let best = null;
+    for (let j = -half; j <= half; j += 2) for (let i = -half; i <= half; i += 2) {
+      const x = i * step, z = j * step, away = Math.hypot(x - tx, z - tz) * S, score = Math.abs(away - 35) + 5 * Math.abs(Math.sin(i * 12.9 + j * 78.2));
+      if (away < 31 || away > 44 || !reachable(x, z) || (best && score >= best.score) || !free(x, z, 0.9) || levelAt(x, z, heightAt(x, z)) > 0.3) continue;
+      best = { x, z, score };
+    }
+    if (best) claim("chest", best.x, best.z, 0.9, true);
+  }
   for (const [name, least, most, r] of [["forge", 4.6, 15, 1.1], ["chest", 14, 27, 0.9]]) {
     for (let far = least; far < most && !spots[name]; far += 0.6) for (const a of [0.45, -0.45, 0.8, -0.8, 0.15, -0.15, 1.1, -1.1]) {
-      const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S, y = heightAt(x, z);
-      const flat = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => Math.abs(heightAt(x + dx / S, z + dz / S) - y))) * S;
-      if (spots[name] || flat > 0.3 || !free(x, z, r) || !reachable(x, z)) continue;
-      spots[name] = { x: x * S, y: y * S, z: z * S, r };
-      items.push({ kind: null, x, z, size: 1, turn: Math.atan2(dock.x - x, dock.z - z), r, y });
-      spots[name].turn = items.at(-1).turn; // 正面朝著岸邊
+      const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S;
+      if (spots[name] || levelAt(x, z, heightAt(x, z)) > 0.3 || !free(x, z, r) || !reachable(x, z)) continue;
+      claim(name, x, z, r);
     }
   }
   const landmark = { rust: "arch", frost: "portal", marble: "tower", arcane: "portal", star: "arch" }[make.style];
@@ -180,6 +194,8 @@ export function* island({ order, seed }) {
       const y = heightAt(u, v) * S;
       return y <= feet + 0.55 ? y : null;
     },
+    // 地面多高，島外是 null
+    top: (x, z) => (land.inside(x / S, z / S) && rockAt(x / S, z / S) > 0 ? heightAt(x / S, z / S) * S : null),
     // 是不是在島的岩石裡面
     holds({ x, y, z }) {
       const u = x / S, v = z / S, deep = rockAt(u, v);

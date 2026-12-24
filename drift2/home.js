@@ -244,7 +244,7 @@ const wall = (x0, z0, x1, z1, y0, y1, r = 0.06) => walls.push({ x0, z0, x1, z1, 
 }
 
 // 會擋住鏡頭的大東西：屋子、樹冠、桌子和盆栽
-const BLOCKS = [new THREE.Box3(new THREE.Vector3(1.9, 0.3, 5.7), new THREE.Vector3(3.6, 2.5, 7.9)), new THREE.Box3(new THREE.Vector3(-3.4, 0.3, 2.3), new THREE.Vector3(0.75, 5.6, 7.4)), new THREE.Box3(new THREE.Vector3(-2.2, 2.6, -5.4), new THREE.Vector3(2.2, 5.8, -1.0))];
+const BLOCKS = [new THREE.Box3(new THREE.Vector3(1.9, 0.3, 5.7), new THREE.Vector3(3.6, 2.5, 7.9)), new THREE.Box3(new THREE.Vector3(-3.4, 0.3, 2.3), new THREE.Vector3(0.75, 5.6, 7.4)), new THREE.Box3(new THREE.Vector3(-2.2, 3.3, -5.4), new THREE.Vector3(2.2, 5.8, -1.0))];
 const CABIN = new THREE.Box3(new THREE.Vector3(-2.85, 0.6, RAFT_Z - 1.25), new THREE.Vector3(-0.88, 2.4, RAFT_Z + 2.1));
 export const upstairs = ({ x, y, z }) => y > UPPER - 0.4 && x > -3.3 && x < 0.6 && Math.abs(z - RAFT_Z) < 2.7;
 const ray = new THREE.Ray(), hitAt = new THREE.Vector3();

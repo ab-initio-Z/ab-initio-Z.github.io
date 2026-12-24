@@ -110,8 +110,8 @@ test("材料不夠就鋪不了，也不會扣東西", () => {
 });
 test("引導：照順序，做過就換下一個，全部做完就沒有", () => {
   const g = createGame(), seen = [];
-  g.state.bag = { stone: 4, sapling: 1, amber: 1 };
-  for (const act of [() => g.pick(), () => g.hook("1"), () => g.lay("1,0"), () => g.buy("0:1", "seed"), () => g.plant("1,0")]) { seen.push(goalOf(g.state)[0]); assert.ok(act()); }
+  g.state.bag = { stone: 4, amber: 1 };
+  for (const act of [() => g.pick(), () => g.hook("1"), () => g.lay("1,0"), () => g.buy("0:1", "sapling"), () => g.plant("1,0")]) { seen.push(goalOf(g.state)[0]); assert.ok(act()); }
   assert.deepEqual(seen, ["amber", "hook", "build", "trade", "plant"]);
   assert.equal(goalOf(g.state), null);
 });
@@ -155,4 +155,58 @@ test("第一次做到的事只提醒一次", () => {
 });
 test("每種交易和碎片都是存在的物品", () => {
   for (const { item } of [...TRADES.basic, ...TRADES.extra]) assert.ok(ITEMS[item], item);
+});
+
+/* ---------- 模擬玩家和調整頁 ---------- */
+const { simulate, longestGap } = await import("../drift2/game/simulate.js");
+const { KNOBS, apply, pack, unpack } = await import("../drift2/game/knobs.js");
+const AIR = RULES.air;
+const when = (r, kind) => r.events.find((e) => e.kind === kind)?.t ?? Infinity;
+test("模擬：照原本的數值，十分鐘內採琥珀、撈取、擴建、交易、種樹都做得到", () => {
+  const r = simulate(600);
+  for (const kind of ["amber", "hook", "build", "dock", "trade", "plant"]) assert.ok(when(r, kind) < 600, kind);
+  assert.ok(when(r, "trade") < 240 && when(r, "build") < when(r, "dock"));
+});
+test("模擬：同樣的數值每次結果一樣", () => assert.deepEqual(simulate(300).events, simulate(300).events));
+test("調整：改了會影響結果，還原後和原本一樣", () => {
+  const before = simulate(600);
+  apply({ firstIsland: 900, firstPrice: 9 });
+  const r = simulate(600);
+  assert.ok(when(r, "dock") > when(before, "dock") + 60);
+  assert.equal(when(r, "trade") > when(before, "trade"), true);
+  apply();
+  assert.deepEqual(simulate(600).events, before.events);
+});
+test("調整：每個數值在範圍內，超出的夾回來，看不懂的不理會", () => {
+  for (const k of KNOBS) assert.ok(k.start >= k.min && k.start <= k.max, k.id);
+  apply(unpack("air:99999,amberEvery:abc,nothing:3,price"));
+  assert.deepEqual([RULES.air, RULES.amberEvery], [600, 80]);
+  apply();
+  assert.equal(RULES.air, AIR);
+});
+test("調整：寫進網址再讀回來一樣", () => assert.deepEqual(unpack(pack({ air: 120, amberEvery: 80, speed: 6.5 })), { air: "120", speed: "6.5" }));
+test("最長的空檔", () => {
+  const g = longestGap([{ t: 10, kind: "dock", text: "a" }, { t: 20, kind: "hook", text: "b" }, { t: 70, kind: "plant", text: "c" }], 100);
+  assert.deepEqual([g.long, g.from.text, g.to.text], [60, "a", "c"]);
+});
+test("氧氣瓶：用鐵鎳合金換，帶在身上就撐得比較久，存檔後還在", () => {
+  const g = createGame(), before = g.airMost;
+  g.state.bag = { iron: 3 };
+  assert.ok(g.buy("0:1", "tank"));
+  assert.deepEqual([g.count("iron"), g.airMost - before], [0, RULES.airPerTank]);
+  assert.equal(g.state.done.trade, undefined); // 還沒換樹苗，第一座島繼續等
+  run(g, 60);
+  assert.equal(createGame(g.save()).state.air, g.airMost);
+});
+test("遠處的資源箱有氧氣瓶，近的沒有", () => {
+  const g = createGame();
+  assert.equal(g.open("0:1").tank, undefined);
+  assert.equal(g.open("0:8", true).tank, 1);
+});
+test("引導：石頭夠了就改說按建造", () => {
+  const g = createGame();
+  Object.assign(g.state.done, { amber: 1, hook: 1 });
+  const before = goalOf(g.state)[1];
+  g.state.bag.stone = 4;
+  assert.notEqual(goalOf(g.state)[1], before);
 });
