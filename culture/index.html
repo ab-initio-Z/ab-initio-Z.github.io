@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文明素材組合</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1021'/%3E%3Cpath d='M6 27V15L16 5l10 10v12h-6v-7a4 4 0 0 0-8 0v7z' fill='%23e8b45a'/%3E%3C/svg%3E">
+  <script src="../fresh.js?v=d590c091" async></script>
+  <script type="module" src="../check/check.js?v=d590c091"></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=d590c091">
+  <link rel="stylesheet" href="../block/block.css?v=d590c091">
+  <link rel="stylesheet" href="culture.css?v=d590c091">
+  <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
+  <script type="importmap" data-with="check planet">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../check/check.js": "../check/check.js?v=d590c091",
+        "../check/picture.js": "../check/picture.js?v=d590c091",
+        "../check/rules.js": "../check/rules.js?v=d590c091",
+        "../check/scene.js": "../check/scene.js?v=d590c091",
+        "./cultures.js": "./cultures.js?v=d590c091",
+        "./kit.js": "./kit.js?v=d590c091",
+        "./main.js": "./main.js?v=d590c091",
+        "./material.js": "./material.js?v=d590c091",
+        "./mix.js": "./mix.js?v=d590c091",
+        "./models/agartha.js": "./models/agartha.js?v=d590c091",
+        "./models/alchemy.js": "./models/alchemy.js?v=d590c091",
+        "./models/alpine.js": "./models/alpine.js?v=d590c091",
+        "./models/arcane.js": "./models/arcane.js?v=d590c091",
+        "./models/astral.js": "./models/astral.js?v=d590c091",
+        "./models/atlantis.js": "./models/atlantis.js?v=d590c091",
+        "./models/aztec.js": "./models/aztec.js?v=d590c091",
+        "./models/babylon.js": "./models/babylon.js?v=d590c091",
+        "./models/bavaria.js": "./models/bavaria.js?v=d590c091",
+        "./models/bohemia.js": "./models/bohemia.js?v=d590c091",
+        "./models/brickgothic.js": "./models/brickgothic.js?v=d590c091",
+        "./models/celtic.js": "./models/celtic.js?v=d590c091",
+        "./models/clockpunk.js": "./models/clockpunk.js?v=d590c091",
+        "./models/cozy.js": "./models/cozy.js?v=d590c091",
+        "./models/darkfantasy.js": "./models/darkfantasy.js?v=d590c091",
+        "./models/egypt.js": "./models/egypt.js?v=d590c091",
+        "./models/empire.js": "./models/empire.js?v=d590c091",
+        "./models/fachwerk.js": "./models/fachwerk.js?v=d590c091",
+        "./models/gothic.js": "./models/gothic.js?v=d590c091",
+        "./models/gothicfantasy.js": "./models/gothicfantasy.js?v=d590c091",
+        "./models/greece.js": "./models/greece.js?v=d590c091",
+        "./models/hansa.js": "./models/hansa.js?v=d590c091",
+        "./models/highfantasy.js": "./models/highfantasy.js?v=d590c091",
+        "./models/hyperborea.js": "./models/hyperborea.js?v=d590c091",
+        "./models/inca.js": "./models/inca.js?v=d590c091",
+        "./models/india.js": "./models/india.js?v=d590c091",
+        "./models/industrial.js": "./models/industrial.js?v=d590c091",
+        "./models/khmer.js": "./models/khmer.js?v=d590c091",
+        "./models/lemuria.js": "./models/lemuria.js?v=d590c091",
+        "./models/lowfantasy.js": "./models/lowfantasy.js?v=d590c091",
+        "./models/maya.js": "./models/maya.js?v=d590c091",
+        "./models/medpunk.js": "./models/medpunk.js?v=d590c091",
+        "./models/mu.js": "./models/mu.js?v=d590c091",
+        "./models/persia.js": "./models/persia.js?v=d590c091",
+        "./models/romanesque.js": "./models/romanesque.js?v=d590c091",
+        "./models/rome.js": "./models/rome.js?v=d590c091",
+        "./models/shang.js": "./models/shang.js?v=d590c091",
+        "./models/sumer.js": "./models/sumer.js?v=d590c091",
+        "./models/teutonic.js": "./models/teutonic.js?v=d590c091",
+        "./models/viking.js": "./models/viking.js?v=d590c091",
+        "./parts.js": "./parts.js?v=d590c091",
+        "./scene.js": "./scene.js?v=d590c091",
+        "./studio.js": "./studio.js?v=d590c091",
+        "../planet/color.js": "../planet/color.js?v=d590c091",
+        "../planet/kinds.js": "../planet/kinds.js?v=d590c091",
+        "../planet/look.js": "../planet/look.js?v=d590c091",
+        "../planet/main.js": "../planet/main.js?v=d590c091",
+        "../planet/models.js": "../planet/models.js?v=d590c091",
+        "../planet/picker.js": "../planet/picker.js?v=d590c091",
+        "../planet/props.js": "../planet/props.js?v=d590c091",
+        "../planet/terrain.js": "../planet/terrain.js?v=d590c091"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage">
+    <p id="hint" role="status">載入中…</p>
+    <div id="scene">
+      <canvas id="view" tabindex="0" aria-label="建築畫面。方向鍵轉視角，加減鍵縮放。在「素材」分頁按 Enter，會在畫面中央選取或擺放。"></canvas>
+      <div id="box" hidden></div>
+      <div id="foot">
+        <p id="stats"></p>
+        <div id="views" role="group" aria-label="視角">
+          <button data-view="corner" type="button">斜看</button>
+          <button data-view="front" type="button">正面</button>
+          <button data-view="far" type="button">遠看</button>
+          <button data-view="above" type="button">俯看</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside id="panel" aria-label="設計工具">
+    <div id="top">
+      <header>
+        <h1>文明素材組合</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div class="row">
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+        <button type="button" data-check="scene" hidden>場景檢測</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="設計分類">
+        <button id="tab-mix" type="button" role="tab" aria-controls="page-mix" aria-selected="true">配方</button>
+        <button id="tab-parts" type="button" role="tab" aria-controls="page-parts" aria-selected="false" tabindex="-1">素材</button>
+        <button id="tab-see" type="button" role="tab" aria-controls="page-see" aria-selected="false" tabindex="-1">觀察</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">檔案</button>
+      </div>
+    </div>
+
+    <div id="page-mix" class="page" role="tabpanel" aria-labelledby="tab-mix">
+      <p id="loose" class="note" hidden>上一棟已經固定。改配方會在旁邊蓋一棟新的。</p>
+      <section aria-labelledby="slotTitle">
+        <h2 id="slotTitle">每個部位用哪個文明</h2>
+        <div id="allRow"></div>
+        <div id="slotRows"></div>
+        <button id="random" type="button" class="main">隨機混搭</button>
+        <p class="note">鎖住的部位不會被「全部」和隨機改到。</p>
+      </section>
+      <section aria-labelledby="formTitle">
+        <h2 id="formTitle">蓋成什麼樣子</h2>
+        <div id="forms" class="grid" role="group" aria-label="建築樣式"></div>
+        <div id="wideRow" class="slider"><label for="wide">寬</label><output id="wideValue"></output><input id="wide" type="range" step="1"></div>
+        <div id="deepRow" class="slider"><label for="deep">深</label><output id="deepValue"></output><input id="deep" type="range" step="1"></div>
+        <div id="floorsRow" class="slider"><label for="floors">層數</label><output id="floorsValue"></output><input id="floors" type="range" step="1"></div>
+        <div class="slider"><label for="ruin">殘破程度</label><output id="ruinValue"></output><input id="ruin" type="range" min="0" max="100" step="5"></div>
+        <button id="plates" class="switch" type="button" role="switch">牆上掛紋飾</button>
+        <button id="lit" class="switch" type="button" role="switch">紋飾像符文一樣發光</button>
+      </section>
+      <section aria-labelledby="skinTitle">
+        <h2 id="skinTitle">顏色</h2>
+        <div id="skinRow"></div>
+        <div id="customBox" hidden>
+          <div id="slots" role="group" aria-label="要調色的部分"></div>
+          <div id="picker"></div>
+        </div>
+      </section>
+      <section aria-labelledby="presetTitle">
+        <h2 id="presetTitle">現成的配方</h2>
+        <div id="presets" role="group" aria-label="現成的配方"></div>
+      </section>
+      <section aria-label="繼續蓋">
+        <button id="keep" type="button">固定這棟，再蓋一棟</button>
+        <p class="note">固定之後，可以到「素材」拆開來一件件改。</p>
+      </section>
+    </div>
+
+    <div id="page-parts" class="page" role="tabpanel" aria-labelledby="tab-parts" hidden>
+      <div id="tools" class="grid" role="group" aria-label="工具"></div>
+      <section id="chosen" aria-label="選取的部件">
+        <h2 id="chosenName"></h2>
+        <div id="swapRow"></div>
+        <div id="tintRow"></div>
+        <button id="shine" class="switch" type="button" role="switch">重點色發光</button>
+        <div class="slider"><label for="turn">方向</label><output id="turnValue"></output><input id="turn" type="range" min="0" max="355" step="5"></div>
+        <div class="slider"><label for="size">大小</label><output id="sizeValue"></output><input id="size" type="range" min="0.2" max="3" step="0.05"></div>
+        <div class="slider"><label for="atY">高度</label><output id="atYValue"></output><input id="atY" type="range" min="-2" max="60" step="0.25"></div>
+        <div class="slider"><label for="atX">左右</label><output id="atXValue"></output><input id="atX" type="range" min="-80" max="80" step="0.5"></div>
+        <div class="slider"><label for="atZ">前後</label><output id="atZValue"></output><input id="atZ" type="range" min="-80" max="80" step="0.5"></div>
+        <div id="spanRow">
+          <div class="slider"><label for="spanW">寬</label><output id="spanWValue"></output><input id="spanW" type="range" min="4" max="24" step="1"></div>
+          <div class="slider"><label for="spanD">深</label><output id="spanDValue"></output><input id="spanD" type="range" min="4" max="24" step="1"></div>
+          <div id="spanHRow" class="slider"><label for="spanH">厚</label><output id="spanHValue"></output><input id="spanH" type="range" min="0.5" max="4" step="0.25"></div>
+        </div>
+        <div class="grid">
+          <button id="copy" type="button">複製</button>
+          <button id="whole" type="button">選整棟</button>
+          <button id="remove" type="button">刪除</button>
+        </div>
+      </section>
+      <section aria-labelledby="libraryTitle">
+        <h2 id="libraryTitle">素材庫</h2>
+        <div id="browse" class="row" role="group" aria-label="瀏覽方式">
+          <button type="button" data-value="culture">看一個文明</button>
+          <button type="button" data-value="slot">比同一種部位</button>
+        </div>
+        <div id="libraryRow"></div>
+        <div id="about">
+          <p id="place"></p>
+          <div id="strip" role="img"></div>
+          <ul id="read"></ul>
+          <p id="myth" class="note" hidden>這是傳說或推測，沒有考古證據。造型是遊戲創作。</p>
+          <p id="refLine"><a id="ref" target="_blank" rel="noopener">看參考圖（Wikimedia Commons）</a></p>
+        </div>
+        <div id="shelf" role="group" aria-label="部件"></div>
+      </section>
+      <section aria-labelledby="snapTitle">
+        <h2 id="snapTitle">對齊</h2>
+        <div id="snaps" class="grid" role="group" aria-label="對齊間距"></div>
+      </section>
+    </div>
+
+    <div id="page-see" class="page" role="tabpanel" aria-labelledby="tab-see" hidden>
+      <section aria-labelledby="timeTitle">
+        <h2 id="timeTitle">光線</h2>
+        <div id="times" class="grid" role="group" aria-label="光線"></div>
+      </section>
+      <section aria-labelledby="lookTitle">
+        <h2 id="lookTitle">換個方式看</h2>
+        <div id="looks3" class="grid" role="group" aria-label="看法"></div>
+        <p id="lookNote" class="note"></p>
+        <button id="men" class="switch" type="button" role="switch">站幾個人比大小（1.8 公尺）</button>
+      </section>
+      <section aria-labelledby="noteTitle">
+        <h2 id="noteTitle">這個配方的特徵</h2>
+        <dl id="notes"></dl>
+        <p class="note">用固定規則整理，不是評分。造型的數字是設計上的判斷，0 到 10。</p>
+      </section>
+      <section aria-labelledby="keepTitle">
+        <h2 id="keepTitle">收藏起來比較</h2>
+        <button id="save2" type="button" class="main">收藏目前的配方</button>
+        <p id="noneKept" class="note">還沒有收藏。收藏幾個之後，點圖片就能輪流看。</p>
+        <ul id="kept"></ul>
+      </section>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-label="檔案">
+        <label for="name">設計的名字</label>
+        <input id="name" type="text" maxlength="40" autocomplete="off">
+        <div class="row">
+          <button id="save" type="button">存成檔案</button>
+          <button id="open" type="button">讀取檔案</button>
+        </div>
+        <div class="row">
+          <button id="glb" type="button">匯出 Blender</button>
+          <button id="picture" type="button">存成圖片</button>
+        </div>
+        <button id="link" type="button">複製配方連結</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <p class="note">設計會自動記在這個瀏覽器裡。連結只帶配方，不含自己擺的部件；要整個場景請存成檔案。</p>
+        <p class="note">匯出到 Blender 時每個部件是獨立物件，顏色會保留，磚縫和木紋不會。</p>
+      </section>
+      <section aria-label="清空">
+        <button id="clear" type="button">清空整個場景</button>
+      </section>
+      <section aria-labelledby="creditTitle">
+        <h2 id="creditTitle">關於素材</h2>
+        <p class="note">模型都是用程式做的原創造型，只參考各文明的建築特徵，不是考古復原。參考圖的作者與授權寫在 Wikimedia Commons 的頁面上。</p>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=d590c091" onerror="document.getElementById('hint').textContent='載入失敗，請確認網路後重新整理。'"></script>
+</body>
+</html>
