@@ -303,8 +303,8 @@ function look(dt) {
 }
 
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = Math.max(window.innerWidth, 1); // 分頁還沒顯示時可能是 0
+  const h = Math.max(window.innerHeight, 1);
   const ratio = Math.min(window.devicePixelRatio, 1.5);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
