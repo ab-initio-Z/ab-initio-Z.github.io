@@ -4,10 +4,21 @@
 
 用來快速預覽遊戲草稿。推到 `main` 後，網站會自動更新（通常一兩分鐘）。
 
+## 推上去之前：更新版本號
+
+改了任何 `.js`、`.css` 或 `.html`，推之前先執行（需要 Node.js 20 以上），再把被更新的 `.html` 一起 commit：
+
+```bash
+node tools/version.mjs
+```
+
+這樣大家打開網站就會直接看到新版。忘記執行的話，看過網站的人最多約 10 分鐘內可能還會看到舊檔。
+
 ## 新增草稿
 
 1. 建一個資料夾，例如 `my-game/`，裡面放 `index.html`
 2. 在根目錄的 `index.html` 加一行連結
-3. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
+3. 在新頁面的 `<head>` 加上 `<script src="../fresh.js" async></script>`，再執行 `node tools/version.mjs`
+4. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
 
 **這個專案和網站都是公開的**，不要放密碼、金鑰，或還不想公開的內容。正式開發在私人的 `game-zero`。
