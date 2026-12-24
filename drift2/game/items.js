@@ -23,9 +23,9 @@ export const ITEMS = {
   roof:    { name: "屋頂",     from: "用枝條拼成" }, // 蓋在格子上面，不佔格子
   rod:     { name: "釣竿",     from: "在甲板邊用枝條和鐵鎳做" }, // 做一支就一直能用
   bowl:    { name: "玻璃缸",   from: "用冰和鐵鎳拼成", deco: true }, // 養星魚，一缸最多 RULES.bowlMost 隻
-  fishA:   { name: "藍星魚",   from: "釣竿", fish: true },
-  fishB:   { name: "金星魚",   from: "釣竿", fish: true },
-  fishC:   { name: "紅星魚",   from: "釣竿", fish: true },
+  fishA:   { name: "燈芯魚",   from: "釣竿", fish: true },
+  fishB:   { name: "彗尾魚",   from: "釣竿", fish: true },
+  fishC:   { name: "月牙魚",   from: "釣竿", fish: true },
 };
 
 // 煉金台付帳時的說法

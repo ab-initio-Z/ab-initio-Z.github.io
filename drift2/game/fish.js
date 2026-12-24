@@ -9,7 +9,7 @@ export const FISHING = {
   most: 5,         // 最多給幾秒
   lucky: 1,        // 第幾次釣到的一定是星魚（從 0 開始）
 };
-// 三種星魚，順序和 props/fishing.js 的 starfish(kind) 一樣
+// 三種星魚（名字在 items.js），順序和 props/fishing.js 的 starfish(kind) 一樣
 export const FISH = ["fishA", "fishB", "fishC"];
 // 會釣到什麼：weight 是相對的多寡。fish 是任何一種星魚，bottle 是漂流瓶
 export const CATCHES = [

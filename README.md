@@ -37,6 +37,9 @@ node tools/version.mjs
 - 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`，光環在 `finale.js`
 - `pets.js`：島上的動物，和帶回家養的。抓一隻的價錢、甲板上最多幾隻在 `game/rules.js` 的 `RULES`（`catchFirst`、`catchMost`、`petsOut`）；哪座島有哪一種、名字和介紹、走多快在 `game/animals.js`；長相在 `animals.js`
 - 自己蓋家：要多少材料改 `game/items.js` 的 `RECIPES`；一顆琥珀附幾根枝條改 `game/rules.js` 的 `twigMost`；牆和屋頂的規則在 `game/house.js`（屋頂旁邊要有牆，最多再接一格）。擺出來、門自己開、牆和屋頂讓開鏡頭在 `house.js`，長相在 `props/house.js`。想直接看，開 `drift2/?from=house`
+- 釣魚：等多久、咬餌多久、釣到什麼的比例在 `game/fish.js`（`FISHING`、`CATCHES`）；釣竿和玻璃缸要多少材料改 `game/items.js` 的 `RECIPES`。旅人拿釣竿、浮標和線在 `fishing.js`，長相在 `props/fishing.js`。想直接試，開 `drift2/?from=fish`
+- 樹苗長大：要多少養分改 `game/items.js` 的 `GROW`，氧氣多幾公尺改 `game/rules.js` 的 `airPerGrown`。大樹前後左右不能蓋屋頂，才不會穿過去。長相在 `props/bigtree.js`，葉子的顏色、飄動和讓開鏡頭在 `leaves.js`，主樹也用它
+- `game/dice.js`：固定的亂數。同一個進度每次重來結果都一樣，測試才對得起來
 - 鯤：什麼時候來、走哪條路、第幾輪開始靠近，改 `game/kun.js` 的 `KUN`、`NEAR`、`FAR`。改完執行 `node --test tools/test-game.mjs`，會檢查有沒有撞到漂浮物和巨環。長相在 `kun.js`
 - `guide.js`：指路，標出「下一步」的東西在哪個方向。要指向哪裡在 `main.js` 的 `whereNext`，文字在 `game/rules.js` 的 `goalOf`
 - 漏讀的石碑：第十座以後的島會補上，所以一定找得齊十個符文

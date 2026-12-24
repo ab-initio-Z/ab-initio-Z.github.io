@@ -10,8 +10,9 @@ import { bobber, fishLine, fishingRod, starfish } from "./props/fishing.js";
 
 const FAR = 6.2, NEAR = 1.5;        // 浮標落在前面幾公尺；面前幾公尺內要是空的
 const ASIDE = 0.3;                  // 往左偏多少弧度，旅人才不會擋住浮標
-const LOW = -0.12;                  // 浮標浮在多高（行動平面附近）
-const HAND = new THREE.Vector3(-0.27, 0.95, -0.24), CLOSE = new THREE.Vector3(-0.3, -0.42, -0.62); // 左手；第一人稱時在畫面左下
+const LOW = 0.1;                    // 浮標浮在多高（行動平面附近）
+const HAND = new THREE.Vector3(-0.3, 0.98, -0.3), CLOSE = new THREE.Vector3(-0.34, -0.3, -0.5); // 左手；第一人稱時在畫面左下
+const HOLD = 0.5, WHIP = 0.55;      // 竿子平常往上翹多少、拋和拉時再往後揚多少（弧度）
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function createAngler(game, home) {
@@ -56,12 +57,13 @@ export function createAngler(game, home) {
     pull() {
       const got = rules.pull();
       if (FISH.includes(got)) {
+        prize?.group.removeFromParent();
         prize = starfish(FISH.indexOf(got));
+        prize.group.scale.multiplyScalar(1.5); // 拉近以前也看得出是哪一種
         prize.group.position.copy(float.group.position);
         group.add(prize.group);
         back = 0;
       }
-      bend = got ? 1.2 : 0.4;
       return got;
     },
     stop() { rules.stop(); },
@@ -73,13 +75,16 @@ export function createAngler(game, home) {
       if (!group.visible) return news;
       swing += dt;
       // 竿子：拿在左手，拋出去時往前甩一下
-      const lift = out && rules.state === "fly" && !calm ? Math.sin(Math.min(swing / FISHING.fly, 1) * Math.PI) * 0.9 : 0;
+      const lift = calm ? 0 : prize ? Math.min(1, back * 1.8) : rules.state === "fly" ? Math.max(0, 1 - swing * 2.2) : 0;
       if (firstPerson) rod.group.position.copy(CLOSE).applyQuaternion(camera.quaternion).add(camera.position);
       else rod.group.position.copy(HAND).applyAxisAngle(UP, player.group.rotation.y).add(player.world);
       home.group.localToWorld(at.copy(goal));
-      rod.group.rotation.set(lift, Math.atan2(rod.group.position.x - at.x, rod.group.position.z - at.z), 0, "YXZ"); // 竿子對著浮標
-      bend += ((rules.state === "bite" ? 1 : out ? 0.12 : 0) - bend) * ease(6);
-      rod.bend(Math.min(bend, 1));
+      rod.group.rotation.set(HOLD + lift * WHIP, Math.atan2(rod.group.position.x - at.x, rod.group.position.z - at.z), 0, "YXZ"); // 竿子對著浮標
+      const pull = rules.state === "bite" ? 0.75 + (calm ? 0 : Math.sin(t * 17) * 0.12) : prize ? 0.6 : rules.state === "fly" && swing < 0.35 ? -0.35 : 0.06;
+      bend += (pull - bend) * ease(9);
+      rod.bend(bend);
+      rod.turning = calm ? 0 : prize ? -16 : rules.state === "fly" ? 20 : 0;
+      rod.update(t);
       rod.group.updateMatrixWorld(true);
       rod.group.localToWorld(tip.copy(rod.tip));
       // 浮標：沿弧線飛出去，落下後跟著漂浮物走
@@ -88,16 +93,16 @@ export function createAngler(game, home) {
         if (swing <= dt * 1.5) start.copy(tip);
         float.group.position.lerpVectors(start, at, k).y += Math.sin(k * Math.PI) * 1.6;
       } else if (out) float.group.position.copy(at);
-      sink += ((rules.state === "bite" ? 1 : 0) - sink) * ease(rules.state === "bite" ? 9 : 4);
+      sink += ((rules.state === "bite" ? 1 : 0) - sink) * ease(rules.state === "bite" ? 10 : 4);
       float.sink(sink);
       float.update(t);
-      float.group.visible = line.group.visible = out;
-      line.set(tip, float.group.position, rules.state === "bite" ? 0 : 0.35);
+      float.group.visible = out;
+      line.set(tip, from.copy(prize ? prize.group.position : float.group.position).setY((prize ?? float).group.position.y + (prize ? 0.1 : 0.05 - sink * 0.34)), rules.state === "bite" ? 0.02 : prize ? 0.05 : 0.4);
       if (prize) { // 星魚沿弧線飛回手裡
         back = Math.min(1, back + dt / (calm ? 0.25 : 0.9));
         from.copy(player.world).y += 1.1;
         prize.group.position.lerpVectors(float.group.position, from, back).y += Math.sin(back * Math.PI) * 1.8;
-        prize.group.scale.setScalar(1 - 0.6 * back);
+        prize.group.rotation.set(0.9 * back, calm ? 0 : t * 0.8, 0);
         prize.update(t);
         if (back >= 1) { prize.group.removeFromParent(); prize = null; }
       }

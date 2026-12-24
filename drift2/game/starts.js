@@ -101,6 +101,20 @@ export const STARTS = [
     Object.assign(g.state.bag, { stone: 60, iron: 12, ice: 9, amber: 8, twig: 60, seed: 2 });
     g.state.s = islandAt(1) + 260;
   } },
+  { id: "fish", name: "有釣竿和玻璃缸的家", note: "一棵長大的樹，另一棵的養分也夠了。站在邊緣面向外面就能拋竿", set(g) {
+    cozy(g);
+    Object.assign(g.state.bag, { rod: 1, bowl: 1, fishA: 1, fishB: 1, plate: 1 });
+    g.lay("-3,3");
+    g.decorate("-3,3", "bowl");
+    g.stock("-3,3");
+    g.stock("-3,3");
+    all(g);
+    for (const n of [0, 1, 2]) g.read(n);
+    Object.assign(g.state.bag, { fruit: 3, ice: 2 });
+    g.grow("-1,1");
+    Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 3, twig: 12 });
+    g.state.s = islandAt(1) + 260;
+  } },
   { id: "last", name: "只差一個符文", note: "第十座島靠岸前，讀完石碑就能看到結束的演出", set(g) {
     cozy(g);
     Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, tank: 2, fruit: 2 });

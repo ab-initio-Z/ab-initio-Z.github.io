@@ -700,7 +700,7 @@ const itemsToPlace = () => {
   return list;
 };
 const KINDS = [["house", "蓋"], ["plant", "種"], ["deco", "擺"], ["undo", "拆"]];
-const NO_ROOF = { full: "都蓋滿了", wall: "旁邊要有牆", tall: "樹和燈柱上面不能蓋" };
+const NO_ROOF = { full: "都蓋滿了", wall: "旁邊要有牆", tall: "樹和燈柱上面、大樹旁邊不能蓋" };
 const NOTHING = { plant: "還沒有樹苗和種子。到煉金台用琥珀換。", deco: "還沒有裝飾。到煉金台用琥珀換，或先鋪一格地基。", undo: "看著要拆的東西。拆下來會收回背包，地基不能拆。" };
 function pickKind(next) { // 換一組：先拿放得下去的，沒有就拿第一樣
   kind = next;
@@ -759,7 +759,7 @@ function lookAtPlots() {
 }
 
 // 旅人旁邊還沒長大的樹苗、放得下魚的玻璃缸
-let young = null, bowl = null;
+let young = null, bowl = null, explained = false; // explained：說過長大要什麼了
 function closest(cells) {
   let best = null, least = 1.6;
   if (player.place === home && player.grounded && !hand && !free.on) for (const one of cells) {
@@ -770,6 +770,7 @@ function closest(cells) {
 }
 function lookAtHome() {
   young = closest(game.state.saplings.filter((c) => !game.state.grown.includes(c)));
+  if (young && !explained && !message.textContent) { explained = true; say(`讓樹苗長大要${costs(GROW)}。長大以後，前後左右的格子不能蓋屋頂。`, 0, 8000); }
   bowl = closest(game.state.deco.filter((d) => game.canStock(d.cell)).map((d) => d.cell));
 }
 function stock() {
@@ -780,6 +781,17 @@ function stock() {
   say(`${ITEMS[fish].name}在玻璃缸裡慢慢轉了一圈。`, 0, 5000);
 }
 // 釣竿：在甲板邊拋出去，等浮標沉下去再拉
+const RACK = { x: 3.06, z: 3.34 }; // 木筏右舷原本就架著一根釣竿，走到旁邊會問要不要自己做一支
+const listed = (needs) => Object.entries(needs);
+const costs = (needs) => listed(needs).map(([item, n]) => `${ITEMS[item].name} ${n}`).join("、");
+const owned = (needs) => `你有${listed(needs).map(([item]) => `${ITEMS[item].name} ${game.count(item)}`).join("、")}。`;
+function makeRod() {
+  if (!game.canRod()) return say(`做一支釣竿要${costs(RECIPES.rod.needs)}。${owned(RECIPES.rod.needs)}`, 0, 6000);
+  if (!game.make("rod")) return;
+  sound.play("build");
+  dirty = true;
+  tip = "站在邊緣面向外面，就能拋竿。";
+}
 let edge = false, angled = false; // edge：面前可以拋竿；angled：剛釣到東西
 const FAILED = ["跑掉了。浮標還在外面，再等等。", "又跑掉了。下一次會多留一點時間給你。"];
 let slipped = 0;
@@ -805,9 +817,9 @@ function fish(dt) {
   if ((hand || free.on) && angler.state !== "idle") angler.stop();
 }
 function growUp() {
-  const why = game.whyNoGrow(young), food = Object.entries(GROW);
+  const why = game.whyNoGrow(young);
   if (why === "roof") return say("旁邊的格子有屋頂，樹長不開。先拆掉那片屋頂，或換個地方種。", 0, 6000);
-  if (why === "food") return say(`長大要${food.map(([item, n]) => `${ITEMS[item].name} ${n}`).join("、")}。你有${food.map(([item]) => `${ITEMS[item].name} ${game.count(item)}`).join("、")}。`, 0, 6000);
+  if (why === "food") return say(`長大要${costs(GROW)}。${owned(GROW)}`, 0, 6000);
   if (!game.grow(young)) return;
   garden.grown(young);
   sound.play("plant");
@@ -831,6 +843,7 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
   return y === null ? null : group.localToWorld(onIsle.setY(y)).y;
 }
 let tip = ""; // 要跟「拿到什麼」一起說的話
+let offered = true; // 還可以提醒玩家能做釣竿了，只說一次
 let wet = false, hinted = true; // wet：正在下光雨。hinted：還可以提醒玩家能蓋屋子了，只說一次
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
@@ -849,6 +862,7 @@ function live(dt) {
   const raining = today.rain >= RULES.rainWets;
   if (watered) say("光雨落下來，幫作物澆了水。", 0, 5500);
   else if (hinted && !hand && player.place === home && !message.textContent && !game.state.done.wall && game.state.plates.length && game.canPlace("wall") && game.state.done.plant) { hinted = false; say("枝條和石塊夠了，可以在地基的邊上裝牆，蓋自己的屋子。", 0, 6500); }
+  else if (offered && !hand && player.place === home && !message.textContent && game.state.done.wall && game.canRod()) { offered = false; say("材料夠做一支釣竿了。木筏右邊的釣竿座旁，或甲板邊緣都能做。", 0, 7000); }
   else if (raining && !wet) say("下起光雨了，樹會長得快一點。", 0, 5500);
   wet = raining;
   if (got.length && !hud.busy) say(angled ? (found ? `釣到${found}，裡面有 ${got.join("、")}` : `釣到 ${got.join("、")}${tip && `。${tip}`}`) : found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}${tip && `。${tip}`}`, 0, found || tip ? 6000 : 3500);
@@ -954,7 +968,7 @@ const ACTS = {
   release: { key: "X", get text() { return `放出${ANIMALS[game.petsAt("bag")[0]?.kind]?.name ?? "動物"}`; }, run: () => letOut() },
   build: { key: "B", text: "建造", calm: true, run: () => { const item = firstToPlace(); if (item) hold(item); else pickKind("house"); tilt = 1; } },
   stock: { key: "E", text: "放進一隻星魚", run: stock },
-  rod: { key: "Y", calm: true, text: "做一支釣竿", run: () => { if (game.make("rod")) { sound.play("build"); dirty = true; tip = "站在邊緣面向外面，就能拋竿。"; } } },
+  rod: { key: "Y", calm: true, text: "做一支釣竿", run: makeRod },
   cast: { key: "Y", calm: true, text: "拋竿", run: castOff },
   pull: { key: "Y", get calm() { return angler.state !== "bite"; }, get text() { return angler.state === "bite" ? "拉起來！" : "收竿"; }, run: pullUp },
   grow: { key: "E", text: "讓它長大", get calm() { return !!game.whyNoGrow(young); }, run: growUp },
@@ -1030,7 +1044,7 @@ function choose() {
     if (place === home && player.grounded && game.petsAt("bag").length) list.push(ACTS.release);
     if (prey) list.push(ACTS.hook);
     if (edge && game.count("rod")) list.push(ACTS.cast);
-    else if (edge && game.canRod()) list.push(ACTS.rod);
+    else if (!game.count("rod") && place === home && player.grounded && ((edge && game.canRod()) || Math.hypot(player.at.x - RACK.x, player.at.z - RACK.z) < 1.9)) list.push(ACTS.rod);
     if (game.canEat() && (docked || place !== home)) list.push(ACTS.eat); // 要出門時才問
     if (place === home && player.grounded && (firstToPlace() || game.state.plates.length)) list.push(ACTS.build);
     if (place !== home) list.push(ACTS.back);
