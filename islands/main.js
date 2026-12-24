@@ -2,11 +2,14 @@
 // 路線在 drift2/game/plan.js，島的長相在 drift2/islands.js，聚落在 drift2/settlement.js
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { ANIMALS, animalOn } from "../drift2/game/animals.js";
 import { ROUTE } from "../drift2/game/plan.js";
 import { RULES } from "../drift2/game/rules.js";
 import { RECORDS } from "../drift2/game/story.js";
+import { animal } from "../drift2/animals.js";
 import { DECK, EDGE_X, TREE, createHome } from "../drift2/home.js";
 import { island, settlerOf } from "../drift2/islands.js";
+import { animalSpot } from "../drift2/pets.js";
 import { EYES } from "../drift2/player.js";
 import { poseAt, stationsNear } from "../drift2/route.js";
 import { FACTIONS, settlementReady } from "../drift2/settlement.js";
@@ -14,8 +17,8 @@ import { SUN, createSky, setSkyScale } from "../drift2/sky.js";
 
 const $ = (id) => document.getElementById(id);
 const WALK = 3.3, BODY = 0.24, TALL = 1.8; // 和 drift2/player.js 相同
-const SPOTS = { rune: "符文石碑", forge: "煉金台", chest: "資源箱" };
-const VIEWS = { top: "上面", shore: "岸邊", rune: "石碑", forge: "煉金台", chest: "資源箱" };
+const SPOTS = { rune: "符文石碑", forge: "煉金台", chest: "資源箱", beast: "動物" };
+const VIEWS = { top: "上面", shore: "岸邊", rune: "石碑", forge: "煉金台", chest: "資源箱", beast: "動物" };
 const ISLANDS = stationsNear(0, 0, ROUTE.loop * RECORDS.length).filter((p) => p.kind === "island").slice(0, RECORDS.length);
 
 /* ---------- 畫面 ---------- */
@@ -121,8 +124,15 @@ function ready(made) {
   scene.add(isle.group);
   isle.group.updateMatrixWorld(true);
   const start = new THREE.Vector3(EDGE_X + 1.6, DECK, -1.2).sub(isle.offset), way = walk(isle, start);
-  places = Object.entries(SPOTS).map(([id, name]) => {
-    const point = id === "rune" ? isle.rune : isle.spots[id] && new THREE.Vector3(isle.spots[id].x, isle.spots[id].y, isle.spots[id].z);
+  const kind = animalOn(order), spot = kind && animalSpot(isle);
+  if (spot) { // 遊戲裡牠會在這附近走動
+    const { group } = animal(kind, order);
+    group.position.copy(spot);
+    group.rotation.y = Math.atan2(isle.spots.forge.x - spot.x, isle.spots.forge.z - spot.z);
+    isle.group.add(group);
+  }
+  places = Object.entries({ ...SPOTS, beast: kind ? ANIMALS[kind].name : SPOTS.beast }).map(([id, name]) => {
+    const point = id === "rune" ? isle.rune : id === "beast" ? spot && new THREE.Vector3(spot.x, spot.y, spot.z) : isle.spots[id] && new THREE.Vector3(isle.spots[id].x, isle.spots[id].y, isle.spots[id].z);
     return { id, name, point, path: point && way(point, 2.4) };
   });
   const people = settlerOf(order), houses = isle.town?.buildings.length ?? 0;
@@ -184,7 +194,7 @@ function mark() {
   const rows = places.map(({ name, point, path }) => {
     const li = document.createElement("li"), b = document.createElement("b"), text = document.createElement("span");
     b.textContent = name;
-    if (!point) text.textContent = "這座島沒有放";
+    if (!point) text.textContent = name === SPOTS.beast ? "第一座島沒有動物" : "這座島沒有放";
     else if (!path) text.textContent = "從岸邊走不到";
     else {
       let far = 0, out = 0;
@@ -242,9 +252,10 @@ function aim() {
   const place = places.find((p) => p.id === view && p.point);
   if (place) { // 從走過來的方向，站在 7 公尺外看
     const from = place.path?.at(-Math.min(15, place.path.length)) ?? tree, way = from.clone().sub(place.point).setY(0).normalize();
-    controls.target.copy(place.point).setY(place.point.y + 1.1);
+    const small = view === "beast"; // 動物比較小，靠近一點看
+    controls.target.copy(place.point).setY(place.point.y + (small ? 0.4 : 1.1));
     way.setY(0.2).normalize();
-    camera.position.copy(controls.target).addScaledVector(way, Math.max(isle.room(controls.target, way, 7), 2.5)); // 中間有房子或山壁就靠近一點
+    camera.position.copy(controls.target).addScaledVector(way, Math.max(isle.room(controls.target, way, small ? 3.5 : 7), small ? 2 : 2.5)); // 中間有房子或山壁就靠近一點
     camera.position.y = Math.max(camera.position.y, (isle.top(camera.position.x, camera.position.z) ?? -Infinity) + 0.6);
   } else if (view === "shore") { // 旅人站在漂浮物右邊，眼睛的高度
     camera.position.set(EDGE_X - 0.7, DECK + EYES, -1.2).sub(isle.offset);

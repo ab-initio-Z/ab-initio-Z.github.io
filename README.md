@@ -35,6 +35,7 @@ node tools/version.mjs
 - `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）。每座島用哪一種聚落，改 `SETTLERS`
 - 農地：種子種在一格地基上，用一塊冰澆水，長好後收成果實。果實吃了走路會變快，也可以在煉金台換琥珀。數字在 `game/rules.js` 的 `RULES`
 - 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`，光環在 `finale.js`
+- `pets.js`：島上的動物，和帶回家養的。抓一隻的價錢、甲板上最多幾隻在 `game/rules.js` 的 `RULES`（`catchFirst`、`catchMost`、`petsOut`）；哪座島有哪一種、名字和介紹、走多快在 `game/animals.js`；長相在 `animals.js`
 - `guide.js`：指路，標出「下一步」的東西在哪個方向。要指向哪裡在 `main.js` 的 `whereNext`，文字在 `game/rules.js` 的 `goalOf`
 - 漏讀的石碑：第十座以後的島會補上，所以一定找得齊十個符文
 - `game/story.js`：每座島石碑上的紀錄。現在是示範文字；網站是公開的，還不想公開的劇情不要寫進來
@@ -103,7 +104,7 @@ node tools/version.mjs
 
 直接看 `drift2/` 路線上的第 1 到第 10 座島，不用真的漂過去。島用遊戲裡同一支程式做，長相一樣。
 
-- 可以從上面、岸邊、石碑、煉金台、資源箱看。網址會記住，例如 `islands/?i=7&view=shore`
+- 可以從上面、岸邊、石碑、煉金台、資源箱、動物看。網址會記住，例如 `islands/?i=7&view=shore`
 - 會標出符文石碑、煉金台、資源箱、走過去的路，和樹的氧氣範圍；路線紅色的部分沒有氧氣
 - 「走過去要多久」用玩家的走路速度和步高算，走不到或氧氣不夠會變紅色
 - 改了 `drift2/islands.js`、`drift2/settlement.js` 或 `drift2/game/plan.js` 後，來這裡把每座島看一遍

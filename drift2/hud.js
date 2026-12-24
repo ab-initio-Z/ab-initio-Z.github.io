@@ -2,6 +2,7 @@
 import { ITEMS, UNITS } from "./game/items.js";
 import { RULES, goalOf } from "./game/rules.js";
 import { RECORDS } from "./game/story.js";
+import { ANIMALS } from "./game/animals.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...inside) => {
@@ -22,6 +23,7 @@ const ICONS = {
   rug: ["M3 5h14v10H3zM10 7l-4 3 4 3 4-3zM1 5.5h1.3V7H1zM1 9.2h1.3v1.6H1zM1 13h1.3v1.5H1zM17.7 5.5H19V7h-1.3zM17.7 9.2H19v1.6h-1.3zM17.7 13H19v1.5h-1.3z", "#6fc3c9"],
   lamppost: ["M7 2h6l1 5H6zM9.2 7h1.6v9H9.2zM6.5 16h7v2h-7z", "#ffce85"],
   fence: ["M3 5l1.2-1.6L5.4 5v12H3zM8.8 5L10 3.4 11.2 5v12H8.8zM14.6 5l1.2-1.6L17 5v12h-2.4zM1 7.5h18v1.7H1zM1 12.5h18v1.7H1z", "#c98f5a"],
+  specimen: ["M10 1.5l7 4v9l-7 4-7-4v-9z M10 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6z", "#ffb347"],
   chime: ["M3 3h14v2H3zM5 6h1.8v7H5zM9.1 6h1.8v11H9.1zM13.2 6H15v5h-1.8z", "#e0c46a"],
 };
 const DECO_ICON = ["M10 2l2.4 5.4L18 8l-4 4 1 6-5-3-5 3 1-6-4-4 5.6-.6z", "#e6b8ff"];
@@ -37,19 +39,20 @@ export function icon(item) {
 
 // toNext()：離下一座島多遠 { meters, seconds }，靠岸時是 null
 // how：操作方式 [[按什麼, 做什麼]]
-export function createHud(game, { onBuild, onPick, toNext, how }) {
+export function createHud(game, { onBuild, onPick, onPet, toNext, how }) {
   const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result"), book = $("book"), notebook = $("notebook");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
   // 裝飾合成一項，建造時才一樣一樣列出來。建造時背包先收起來，數量看建造列
   function drawBag() {
-    const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), now = items.map((i) => i + has[i]).join() + !!shownBuild;
+    const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), caught = game.petsAt("bag").length, now = items.map((i) => i + has[i]).join() + caught + !!shownBuild;
     if (now === shownBag) return;
     shownBag = now;
     const decos = items.filter((i) => ITEMS[i].deco), row = (item, name, n, title = name) => make("li", { title }, icon(item), make("span", { className: "name", textContent: name }), make("b", { textContent: n }));
     bag.replaceChildren(...items.filter((i) => !ITEMS[i].deco).map((i) => row(i, ITEMS[i].name, has[i])));
     if (decos.length) bag.append(row(decos.length > 1 ? "deco" : decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
-    bag.hidden = !items.length || !!shownBuild;
+    if (caught) bag.append(row("specimen", "睡在琥珀裡的動物", caught));
+    bag.hidden = !(items.length || caught) || !!shownBuild;
   }
   function drawGoal(docked, order) {
     const [what, text = ""] = goalOf(game.state, docked, order) ?? [], far = what === "drift" || what === "trade" ? toNext() : null;
@@ -77,8 +80,29 @@ export function createHud(game, { onBuild, onPick, toNext, how }) {
     $("found").textContent = !n ? `還沒找到符文。每座島的石碑裡有一個，共 ${RECORDS.length} 個。` : `找到 ${n} 個符文，共 ${RECORDS.length} 個。樹的氧氣範圍是 ${game.airRadius} 公尺。`;
     $("ahead").textContent = far === null ? "現在就靠在島邊。" : `下一座島還有 ${Math.round(far.meters / 10) * 10} 公尺，大約要漂 ${far.seconds < 60 ? `${Math.max(10, Math.round(far.seconds / 10) * 10)} 秒` : `${Math.round(far.seconds / 60)} 分鐘`}。`;
     $("records").replaceChildren(...[...game.state.read].sort((a, b) => a - b).map((i) => make("li", {}, make("h3", { textContent: RECORDS[i].title }), make("p", { textContent: RECORDS[i].text }))));
+    told.textContent = "";
+    drawPets();
     notebook.showModal();
   }
+  // 遇見的動物：一種一列。抓過第一隻才出現
+  const beasts = $("beasts"), kinds = beasts.querySelector("ul"), told = $("told");
+  function drawPets() {
+    beasts.hidden = !game.state.pets.length;
+    kinds.replaceChildren(...Object.entries(ANIMALS).map(([kind, { name, note }]) => {
+      const out = game.petsAt("deck", kind).length, all = game.state.pets.filter((p) => p.kind === kind).length;
+      if (!all) return make("li", {}, make("b", { textContent: "？？？" }), make("p", { textContent: "還沒帶回家的動物。" }));
+      const act = (text, label, open, disabled) => { const b = make("button", { type: "button", className: "button", textContent: text, disabled }); b.setAttribute("aria-label", label); b.dataset.kind = kind; b.dataset.out = open; return b; };
+      return make("li", {}, make("b", { textContent: name }), make("small", { textContent: `甲板上 ${out} 隻，琥珀裡 ${all - out} 隻` }), make("p", { textContent: note }), make("div", {}, act("放一隻出來", `放一隻出來：${name}`, true, all === out), act("收一隻回琥珀", `收一隻回琥珀：${name}`, false, !out)));
+    }));
+  }
+  kinds.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const { kind, out } = b.dataset;
+    told.textContent = onPet(kind, out === "true");
+    drawPets();
+    (kinds.querySelector(`[data-kind="${kind}"][data-out="${out}"]:not(:disabled)`) ?? kinds.querySelector(`[data-kind="${kind}"]:not(:disabled)`) ?? $("notebook-title")).focus(); // 按鈕停用後，焦點不要消失
+  });
   book.addEventListener("click", () => { book.blur(); openBook(); });
   notebook.addEventListener("click", (e) => { if (e.target === notebook) notebook.close(); });
 

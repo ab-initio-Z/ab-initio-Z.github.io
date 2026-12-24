@@ -5,77 +5,77 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>文明素材組合</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1021'/%3E%3Cpath d='M6 27V15L16 5l10 10v12h-6v-7a4 4 0 0 0-8 0v7z' fill='%23e8b45a'/%3E%3C/svg%3E">
-  <script src="../fresh.js?v=d3a71145" async></script>
-  <script type="module" src="../check/check.js?v=d3a71145"></script>
-  <link rel="stylesheet" href="../planet/planet.css?v=d3a71145">
-  <link rel="stylesheet" href="../block/block.css?v=d3a71145">
-  <link rel="stylesheet" href="culture.css?v=d3a71145">
+  <script src="../fresh.js?v=df25accc" async></script>
+  <script type="module" src="../check/check.js?v=df25accc"></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=df25accc">
+  <link rel="stylesheet" href="../block/block.css?v=df25accc">
+  <link rel="stylesheet" href="culture.css?v=df25accc">
   <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
   <script type="importmap" data-with="check planet">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "../check/check.js": "../check/check.js?v=d3a71145",
-        "../check/picture.js": "../check/picture.js?v=d3a71145",
-        "../check/rules.js": "../check/rules.js?v=d3a71145",
-        "../check/scene.js": "../check/scene.js?v=d3a71145",
-        "./cultures.js": "./cultures.js?v=d3a71145",
-        "./kit.js": "./kit.js?v=d3a71145",
-        "./main.js": "./main.js?v=d3a71145",
-        "./material.js": "./material.js?v=d3a71145",
-        "./mix.js": "./mix.js?v=d3a71145",
-        "./models/agartha.js": "./models/agartha.js?v=d3a71145",
-        "./models/alchemy.js": "./models/alchemy.js?v=d3a71145",
-        "./models/alpine.js": "./models/alpine.js?v=d3a71145",
-        "./models/arcane.js": "./models/arcane.js?v=d3a71145",
-        "./models/astral.js": "./models/astral.js?v=d3a71145",
-        "./models/atlantis.js": "./models/atlantis.js?v=d3a71145",
-        "./models/aztec.js": "./models/aztec.js?v=d3a71145",
-        "./models/babylon.js": "./models/babylon.js?v=d3a71145",
-        "./models/bavaria.js": "./models/bavaria.js?v=d3a71145",
-        "./models/bohemia.js": "./models/bohemia.js?v=d3a71145",
-        "./models/brickgothic.js": "./models/brickgothic.js?v=d3a71145",
-        "./models/celtic.js": "./models/celtic.js?v=d3a71145",
-        "./models/clockpunk.js": "./models/clockpunk.js?v=d3a71145",
-        "./models/cozy.js": "./models/cozy.js?v=d3a71145",
-        "./models/darkfantasy.js": "./models/darkfantasy.js?v=d3a71145",
-        "./models/egypt.js": "./models/egypt.js?v=d3a71145",
-        "./models/empire.js": "./models/empire.js?v=d3a71145",
-        "./models/fachwerk.js": "./models/fachwerk.js?v=d3a71145",
-        "./models/gothic.js": "./models/gothic.js?v=d3a71145",
-        "./models/gothicfantasy.js": "./models/gothicfantasy.js?v=d3a71145",
-        "./models/greece.js": "./models/greece.js?v=d3a71145",
-        "./models/hansa.js": "./models/hansa.js?v=d3a71145",
-        "./models/highfantasy.js": "./models/highfantasy.js?v=d3a71145",
-        "./models/hyperborea.js": "./models/hyperborea.js?v=d3a71145",
-        "./models/inca.js": "./models/inca.js?v=d3a71145",
-        "./models/india.js": "./models/india.js?v=d3a71145",
-        "./models/industrial.js": "./models/industrial.js?v=d3a71145",
-        "./models/khmer.js": "./models/khmer.js?v=d3a71145",
-        "./models/lemuria.js": "./models/lemuria.js?v=d3a71145",
-        "./models/lowfantasy.js": "./models/lowfantasy.js?v=d3a71145",
-        "./models/maya.js": "./models/maya.js?v=d3a71145",
-        "./models/medpunk.js": "./models/medpunk.js?v=d3a71145",
-        "./models/mu.js": "./models/mu.js?v=d3a71145",
-        "./models/persia.js": "./models/persia.js?v=d3a71145",
-        "./models/romanesque.js": "./models/romanesque.js?v=d3a71145",
-        "./models/rome.js": "./models/rome.js?v=d3a71145",
-        "./models/shang.js": "./models/shang.js?v=d3a71145",
-        "./models/sumer.js": "./models/sumer.js?v=d3a71145",
-        "./models/teutonic.js": "./models/teutonic.js?v=d3a71145",
-        "./models/viking.js": "./models/viking.js?v=d3a71145",
-        "./parts.js": "./parts.js?v=d3a71145",
-        "./scene.js": "./scene.js?v=d3a71145",
-        "./studio.js": "./studio.js?v=d3a71145",
-        "../planet/color.js": "../planet/color.js?v=d3a71145",
-        "../planet/kinds.js": "../planet/kinds.js?v=d3a71145",
-        "../planet/look.js": "../planet/look.js?v=d3a71145",
-        "../planet/main.js": "../planet/main.js?v=d3a71145",
-        "../planet/models.js": "../planet/models.js?v=d3a71145",
-        "../planet/picker.js": "../planet/picker.js?v=d3a71145",
-        "../planet/props.js": "../planet/props.js?v=d3a71145",
-        "../planet/terrain.js": "../planet/terrain.js?v=d3a71145"
+        "../check/check.js": "../check/check.js?v=df25accc",
+        "../check/picture.js": "../check/picture.js?v=df25accc",
+        "../check/rules.js": "../check/rules.js?v=df25accc",
+        "../check/scene.js": "../check/scene.js?v=df25accc",
+        "./cultures.js": "./cultures.js?v=df25accc",
+        "./kit.js": "./kit.js?v=df25accc",
+        "./main.js": "./main.js?v=df25accc",
+        "./material.js": "./material.js?v=df25accc",
+        "./mix.js": "./mix.js?v=df25accc",
+        "./models/agartha.js": "./models/agartha.js?v=df25accc",
+        "./models/alchemy.js": "./models/alchemy.js?v=df25accc",
+        "./models/alpine.js": "./models/alpine.js?v=df25accc",
+        "./models/arcane.js": "./models/arcane.js?v=df25accc",
+        "./models/astral.js": "./models/astral.js?v=df25accc",
+        "./models/atlantis.js": "./models/atlantis.js?v=df25accc",
+        "./models/aztec.js": "./models/aztec.js?v=df25accc",
+        "./models/babylon.js": "./models/babylon.js?v=df25accc",
+        "./models/bavaria.js": "./models/bavaria.js?v=df25accc",
+        "./models/bohemia.js": "./models/bohemia.js?v=df25accc",
+        "./models/brickgothic.js": "./models/brickgothic.js?v=df25accc",
+        "./models/celtic.js": "./models/celtic.js?v=df25accc",
+        "./models/clockpunk.js": "./models/clockpunk.js?v=df25accc",
+        "./models/cozy.js": "./models/cozy.js?v=df25accc",
+        "./models/darkfantasy.js": "./models/darkfantasy.js?v=df25accc",
+        "./models/egypt.js": "./models/egypt.js?v=df25accc",
+        "./models/empire.js": "./models/empire.js?v=df25accc",
+        "./models/fachwerk.js": "./models/fachwerk.js?v=df25accc",
+        "./models/gothic.js": "./models/gothic.js?v=df25accc",
+        "./models/gothicfantasy.js": "./models/gothicfantasy.js?v=df25accc",
+        "./models/greece.js": "./models/greece.js?v=df25accc",
+        "./models/hansa.js": "./models/hansa.js?v=df25accc",
+        "./models/highfantasy.js": "./models/highfantasy.js?v=df25accc",
+        "./models/hyperborea.js": "./models/hyperborea.js?v=df25accc",
+        "./models/inca.js": "./models/inca.js?v=df25accc",
+        "./models/india.js": "./models/india.js?v=df25accc",
+        "./models/industrial.js": "./models/industrial.js?v=df25accc",
+        "./models/khmer.js": "./models/khmer.js?v=df25accc",
+        "./models/lemuria.js": "./models/lemuria.js?v=df25accc",
+        "./models/lowfantasy.js": "./models/lowfantasy.js?v=df25accc",
+        "./models/maya.js": "./models/maya.js?v=df25accc",
+        "./models/medpunk.js": "./models/medpunk.js?v=df25accc",
+        "./models/mu.js": "./models/mu.js?v=df25accc",
+        "./models/persia.js": "./models/persia.js?v=df25accc",
+        "./models/romanesque.js": "./models/romanesque.js?v=df25accc",
+        "./models/rome.js": "./models/rome.js?v=df25accc",
+        "./models/shang.js": "./models/shang.js?v=df25accc",
+        "./models/sumer.js": "./models/sumer.js?v=df25accc",
+        "./models/teutonic.js": "./models/teutonic.js?v=df25accc",
+        "./models/viking.js": "./models/viking.js?v=df25accc",
+        "./parts.js": "./parts.js?v=df25accc",
+        "./scene.js": "./scene.js?v=df25accc",
+        "./studio.js": "./studio.js?v=df25accc",
+        "../planet/color.js": "../planet/color.js?v=df25accc",
+        "../planet/kinds.js": "../planet/kinds.js?v=df25accc",
+        "../planet/look.js": "../planet/look.js?v=df25accc",
+        "../planet/main.js": "../planet/main.js?v=df25accc",
+        "../planet/models.js": "../planet/models.js?v=df25accc",
+        "../planet/picker.js": "../planet/picker.js?v=df25accc",
+        "../planet/props.js": "../planet/props.js?v=df25accc",
+        "../planet/terrain.js": "../planet/terrain.js?v=df25accc"
       }
     }
   </script>
@@ -249,6 +249,6 @@
       </section>
     </div>
   </aside>
-  <script type="module" src="main.js?v=d3a71145" onerror="document.getElementById('hint').textContent='載入失敗，請確認網路後重新整理。'"></script>
+  <script type="module" src="main.js?v=df25accc" onerror="document.getElementById('hint').textContent='載入失敗，請確認網路後重新整理。'"></script>
 </body>
 </html>

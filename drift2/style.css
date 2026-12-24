@@ -195,12 +195,12 @@ svg { width: 20px; height: 20px; flex: none; }
 #offers .button { margin-left: auto; }
 #offers b, #offers small { display: block; }
 #offers small { color: #c3cbe6; }
-#offers .button:disabled { border-style: dashed; color: #aab4d4; cursor: default; filter: none; }
+#offers .button:disabled, #beasts .button:disabled { border-style: dashed; color: #aab4d4; cursor: default; filter: none; }
 #result { min-height: 1.5em; margin: 12px 0; }
 #trade form, #notebook form { display: grid; }
 
 #notebook h2:focus { outline: none; } /* 只是讓筆記從頭開始看，不是可以按的東西 */
-#notebook { padding-bottom: 0; }
+#notebook { padding-bottom: 0; scroll-padding-bottom: 6rem; } /* 用鍵盤移動時，不會被底下的「合上筆記」蓋住 */
 #notebook form { position: sticky; bottom: 0; padding: 12px 0 24px; background: #0c1022; } /* 紀錄再長，也按得到關閉 */
 #book { justify-self: start; pointer-events: auto; }
 /* 十個符文：找到的是實心而且亮，還沒的只有外框 */
@@ -214,6 +214,15 @@ svg { width: 20px; height: 20px; flex: none; }
 #how { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 8px; }
 #how dt { font-weight: 600; }
 #how dd { margin: 0; color: #c3cbe6; }
+#beasts { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(127 141 189 / 0.35); }
+#beasts h3 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+#beasts p { margin: 4px 0; line-height: 1.7; }
+#told { color: var(--accent); }
+#told:empty { display: none; }
+#beasts ul { margin: 0; padding: 0; list-style: none; }
+#beasts li { padding: 12px 0; }
+#beasts small { margin-left: 12px; font-size: 0.875rem; color: #c3cbe6; }
+#beasts li div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #records { margin: 16px 0 4px; padding: 0; list-style: none; }
 #records li { padding: 12px 0; border-top: 1px solid rgb(127 141 189 / 0.35); }
 #records h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }

@@ -421,3 +421,63 @@ test("光雨：作物自己澆到水，琥珀長快一倍，沒有壞處", () =>
   assert.deepEqual(types(g.tick(1, true, 1)), [], "只說一次");
   assert.equal(g.state.air, g.airMost);
 });
+
+const { ANIMALS, animalOn, createWander } = await import("../drift2/game/animals.js");
+test("動物：第一座島沒有，之後每座島一隻，抓過就不見", () => {
+  const g = createGame();
+  assert.equal(g.animalAt(0), null);
+  assert.equal(g.animalAt(null), null);
+  assert.deepEqual(new Set([1, 2, 3, 4].map(animalOn)), new Set(Object.keys(ANIMALS)));
+  assert.equal(g.catch(1), null, "沒有琥珀抓不到");
+  g.state.bag.amber = 3;
+  assert.equal(g.catch(1).kind, animalOn(1));
+  assert.equal(g.count("amber"), 2, "第一隻一顆");
+  assert.equal(g.animalAt(1), null);
+  assert.equal(g.catch(1), null, "同一隻不能再抓");
+  assert.ok(g.catch(2));
+  assert.equal(g.count("amber"), 0, "第二隻兩顆");
+  for (let n = 3; n < 10; n++) { g.state.bag.amber = 9; g.catch(n); }
+  assert.equal(g.catchPrice, RULES.catchMost, "最貴就這麼多");
+});
+test("動物：放出來養，滿了輪流換，存檔讀得回來", () => {
+  const g = createGame(), deck = () => g.petsAt("deck").map((p) => p.order);
+  assert.equal(g.release(), null);
+  for (let n = 1; n <= RULES.petsOut + 2; n++) { g.state.bag.amber = 9; g.catch(n); }
+  assert.equal(g.petsAt("bag").length, RULES.petsOut + 2);
+  for (let n = 1; n <= RULES.petsOut; n++) assert.equal(g.release().next.order, n);
+  assert.deepEqual(deck(), [1, 2, 3, 4, 5, 6]);
+  const swap = g.release();
+  assert.deepEqual([swap.next.order, swap.back.order], [7, 1], "最早的那隻回到琥珀裡");
+  assert.equal(g.release().next.order, 8, "剛抓的優先");
+  assert.deepEqual(deck(), [3, 4, 5, 6, 7, 8]);
+  assert.equal(g.state.pets.length, RULES.petsOut + 2, "一隻都不會少");
+  const { kind } = g.petsAt("deck")[0];
+  assert.equal(g.keepPet(kind).order, 3);
+  assert.equal(g.petsAt("deck").length, 5);
+  assert.equal(g.release(kind).next.kind, kind, "可以指定哪一種");
+  assert.equal(g.petsAt("deck").length, 6);
+  assert.deepEqual(createGame(g.save()).state.pets, g.state.pets);
+  const bad = createGame({ ...JSON.parse(g.save()), pets: [null, { order: 0, kind: "ray" }, { order: 2, kind: "龍" }, { order: 3, kind: "ray", at: "deck" }, { order: 3, kind: "ray" }, { order: 4, kind: "ray", at: "?" }] });
+  assert.deepEqual(bad.state.pets, [{ order: 3, kind: "ray", at: "deck" }, { order: 4, kind: "ray", at: "kept" }]);
+  const old = JSON.parse(g.save());
+  delete old.pets;
+  assert.deepEqual(createGame(old).state.pets, [], "以前的存檔沒有動物");
+});
+test("動物：走走停停，不會走進不能走的地方，旅人靠近就停下來看", () => {
+  const random = (() => { let n = 7; return () => (n = (n * 16807) % 2147483647) / 2147483647; })();
+  const ok = (x, z) => Math.abs(x) < 3 && Math.abs(z) < 4 && Math.hypot(x, z) > 1; // 甲板中間有一棵樹
+  const one = createWander({ x: 2, z: 2, pace: 0.7, ok, random });
+  let far = 0, walked = 0, rested = 0;
+  for (let t = 0; t < 600; t += 1 / 30) {
+    const { x, z } = one;
+    one.update(1 / 30);
+    assert.ok(ok(one.x, one.z), `走到 ${one.x},${one.z}`);
+    far += Math.hypot(one.x - x, one.z - z);
+    one.pace ? walked++ : rested++;
+  }
+  assert.ok(far > 40, `十分鐘只走了 ${far} 公尺`);
+  assert.ok(walked > 1000 && rested > 1000, "有走也有停");
+  for (let t = 0; t < 3; t += 1 / 30) one.update(1 / 30, { x: one.x + 1, z: one.z });
+  assert.equal(one.pace, 0);
+  assert.ok(Math.abs(Math.sin(one.yaw) - 1) < 0.01, "臉朝旅人");
+});

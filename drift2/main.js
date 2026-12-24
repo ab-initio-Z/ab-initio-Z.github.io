@@ -19,6 +19,7 @@ import { createGuide } from "./guide.js";
 import { createHook } from "./hook.js";
 import { createFinale } from "./finale.js";
 import { createMist } from "./mist.js";
+import { createPets } from "./pets.js";
 import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
@@ -29,6 +30,7 @@ import { ROUTE, SLOW_FROM, STAY } from "./game/plan.js";
 import { apply, unpack } from "./game/knobs.js";
 import { startAt } from "./game/starts.js";
 import { ITEMS, RECIPES } from "./game/items.js";
+import { ANIMALS } from "./game/animals.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("view"), veil = $("veil"), message = $("message");
@@ -61,7 +63,7 @@ const begin = startAt(query.get("from"));
 if (begin) history.replaceState(null, "", `?tune=${encodeURIComponent(trial)}`); // 重新整理時接著玩，不要再跳回開始點
 const saved = begin ?? (() => { try { return localStorage.getItem(SAVE); } catch { return null; } })(); // 有些瀏覽器不讓網頁記東西
 const game = createGame(saved);
-const home = createHome(), garden = createGarden(home, game);
+const home = createHome(), garden = createGarden(home, game), pets = createPets(game, home, calm);
 const player = createPlayer(home);
 const skyScale = { value: 1 };
 const hologram = createHologram(skyScale);
@@ -157,6 +159,7 @@ function place(station, thing) {
   if (made.ground) Object.assign(made.ground, station);
   if (made.props) made.lid = game.state.opened[station.key] ? 1 : 0; // 資源箱的蓋子
   things.set(station.key, made);
+  if (made.kind === "island") pets.enter(made);
 }
 // 可以站上去的地方：島自己就是，遺跡是裡面的 ground
 const groundOf = (thing) => thing.ground ?? (thing.groundAt ? thing : null);
@@ -179,6 +182,7 @@ function clean(s) {
   for (const [key, thing] of things) {
     if (keep.has(key) || groundOf(thing) === player.place) continue;
     if (hologram.group.parent === thing.group) { hologram.close(); hologram.group.removeFromParent(); }
+    if (thing.kind === "island") pets.leave(thing);
     scene.remove(thing.group);
     thing.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -568,9 +572,11 @@ const hud = createHud(game, {
   onBuild: (item) => (hand = item),
   onPick: (name) => { sound.play(name); heat = 1; },
   how: weak ? [["拖曳", "看四周"], ["按住「前進」", "往看的方向走"], ["「跳」", "跳一下"]] : [["W A S D", "走動"], ["滑鼠", "看四周。先點一下畫面，按 Esc 放開"], ["Space", "跳"], ["其他", "按鈕上寫著對應的按鍵"]],
+  onPet: (kind, out) => (out ? letOut(kind) : putBack(kind)),
   toNext() {
     if (docked) return null;
-    const meters = Math.max(0, nextOf("island", s + 40).s - s);
+    const next = stationsNear(s, 1, ROUTE.loop * 2).find((p) => p.kind === "island" && !left.has(p.key)); // 正要靠岸的也算，離開的不算
+    const meters = Math.max(0, next.s - s);
     return { meters, seconds: meters / ROUTE.speed };
   },
 });
@@ -744,6 +750,7 @@ function live(dt) {
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
   sound.mood({ danger, dark: darknessAt(s), rain: today.rain });
+  pets.update(dt, clock, player);
   weather.update(dt, clock, { ...today, home: home.group, player: free.on ? camera.position : player.world, floor: player.place === home ? onDeck : player.place.top ? floorHere : null });
   holdGun();
   hook.update(dt);
@@ -820,6 +827,10 @@ const ACTS = {
   water: { key: "Q", text: "用一塊冰澆水", run: () => { if (plot && game.water(plot.cell)) { sound.play("plant"); dirty = true; say(`澆好水了，大約 ${Math.round(RULES.cropTime / 6) / 10} 分鐘後可以收成。`, 0, 5000); } } },
   eat: { key: "T", text: "吃果實", run: () => { if (game.eat()) { sound.play("amber"); dirty = true; say(`腳步變輕了，走路快四分之一。離開樹的範圍後，還有 ${RULES.mealTime} 秒。`, 0, 6000); } } },
   hook: { key: "F", text: "用勾索拉回來", run: throwHook },
+  catch: { key: "Z", get text() { return `用 ${game.catchPrice} 顆琥珀帶牠回家`; }, run: catchBeast },
+  poor: { key: "Z", calm: true, get text() { return `帶牠回家要 ${game.catchPrice} 顆琥珀`; }, run: () => say(`你有 ${game.count("amber")} 顆琥珀，還差 ${game.catchPrice - game.count("amber")} 顆。樹會慢慢結出來。`, 0, 5000) },
+  pet: { key: "Z", text: "摸摸牠", calm: true, run: () => { if (beast && pets.pat(beast.order)) sound.play("pet"); } },
+  release: { key: "X", get text() { return `放出${ANIMALS[game.petsAt("bag")[0]?.kind]?.name ?? "動物"}`; }, run: () => letOut() },
   build: { key: "B", text: "建造", calm: true, run: () => { hand = firstToPlace(); tilt = 1; } },
   put: { key: "E", text: "放在這一格", run: putDown },
   rail: { key: "E", text: "裝在這一邊", run: putDown },
@@ -829,9 +840,40 @@ const ACTS = {
   visit: { key: "G", text: "飄到遺跡", run: () => { const ground = ruinNear(); if (ground) player.flyTo(ground, ground.entry); } },
   rune: { key: "R", text: "觸碰符文", run: () => { const rune = runeHere(); if (rune) touchRune(rune); } },
 };
+// 動物：抓、放、摸。畫面在 pets.js
+let beast = null; // 旅人身邊的那一隻
+const met = new Set();
+function catchBeast() {
+  const pet = beast?.wild && game.catch(beast.order);
+  if (!pet) return;
+  pets.catch(pet.order);
+  sound.play("catch");
+  dirty = true;
+  say(`${ANIMALS[pet.kind].name}在琥珀裡睡著了。回到漂浮物再放牠出來。`, 600, 7000);
+}
+function letOut(kind) { // 回傳要說的話，筆記裡也用
+  const done = game.release(kind);
+  if (!done) return "";
+  sound.play("melt");
+  dirty = true;
+  const text = done.back ? `甲板上住滿 ${RULES.petsOut} 隻了，最早的那隻${ANIMALS[done.back.kind].name}先回琥珀裡休息。` : `琥珀化開了，${ANIMALS[done.next.kind].name}在甲板上住下來。`;
+  say(text, 0, 6000);
+  return text;
+}
+function putBack(kind) {
+  const pet = game.keepPet(kind);
+  if (!pet) return "";
+  dirty = true;
+  return `${ANIMALS[pet.kind].name}回到琥珀裡休息了，隨時可以再放出來。`;
+}
 let wasLost = false, lastY = 0;
 function choose() {
   lookAtPlots();
+  beast = free.on || player.back || player.lost || hand ? null : pets.near(player);
+  if (beast?.wild && !met.has(beast.order)) {
+    met.add(beast.order);
+    if (!message.textContent) say(`${ANIMALS[beast.kind].name}停下來看著你。`, 0, 4500);
+  }
   const rune = runeHere(), list = [], { place } = player, { spots } = place;
   if (free.on || player.back) list.length = 0;
   else if (player.lost) list.push(ACTS.back);
@@ -848,6 +890,8 @@ function choose() {
     if (beside(spots?.forge)) list.push(ACTS.forge);
     else if (beside(spots?.chest) && !game.state.opened[place.key]) list.push(ACTS.chest);
     if (rune) list.push(hologram.open && !(place === home && game.ready) ? ACTS.close : ACTS.rune); // 符文找齊時，在樹旁按下去一定是結束的演出
+    if (beast) list.push(!beast.wild ? ACTS.pet : game.canCatch(beast.order) ? ACTS.catch : ACTS.poor);
+    if (place === home && player.grounded && game.petsAt("bag").length) list.push(ACTS.release);
     if (prey) list.push(ACTS.hook);
     if (game.canEat() && (docked || place !== home)) list.push(ACTS.eat); // 要出門時才問
     if (place === home && player.grounded && firstToPlace()) list.push(ACTS.build);

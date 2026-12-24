@@ -64,6 +64,16 @@ export const STARTS = [
     g.state.amber.ripe = 0;
     g.state.s = RAIN.from - 68;
   } },
+  { id: "pets", name: "養了動物的家", note: "甲板上兩隻動物，背包裡還有一隻。下一座島也有一隻可以帶回家", set(g) {
+    cozy(g);
+    all(g);
+    for (const n of [0, 1, 2, 3]) g.read(n);
+    for (const n of [1, 2, 3]) { g.state.bag.amber = 9; g.catch(n); }
+    g.release();
+    g.release();
+    Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
+    g.state.s = before(4);
+  } },
   { id: "last", name: "只差一個符文", note: "第十座島靠岸前，讀完石碑就能看到結束的演出", set(g) {
     cozy(g);
     Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, tank: 2, fruit: 2 });

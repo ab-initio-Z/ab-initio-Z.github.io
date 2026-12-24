@@ -1,5 +1,6 @@
 // 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
 // 所有時間的單位是秒，長度是公尺
+import { ANIMALS, animalOn } from "./animals.js";
 import { DRIFTING, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
 import { RECORDS } from "./story.js";
 
@@ -20,6 +21,9 @@ export const RULES = {
   fruits: 1,        // 一次收成幾個果實
   mealTime: 60,     // 吃一個果實，走路變快多久。在氧氣範圍裡不會用掉
   mealPace: 1.25,   // 吃了以後，走路是平常的幾倍快
+  catchFirst: 1,    // 抓第一隻動物要幾顆琥珀，之後每多一隻貴一顆
+  catchMost: 5,     // 最貴幾顆
+  petsOut: 6,       // 甲板上最多同時幾隻，其他的留在琥珀裡
   rainAmber: 2,     // 下光雨時，琥珀長得是平常的幾倍快
   rainWets: 0.5,    // 光雨下到幾成時，作物會自己澆到水
 };
@@ -47,6 +51,7 @@ const fresh = () => ({
   taken: {},             // 勾走的碎片
   read: [],              // 讀過第幾段紀錄（從 0 開始），一段一個符文
   late: {},              // 第十座以後的島：第幾座 → 補上漏讀的第幾段
+  pets: [],              // 抓到的動物 { order, kind, at }：第幾座島抓的、哪一種、在哪裡（bag 剛抓到、deck 甲板上、kept 收在琥珀裡）
   done: {},              // 第一次做到的事
 });
 
@@ -261,6 +266,35 @@ export function createGame(saved) {
     first("harvest");
     return true;
   };
+  // 動物：抓到就變成琥珀標本，回家放出來養。不會餓，也不會不見
+  game.animalAt = (order) => (state.pets.some((p) => p.order === order) ? null : animalOn(order)); // 這座島上還沒抓的
+  Object.defineProperty(game, "catchPrice", { get: () => Math.min(RULES.catchMost, RULES.catchFirst + state.pets.length) });
+  game.canCatch = (order) => !!game.animalAt(order) && count("amber") >= game.catchPrice;
+  game.catch = (order) => {
+    if (!game.canCatch(order) || !take({ amber: game.catchPrice })) return null;
+    const pet = { order, kind: animalOn(order), at: "bag" };
+    state.pets.push(pet);
+    first("catch");
+    return pet;
+  };
+  game.petsAt = (at, kind = null) => state.pets.filter((p) => p.at === at && (!kind || p.kind === kind));
+  // 放一隻到甲板上：剛抓的優先。甲板滿了，最早放出來的那隻先回到琥珀裡
+  game.release = (kind = null) => {
+    const next = game.petsAt("bag", kind)[0] ?? game.petsAt("kept", kind)[0], deck = game.petsAt("deck");
+    if (!next) return null;
+    const back = deck.length >= RULES.petsOut ? deck[0] : null;
+    if (back) back.at = "kept";
+    next.at = "deck";
+    state.pets.push(...state.pets.splice(state.pets.indexOf(next), 1)); // 排到最後，之後才會輪流
+    first("release");
+    return { next, back };
+  };
+  // 收一隻回琥珀裡，留在家裡，隨時可以再放出來
+  game.keepPet = (kind) => {
+    const pet = game.petsAt("deck", kind)[0];
+    if (pet) pet.at = "kept";
+    return pet ?? null;
+  };
   // 吃果實：走路變快一陣子。不吃也沒有壞處
   game.canEat = () => state.meal <= 0 && count("fruit") > 0;
   game.eat = () => {
@@ -346,6 +380,9 @@ function load(saved) {
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
   if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];
   if (plain(old.late)) for (const [order, n] of Object.entries(old.late)) if (/^\d+$/.test(order) && order >= RECORDS.length && state.read.includes(n)) state.late[order] = n;
+  for (const p of Array.isArray(old.pets) ? old.pets : []) if (p && Number.isInteger(p.order) && p.order > 0 && Object.hasOwn(ANIMALS, p.kind) && !state.pets.some((o) => o.order === p.order)) {
+    state.pets.push({ order: p.order, kind: p.kind, at: p.at === "bag" ? "bag" : p.at === "deck" && state.pets.filter((o) => o.at === "deck").length < RULES.petsOut ? "deck" : "kept" });
+  }
   if (number(old.air)) state.air = Math.min(old.air, longest(state));
   return state;
 }
