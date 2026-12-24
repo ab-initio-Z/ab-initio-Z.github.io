@@ -29,12 +29,15 @@ export function createHud(game, { onBuild, onPick }) {
   const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
+  // 裝飾合成一項，建造時才一樣一樣列出來。建造時背包先收起來，數量看建造列
   function drawBag() {
-    const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), now = items.map((i) => i + has[i]).join();
+    const { bag: has } = game.state, items = Object.keys(ITEMS).filter((i) => has[i]), now = items.map((i) => i + has[i]).join() + !!shownBuild;
     if (now === shownBag) return;
     shownBag = now;
-    bag.replaceChildren(...items.map((i) => make("li", { title: ITEMS[i].name }, icon(i), make("span", { className: "name", textContent: ITEMS[i].name }), make("b", { textContent: has[i] }))));
-    bag.hidden = !items.length;
+    const decos = items.filter((i) => ITEMS[i].deco), row = (item, name, n, title = name) => make("li", { title }, icon(item), make("span", { className: "name", textContent: name }), make("b", { textContent: n }));
+    bag.replaceChildren(...items.filter((i) => !ITEMS[i].deco).map((i) => row(i, ITEMS[i].name, has[i])));
+    if (decos.length) bag.append(row(decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
+    bag.hidden = !items.length || !!shownBuild;
   }
   function drawGoal(docked) {
     const now = goalOf(game.state, docked)?.[1] ?? "";

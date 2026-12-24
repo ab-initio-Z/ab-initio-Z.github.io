@@ -5,9 +5,14 @@ import { Build, PALETTE as P, roughen } from "../drift/models/kit.js";
 import { dry } from "./dry.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
 import { amber } from "./props/amber.js";
-import { deco } from "./props/deco.js";
+import { cherry } from "./props/cherry.js";
+import { chime } from "./props/chime.js";
+import { lantern } from "./props/lantern.js";
+import { radio } from "./props/radio.js";
+import { rug } from "./props/rug.js";
 import { sapling } from "./props/sapling.js";
 
+const MODELS = { sapling, lantern, radio, cherry, rug, chime };
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
 const FRONT = [-7, -5, -3, -1, 1], LEFT = [-7, -5], ROWS = 5, BACK = -8; // 右邊要靠岸，所以不往右鋪
 const ROOTS = ["-1,0", "1,0"]; // 直接接著船頭的兩格
@@ -65,7 +70,7 @@ export function createGarden(home, game) {
   }
   function put(cell, item, born) {
     if (!ALL.includes(cell) || things.has(cell)) return;
-    const thing = item === "sapling" ? sapling() : deco(item), at = middleOf(cell);
+    const thing = MODELS[item](), at = middleOf(cell);
     thing.group.position.copy(at);
     group.add(thing.group);
     things.set(cell, { ...thing, item, size: born ? 0 : 1 });

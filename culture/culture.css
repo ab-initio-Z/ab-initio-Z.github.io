@@ -1,0 +1,63 @@
+/* 版面和元件沿用 planet/planet.css 與 block/block.css，這裡只放這個工具不同的部分。 */
+body { grid-template-columns: minmax(0, 1fr) 23rem; }
+#view { cursor: grab; }
+#view.put { cursor: crosshair; }
+#panel section, #panel section > div:not([class]):not([hidden]) { min-width: 0; }
+.slider + .switch { margin-top: 8px; }
+
+/* 選文明的一列：名稱、選單、上一個、下一個、鎖 */
+.culture { display: grid; grid-template-columns: 3em minmax(0, 1fr) 44px 44px; gap: 4px; align-items: center; }
+.culture.lockable { grid-template-columns: 3em minmax(0, 1fr) 40px 40px 44px; }
+#slotRows { display: grid; gap: 4px; }
+#allRow { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.culture.unused label::after { content: "沒用到"; display: block; font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
+.culture button { padding: 0; }
+select { min-height: 44px; width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); font: inherit; text-overflow: ellipsis; }
+select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.lock svg { display: block; width: 20px; height: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lock[aria-pressed="false"] { color: var(--soft); }
+.lock[aria-pressed="true"] { color: var(--accent); }
+.lock[aria-pressed="false"] .shut, .lock[aria-pressed="true"] .open { display: none; }
+
+#forms button { padding: 4px 0; }
+#presets { display: grid; gap: 8px; }
+#presets button { display: grid; justify-items: start; padding: 8px 12px; text-align: left; line-height: 1.4; }
+#presets small { font-size: 0.875rem; color: var(--soft); }
+#customBox { display: grid; gap: 16px; margin-top: 8px; }
+#slots { grid-template-columns: repeat(4, 1fr); }
+#slots button, #slots button:nth-child(n + 5) { grid-column: auto !important; margin-top: 0; }
+
+/* 素材 */
+#tools button:nth-child(n) { margin-top: 0; grid-column: auto; }
+#chosen { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+#spanRow { display: grid; gap: 8px; }
+#about { display: grid; gap: 8px; margin: 4px 0 8px; }
+#strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 28px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+#read { margin: 0; padding-left: 1.25em; }
+#read li + li { margin-top: 4px; }
+#refLine a { display: inline-block; }
+#shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#shelf button { display: grid; grid-template-rows: auto 1fr; gap: 4px; padding: 4px 4px 6px; font-size: 0.875rem; line-height: 1.35; }
+#shelf canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; background: #c9d8e4; }
+#shelf span { align-self: center; overflow-wrap: anywhere; }
+
+/* 觀察 */
+#notes { display: grid; gap: 12px; margin: 0; }
+#notes dt { color: var(--soft); }
+#notes dd { margin: 0; }
+#notes table { width: 100%; border-collapse: collapse; }
+#notes td, #notes th { padding: 4px 0; border-bottom: 1px solid rgb(127 141 189 / 0.4); text-align: left; font-weight: 400; }
+#notes td { text-align: right; font-variant-numeric: tabular-nums; }
+#kept { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+#kept li { display: grid; gap: 4px; min-width: 0; }
+#kept .see { padding: 4px; }
+#kept img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #c9d8e4; }
+#kept span { display: block; padding: 4px 4px 0; font-size: 0.875rem; line-height: 1.35; text-align: left; }
+#kept .drop { min-height: 36px; font-size: 0.875rem; }
+
+@media (max-width: 720px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  #tools { grid-template-columns: repeat(3, 1fr); }
+  #views button { padding: 4px 8px; }
+  #shelf { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}

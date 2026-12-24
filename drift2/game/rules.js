@@ -158,7 +158,7 @@ export function createGame(saved) {
   const at = (list, cell) => list.includes(cell);
   game.canLay = () => count("plate") > 0 || has(RECIPES.plate.needs);
   game.lay = (cell) => { // 沒有現成的石板時，直接用石塊拼一片
-    if (at(state.plates, cell) || (!count("plate") && !game.make("plate")) || !take({ plate: 1 })) return false;
+    if (at(state.plates, cell) || !take(count("plate") ? { plate: 1 } : RECIPES.plate.needs)) return false;
     state.plates.push(cell);
     first("build");
     return true;
