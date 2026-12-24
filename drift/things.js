@@ -22,9 +22,11 @@ export function createBoat() {
     group: boat,
     radius: raft.radius,
     light,
+    traveler, // 由 walker.js 控制
+    velocity: new THREE.Vector3(0, 0, -3), // 木筏的速度
+    current: new THREE.Vector3(0, 0, -3), // 海流
     update(t) {
       raft.update?.(t);
-      traveler.update?.(t);
     },
   };
 }

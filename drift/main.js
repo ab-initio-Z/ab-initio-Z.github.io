@@ -9,6 +9,7 @@ import { createZones } from "./zones.js";
 import { createHole } from "./blackhole.js";
 import { paintGalaxies } from "./galaxy.js";
 import { createPost } from "./post.js";
+import { clearView, createWalker } from "./walker.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
 const canvas = document.getElementById("view");
@@ -37,6 +38,7 @@ const water = createWater(time);
 const raft = createBoat();
 const boat = raft.group;
 scene.add(dome, water, boat);
+const walker = createWalker(scene, raft);
 
 // 環境光：整體的底光、天空與水面的上下光，再加上天空本身的反射（金屬和濕木頭看得出來）
 const ambient = new THREE.AmbientLight(0xc4cfe6, 0.35);
@@ -121,8 +123,10 @@ function remove(key) {
 }
 
 function populate() {
-  // 木筏和觀察者的鏡頭可能離得很遠，兩邊都要有東西
-  const centers = observer.active ? [boat.position, camera.position] : [boat.position];
+  // 木筏、旅人和觀察者的鏡頭可能離得很遠，每一邊都要有東西
+  const centers = [boat.position];
+  if (walker.mode === "swim") centers.push(walker.position);
+  if (observer.active) centers.push(camera.position);
   centers.forEach(populateAround);
   for (const [key, t] of things) {
     const { size, reach } = RULES[t.kind];
@@ -185,20 +189,31 @@ let pitch = 0.66; // 醒來時先看見天上的赤日
 let waking = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!waking) pitch = -0.2;
 
-const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"];
+const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ControlLeft", "ControlRight", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"];
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === "KeyO" && !e.repeat) toggleObserver();
-  if (e.code === "KeyR" && !e.repeat) toggleRay();
-  if (e.code === "KeyH" && !e.repeat && observer.active) showPanel(ui.panel.hidden);
+  if (e.metaKey || e.altKey) return;
+  if (!e.ctrlKey && !e.repeat) {
+    if (e.code === "KeyO") toggleObserver();
+    if (e.code === "KeyR") toggleRay();
+    if (e.code === "KeyH" && observer.active) showPanel(ui.panel.hidden);
+  }
   if (!MOVES.includes(e.code)) return;
   if (e.target === ui.speed && e.code.startsWith("Arrow")) return; // 方向鍵留給速度滑桿
+  if (e.target.matches("button") && e.code === "Space") return; // 用鍵盤選到按鈕時，Space 是按下按鈕
   e.preventDefault();
   keys.add(e.code);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 const pressed = (...codes) => codes.some((c) => keys.has(c));
+// 用滑鼠點過按鈕後放開焦點，Space 才會回到控制旅人
+document.addEventListener("click", (e) => {
+  if (e.detail) e.target.closest("button")?.blur();
+});
+// 按著 Ctrl 下潛時再按 W，瀏覽器會關掉分頁，網頁擋不住，只能先問一聲
+window.addEventListener("beforeunload", (e) => {
+  if (pressed("ControlLeft", "ControlRight")) e.preventDefault();
+});
 
 let drag = null;
 canvas.addEventListener("pointerdown", (e) => {
@@ -225,6 +240,7 @@ canvas.addEventListener("pointercancel", release);
 
 /* ---------- 提示文字 ---------- */
 
+const touch = matchMedia("(pointer: coarse)").matches;
 let sayTimers = [];
 // 在 from 毫秒後顯示、until 毫秒後淡出；新的提示會取代還沒播完的
 function say(text, from = 0, until = 0) {
@@ -242,7 +258,7 @@ function sayLater(text, from, until) {
 
 /* ---------- 觀察者模式與介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "ray", "rayInfo", "save"]
+const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "row", "ray", "rayInfo", "save"]
   .map((id) => [id, document.getElementById(id)]));
 
 function showPanel(visible) {
@@ -270,9 +286,8 @@ function toggleObserver() {
   }
   const on = observer.active;
   say("");
-  ui.observe.textContent = on ? "回到木筏" : "觀察者模式";
+  ui.observe.textContent = on ? "回到旅人" : "觀察者模式";
   ui.panel.hidden = !on;
-  ui.up.hidden = ui.down.hidden = !on;
   nextPopulate = 0;
 }
 ui.observe.addEventListener("click", toggleObserver);
@@ -287,6 +302,7 @@ ui.speed.addEventListener("input", () => setSpeed(Number(ui.speed.value)));
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   if (observer.active) setSpeed(observer.speed * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+  else distance = THREE.MathUtils.clamp(distance * (e.deltaY < 0 ? 1 / 1.15 : 1.15), 3, 20);
 }, { passive: false });
 setSpeed(observer.speed);
 
@@ -312,7 +328,7 @@ async function toggleRay() {
       await tracer.prepare();
       ray.tracer = tracer;
     }
-    const objects = [boat, ...[...things.values()].map((thing) => thing.group)];
+    const objects = [boat, ...(walker.mode === "swim" ? [walker.body] : []), ...[...things.values()].map((thing) => thing.group)];
     ray.tracer.build(objects, camera.position, matchMedia("(pointer: coarse)").matches ? 150000 : 400000);
     ray.on = true;
     ui.ray.setAttribute("aria-pressed", "true");
@@ -359,22 +375,32 @@ for (const pad of ui.pads.querySelectorAll("button")) {
 
 /* ---------- 每一格畫面 ---------- */
 
-const velocity = new THREE.Vector3(0, 0, -3);
+const { velocity, current } = raft;
 const forward = new THREE.Vector3();
 
-const steering = () => ({
-  ahead: pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown"),
-  right: pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft"),
-  up: pressed("KeyE") - pressed("KeyQ"),
-});
+// 在木筏上時 WASD 走路、方向鍵划船；在水裡或觀察時沒有船可以划，兩組都能移動
+const letters = () => ({ ahead: pressed("KeyW") - pressed("KeyS"), right: pressed("KeyD") - pressed("KeyA") });
+const arrows = () => ({ ahead: pressed("ArrowUp") - pressed("ArrowDown"), right: pressed("ArrowRight") - pressed("ArrowLeft") });
+const STILL = { ahead: 0, right: 0, up: 0 };
+const rowing = () => !observer.active && walker.mode === "deck";
+function steering() {
+  const a = letters();
+  const b = rowing() ? STILL : arrows();
+  return {
+    ahead: Math.sign(a.ahead + b.ahead),
+    right: Math.sign(a.right + b.right),
+    up: pressed("Space") - pressed("ControlLeft", "ControlRight"),
+  };
+}
 
 function drift(dt, t) {
   // 海流：不划船也會慢慢往前，方向緩緩改變
   const heading = Math.sin(t * 0.021) * 0.5;
   let vx = Math.sin(heading) * 3;
   let vz = -Math.cos(heading) * 3;
-  const { ahead, right } = steering();
-  if (!observer.active && (ahead || right)) { // 觀察時按鍵控制鏡頭，木筏自己漂
+  current.set(vx, 0, vz);
+  const { ahead, right } = rowing() ? arrows() : STILL; // 沒有人划時，木筏自己漂
+  if (ahead || right) {
     const n = 14 / Math.hypot(ahead, right);
     vx += (-Math.sin(yaw) * ahead + Math.cos(yaw) * right) * n;
     vz += (-Math.cos(yaw) * ahead - Math.sin(yaw) * right) * n;
@@ -405,6 +431,32 @@ function drift(dt, t) {
   boat.rotation.y += turn * (1 - Math.exp(-dt * 1.2));
 }
 
+let distance = 10; // 鏡頭離旅人多遠，用滾輪調整
+let pulled = distance; // 被牆擋住時會暫時拉近
+const head = new THREE.Vector3();
+const back = new THREE.Vector3();
+const boatTurn = new THREE.Quaternion();
+
+function followWalker(dt) {
+  head.copy(walker.position);
+  head.y += 1.6;
+  forward.set(0, 0, -1).applyEuler(camera.rotation);
+  // 往後退，並稍微抬高，旅人在畫面中央偏下
+  back.copy(forward).multiplyScalar(-1);
+  back.y += 0.2;
+  let room = distance;
+  if (walker.mode !== "swim") {
+    boat.updateMatrixWorld();
+    const start = boat.worldToLocal(camera.position.copy(head));
+    room = clearView(start, back.clone().applyQuaternion(boatTurn.copy(boat.quaternion).invert()), distance);
+  }
+  pulled = Math.min(room, pulled + (distance - pulled) * (1 - Math.exp(-dt * 4)));
+  camera.position.copy(head).addScaledVector(back, pulled);
+  // 鏡頭和旅人的頭在水面的同一邊
+  if (walker.submerged) camera.position.y = Math.min(camera.position.y, -0.4);
+  else camera.position.y = Math.max(camera.position.y, walker.mode === "swim" ? 0.8 : 1.3);
+}
+
 function look(dt) {
   if (waking && time.value > 3.5) {
     pitch += (-0.2 - pitch) * (1 - Math.exp(-dt * 0.55));
@@ -415,9 +467,7 @@ function look(dt) {
     flyObserver(camera, steering(), dt);
     return;
   }
-  forward.set(0, 0, -1).applyEuler(camera.rotation);
-  camera.position.copy(boat.position).addScaledVector(forward, -17);
-  camera.position.y = Math.max(camera.position.y + 4.5, 1.3); // 抬頭時鏡頭不會跑到水裡
+  followWalker(dt);
 }
 
 const post = createPost(renderer, time);
@@ -472,6 +522,20 @@ resize();
   post.render(scene, camera, quality.full); // 影子和後製的部分要真的畫一次才會準備好
 }
 
+// 觸控按鈕的文字和提示，跟著旅人的狀態換
+let hinted = "";
+function updateHints() {
+  const state = observer.active ? "observer" : walker.mode === "swim" ? "swim" : "deck";
+  if (state !== hinted) {
+    ui.up.textContent = { observer: "上升", swim: "上浮", deck: "跳躍" }[state];
+    ui.down.textContent = state === "observer" ? "下降" : "下潛";
+    ui.down.hidden = state === "deck";
+    ui.row.hidden = state !== "deck";
+    if (state === "swim") say(touch ? "按住「上浮」或「下潛」，靠近木筏按「上浮」爬上去" : "Space 上浮，Ctrl 下潛，靠近木筏按 Space 爬上去", 300, 6500);
+    hinted = state;
+  }
+}
+
 let frame = 0;
 function advance(dt) {
   time.value += dt;
@@ -479,6 +543,8 @@ function advance(dt) {
   setSeaTime(t);
   drift(dt, t);
   raft.update(t);
+  walker.update(dt, t, observer.active ? STILL : steering(), yaw, things.values());
+  updateHints();
   if (++frame % 4 === 0) buildNext();
   if (t > nextPopulate) {
     populate();
@@ -496,7 +562,7 @@ renderer.setAnimationLoop((now) => {
   look(dt);
 
   // 影子只算鏡頭附近
-  const middle = observer.active ? camera.position : boat.position;
+  const middle = observer.active ? camera.position : walker.position;
   aimSun(middle);
 
   spinHole(time.value);
@@ -513,6 +579,5 @@ renderer.setAnimationLoop((now) => {
 
 message.style.opacity = 0;
 veil.style.opacity = 0;
-const touch = matchMedia("(pointer: coarse)").matches;
 say("你在一片星海上醒來。", 1500, 7000);
-sayLater(touch ? "拖曳看四周，按住「前進」划行" : "拖曳看四周，WASD 或方向鍵划行", 8200, 15000);
+sayLater(touch ? "拖曳看四周，按住「前進」走路、「划船」划木筏" : "拖曳看四周，WASD 走路，Space 跳躍，方向鍵划木筏", 8200, 16000);

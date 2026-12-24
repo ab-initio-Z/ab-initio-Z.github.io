@@ -4,23 +4,27 @@ import { Build, PALETTE as P } from "./kit.js";
 import { rod, sheet } from "./alive.js";
 
 export function createTraveler() {
-  const b = new Build();
+  let b = new Build();
   const box = (at, scale, color, options) => b.add(new THREE.BoxGeometry(), color, { at, scale, ...options });
   const ball = (at, r, color, options) => b.add(new THREE.IcosahedronGeometry(r, 1), color, { at, ...options });
   const suit = { top: P.cloth, sides: 8 };
+  const legs = []; // 兩隻腳分開做，走路時才能擺動
 
   // 腳與腿：左腳略往前
   for (const [s, step] of [[-1, -0.07], [1, 0.05]]) {
     const x = s * 0.125;
+    b = new Build();
     box([x, 0.035, step - 0.035], [0.17, 0.07, 0.31], P.rockDark);
     box([x, 0.125, step - 0.02], [0.155, 0.13, 0.26], P.woodDark, { top: P.wood });
     rod(b, [x, 0.16, step], [x * 0.95, 0.45, step * 0.6 - 0.015], 0.087, P.rope, { ...suit, end: 0.093 });
     b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8), P.red, { at: [x, 0.2, step] });
     ball([x, 0.46, step * 0.6 - 0.045], 0.075, P.wood, { top: P.woodLight }); // 護膝
     rod(b, [x * 0.95, 0.45, step * 0.6 - 0.01], [x * 0.8, 0.77, 0], 0.095, P.rope, { ...suit, end: 0.115 });
+    legs.push(hinge(b.group(), HIP));
   }
 
   // 身體
+  b = new Build();
   b.add(new THREE.CylinderGeometry(0.2, 0.225, 0.2, 8), P.rope, { at: [0, 0.8, 0], scale: [1, 1, 0.8], top: P.cloth });
   b.add(new THREE.CylinderGeometry(0.25, 0.2, 0.4, 8), P.rope, { at: [0, 1.07, 0], scale: [1, 1, 0.76], top: P.cloth });
   b.add(new THREE.CylinderGeometry(0.225, 0.225, 0.075, 8), P.woodDark, { at: [0, 0.89, 0], scale: [1, 1, 0.82], top: P.wood }); // 皮帶
@@ -92,14 +96,32 @@ export function createTraveler() {
   b.add(new THREE.ConeGeometry(0.06, 0.05, 6), P.rust, { at: [-0.29, 0.99, 0.38] });
 
   const body = b.group();
+  body.add(...legs);
+  const lean = hinge(body, 0.95); // 游泳時以腰為中心往前趴
   const group = new THREE.Group();
-  group.add(body);
+  group.add(lean);
   return {
     group,
-    update(t) { // 站在木筏上，隨著浪輕輕調整重心
-      body.rotation.set(Math.sin(t * 0.55) * 0.012, Math.sin(t * 0.21) * 0.06, -Math.sin(t * 0.7) * 0.02);
+    // stride：腳步的進度；pace：0 站著、1 正在移動；swimming：在水裡
+    update(t, { stride = 0, pace = 0, swimming = false, dt = 0 } = {}) {
+      const still = 1 - pace;
+      body.rotation.set(Math.sin(t * 0.55) * 0.012 * still, Math.sin(t * 0.21) * 0.06 * still, -Math.sin(t * 0.7) * 0.02 * still); // 站著時隨著浪輕輕調整重心
+      lean.rotation.x += ((swimming ? -0.15 - 1.05 * pace : -0.05 * pace) - lean.rotation.x) * (1 - Math.exp(-dt * 5));
+      const swing = Math.sin(stride) * (swimming ? 0.12 + 0.28 * pace : 0.55 * pace);
+      legs[0].rotation.x = swing;
+      legs[1].rotation.x = -swing;
+      lean.position.y = 0.95 + (swimming ? 0 : Math.abs(Math.cos(stride)) * 0.03 * pace);
     },
   };
+}
+
+const HIP = 0.77;
+// 讓 part 可以繞著高度 y 的地方轉動
+function hinge(part, y) {
+  part.position.y = -y;
+  const pivot = new THREE.Group();
+  pivot.position.y = y;
+  return pivot.add(part);
 }
 
 function spark(b, at) {
