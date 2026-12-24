@@ -85,7 +85,9 @@ test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () =>
   const g = createGame();
   g.state.bag = { stone: 8, sapling: 2, lantern: 1 };
   assert.equal(g.plant("1,0"), false);
+  g.flush();
   assert.ok(g.canLay() && g.lay("1,0")); // 直接用石塊
+  assert.deepEqual(g.flush().filter((e) => e.type === "got"), []); // 沒有「拿到石板」
   assert.equal(g.lay("1,0"), false);
   assert.equal(g.count("stone"), 4);
   assert.ok(g.make("plate"));

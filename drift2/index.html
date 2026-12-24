@@ -74,6 +74,7 @@
   <canvas id="view"></canvas>
   <div id="veil"></div>
 
+  <div id="screen">
   <div id="top">
   <nav id="bar">
     <div id="start">
@@ -101,8 +102,10 @@
       <button class="button" id="hide" type="button" aria-keyshortcuts="H">隱藏介面</button>
     </div>
   </nav>
-  <p id="goal" hidden><span>下一步</span><b></b></p>
-  <ul id="bag" aria-label="背包" hidden></ul>
+  <div id="notes">
+    <p id="goal" hidden><span>下一步</span><b></b></p>
+    <ul id="bag" aria-label="背包" hidden></ul>
+  </div>
   </div>
 
   <div id="aim" aria-hidden="true" hidden></div>
@@ -119,6 +122,8 @@
       <button class="button" id="hop" type="button" tabindex="-1" data-key="Space">跳</button>
       <button class="button" type="button" tabindex="-1" data-key="KeyW">前進</button>
     </div>
+  </div>
+
   </div>
 
   <dialog id="trade" aria-labelledby="trade-title">

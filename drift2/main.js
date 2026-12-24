@@ -248,6 +248,7 @@ function say(text, from = 0, until = 5000) { // 在 from 毫秒後顯示、until
   sayTimers.forEach(clearTimeout);
   sayTimers = [];
   message.style.opacity = 0;
+  sayTimers.push(setTimeout(() => (message.textContent = ""), (text ? until : 0) + 700)); // 淡出後清掉，才不會佔位置
   if (!text) return;
   sayTimers.push(setTimeout(() => {
     message.textContent = text;
@@ -517,9 +518,10 @@ function toggleQuiet() {
 }
 ui.quiet.addEventListener("click", toggleQuiet);
 for (const type of ["pointerup", "keydown"]) addEventListener(type, () => sound.start(), { once: true }); // 玩家第一次操作後，瀏覽器才准出聲
+let heat = 0; // 剛交易完，煉金台轉得更快
 const hud = createHud(game, {
   onBuild: (item) => (hand = item),
-  onPick: (name) => sound.play(name),
+  onPick: (name) => { sound.play(name); heat = 1; },
 });
 
 let prey = null; // 瞄準到的碎片
@@ -612,6 +614,8 @@ function live(dt) {
     if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
   }
   if (got.length && !hud.busy) say(`拿到 ${got.join("、")}`, 0, 3500);
+  heat *= 1 - ease(0.7, dt);
+  player.place.props?.forge?.work(heat);
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger });
