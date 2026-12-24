@@ -1,6 +1,7 @@
 // 黑霧：一直跟在後面的敵人。三種樣子：
 //   在氧氣範圍裡：遠遠跟在船尾後面，像一道低低的黑牆，裡面有被吞掉的殘骸
 //   離開範圍：伸出幾條霧，從遠離漂浮物的那一側靠近，danger 越大越近，所以往家的方向走就能擺脫
+//   結束以後：away = true，整道牆往後退、沉下去、散掉，也不再伸過來。一開始就是 true 的話，從頭到尾都看不到
 //   種下樹苗：push()，光把整道牆推開一段；radius 變大以後，牆平常也會退得更遠
 // createMist() 回傳 { group, update(dt, { home, yaw, radius, player, danger, floor }), push() }，home 和 player 是世界座標
 // floor(x, z)：站在島上時給地面高度，霧才會從地面上方伸過來，不會埋在地底
@@ -13,8 +14,9 @@ const LAYERS = [[0, 1], [13, 0.8], [27, 0.62]]; // 每一層往後多遠、多�
 const ARMS = 6, PUFFS = 44;           // 伸出來的霧有幾條、每條幾團
 const REACH_FAR = 34, REACH_ISLE = 15, REACH_NEAR = 2.2; // danger 剛開始和到 1 時，霧的尖端離人多遠；島上有地形擋著，要近一點才看得到
 const PUSH_TIME = 7, PUSH_FAR = 60;
+const AWAY_TIME = 9, AWAY_FAR = 240; // 永遠退開要幾秒、退多遠
 
-const time = { value: 0 }, glow = { value: 0 };
+const time = { value: 0 }, glow = { value: 0 }, left = { value: 1 }; // left：還剩多濃
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float noise(vec3 p) {
@@ -37,7 +39,7 @@ function wall([back, thick], n) {
   const g = new THREE.CylinderGeometry(1, 1, HIGH - LOW, 56, 14, true, -WIDE / 2, WIDE).translate(0, (HIGH + LOW) / 2, 0); // 弧的中間朝 +z，也就是船尾
   const material = new THREE.ShaderMaterial({
     ...see, side: THREE.DoubleSide,
-    uniforms: { uTime: time, uGlow: glow, uFar: { value: 1 }, uBack: { value: back }, uThick: { value: thick }, uSeed: { value: n * 31.7 } },
+    uniforms: { uTime: time, uGlow: glow, uFar: { value: 1 }, uBack: { value: back }, uThick: { value: thick }, uSeed: { value: n * 31.7 }, uLeft: left },
     vertexShader: /* glsl */ `
       uniform float uFar, uBack;
       varying vec3 vAt;
@@ -51,7 +53,7 @@ function wall([back, thick], n) {
       }`,
     fragmentShader: /* glsl */ `
       ${NOISE}${COLORS}
-      uniform float uTime, uGlow, uThick, uSeed;
+      uniform float uTime, uGlow, uThick, uSeed, uLeft;
       varying vec3 vAt;
       varying float vSide;
       void main() {
@@ -66,7 +68,7 @@ function wall([back, thick], n) {
         float rim = full * (1.0 - full) * 4.0;
         float vein = smoothstep(0.58, 0.8, roll) * 0.6; // 霧裡面隱隱的紅光
         vec3 c = DEEP + RIM * (rim * 0.7 + vein) + LIGHT * uGlow * (rim * 0.5 + 0.04);
-        gl_FragColor = vec4(c, full * fade * uThick);
+        gl_FragColor = vec4(c, full * fade * uThick * uLeft);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -172,6 +174,7 @@ export function createMist() {
   const walls = LAYERS.map(wall), wreck = wrecks(random), arm = arms(random);
   follow.add(wreck, ...walls);
   group.add(follow, arm.mesh); // group 留在原點，裡面直接用世界座標
+  let gone = null; // 退開多少，0 到 1
   let far = null, heading = 0, pushed = Infinity, reach = 0, isle = 0; // isle：站在島上多久了，0 到 1，起跳和落地時霧才不會瞬間換位置
 
   function drawArms(home, player, t, floor) {
@@ -208,9 +211,12 @@ export function createMist() {
   }
 
   return {
-    group,
+    group, away: false,
     push() { pushed = 0; },
     update(dt, { home, yaw = 0, radius = 15, player = home, danger = 0, floor = null }) {
+      gone = gone === null ? Number(this.away) : clamp(gone + (this.away ? dt : -dt) / AWAY_TIME, 0, 1);
+      group.visible = gone < 1;
+      if (!group.visible) { reach = 0; return; }
       const t = (time.value += dt), ease = 1 - Math.exp(-dt * 0.5);
       pushed += dt;
       const shove = pushed < PUSH_TIME ? smoothstep(pushed, 0, 1.6) * (1 - smoothstep(pushed, 2.4, PUSH_TIME)) : 0;
@@ -220,10 +226,12 @@ export function createMist() {
       heading += Math.atan2(Math.sin(yaw - heading), Math.cos(yaw - heading)) * ease; // 慢慢跟上，轉彎時才像在追
       follow.position.set(home.x, 0, home.z);
       follow.rotation.y = heading;
-      const now = far + shove * PUSH_FAR;
+      const leave = smoothstep(gone, 0, 1), now = far + shove * PUSH_FAR + leave * AWAY_FAR;
+      left.value = 1 - smoothstep(gone, 0.35, 1);
       for (const w of walls) w.material.uniforms.uFar.value = now;
       wreck.userData.place(now + 9, t); // 在第一層和第二層中間
-      const wish = clamp(danger, 0, 1);
+      wreck.position.y = -170 * gone ** 2; // 殘骸沉下去
+      const wish = this.away ? 0 : clamp(danger, 0, 1);
       reach += (wish - reach) * (1 - Math.exp(-dt * (wish > reach ? 1.6 : 3.5))); // 回到範圍裡，霧退得比來的快
       isle += (!!floor - isle) * (1 - Math.exp(-dt * 1.5));
       drawArms(home, player, t, floor);

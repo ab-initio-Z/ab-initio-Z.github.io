@@ -16,7 +16,7 @@ import { createPost } from "./post.js";
 import { flotsam } from "./flotsam.js";
 import { createGarden, middleOf } from "./garden.js";
 import { createHook } from "./hook.js";
-import { createFinale } from "./stand-in.js";
+import { createFinale } from "./finale.js";
 import { createMist } from "./mist.js";
 import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
@@ -63,6 +63,7 @@ const skyScale = { value: 1 };
 const hologram = createHologram(skyScale);
 const mist = createMist(), gun = hookgun(); // 黑霧：持續跟在後面的敵人
 const finale = createFinale(); // 找齊符文後，樹頂的光環
+finale.group.position.copy(TREE);
 home.group.add(finale.group);
 if (game.state.done.finale) finale.set(mist.away = true);
 scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group);
@@ -668,6 +669,7 @@ function live(dt) {
   if (got.length && !hud.busy) say(found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}`, 0, found ? 6000 : 3500);
   player.haste = game.state.meal > 0 ? RULES.mealPace : 1;
   finale.update(dt, clock);
+  if (finale.on) mist.away = finale.opened; // 光推開時，黑霧才開始退
   if (show && (show.t += dt) > SHOW) endShow();
   heat *= 1 - ease(0.7, dt);
   player.place.props?.forge?.work(heat);
@@ -742,7 +744,7 @@ const ACTS = {
   feed: { key: "Q", text: "餵樹一塊冰", run: () => { if (game.feed()) say("樹吸收了冰，下一顆琥珀會早一點結出來。", 0, 5000); } },
   forge: { key: "E", text: "使用煉金台", run: () => { document.exitPointerLock?.(); keys.clear(); hud.trade(player.place.key); } },
   chest: { key: "E", text: "打開資源箱", run: () => { if (game.open(player.place.key, player.place.spots.chest.far)) sound.play("open"); } },
-  harvest: { key: "E", text: "收成", run: () => { if (plot && game.harvest(plot.cell)) sound.play("amber"); } },
+  harvest: { key: "E", text: "收成", run: () => { if (plot && game.harvest(plot.cell)) sound.play("harvest"); } },
   water: { key: "Q", text: "用一塊冰澆水", run: () => { if (plot && game.water(plot.cell)) { sound.play("plant"); dirty = true; say(`澆好水了，大約 ${Math.round(RULES.cropTime / 6) / 10} 分鐘後可以收成。`, 0, 5000); } } },
   eat: { key: "T", text: "吃果實", run: () => { if (game.eat()) { sound.play("amber"); dirty = true; say(`腳步變輕了，走路快四分之一。離開樹的範圍後，還有 ${RULES.mealTime} 秒。`, 0, 6000); } } },
   hook: { key: "F", text: "用勾索拉回來", run: throwHook },
@@ -812,8 +814,7 @@ function startShow() {
     show = { t: 0 };
     document.body.classList.add("show");
     finale.play();
-    mist.away = true;
-    sound.play("plant");
+    sound.play("finale");
     say(weak ? "點一下畫面跳過" : "按任意鍵跳過", 2500, 5500);
   });
 }
@@ -822,6 +823,7 @@ function endShow() {
   show.over = true;
   dip(() => {
     show = null;
+    if (finale.playing) finale.set(true); // 跳過：直接變成播完的樣子
     document.body.classList.remove("show");
     say("黑霧退開了。從現在起，走到哪裡都不耗氧。", 600, 7000);
   });

@@ -11,6 +11,7 @@ import { bottle } from "../drift2/props/bottle.js";
 import { cherry } from "../drift2/props/cherry.js";
 import { chest } from "../drift2/props/chest.js";
 import { chime } from "../drift2/props/chime.js";
+import { crop } from "../drift2/props/crop.js";
 import { fence } from "../drift2/props/fence.js";
 import { hookgun } from "../drift2/props/hookgun.js";
 import { ice } from "../drift2/props/ice.js";
@@ -20,6 +21,8 @@ import { radio } from "../drift2/props/radio.js";
 import { rug } from "../drift2/props/rug.js";
 import { sapling } from "../drift2/props/sapling.js";
 import { toolbox } from "../drift2/props/toolbox.js";
+import { createFinale } from "../drift2/finale.js";
+import { TREE, createHome } from "../drift2/home.js";
 import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
@@ -34,6 +37,7 @@ const THINGS = {
   chest: { name: "生鏽資源箱", make: chest, amount: ["打開多少", 0, (thing, k) => thing.open(k)] },
   alchemy: { name: "初級煉金台", make: alchemy, amount: ["運轉多快", 0, (thing, k) => thing.work(k)] },
   sapling: { name: "樹苗", make: sapling, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
+  crop: { name: "作物：燈籠果", make: crop, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
   amber: { name: "琥珀", make: amber },
   ice: { name: "冰", make: ice },
   lantern: { name: "掛燈", make: lantern },
@@ -50,6 +54,7 @@ const THINGS = {
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
   planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
+  finale: { name: "結尾：樹頂的光環", make: finaleScene, wide: true, act: ["播放", (thing) => { thing.play(); sound.play("finale"); }] },
 };
 
 /* ---------- 畫面 ---------- */
@@ -130,6 +135,27 @@ function mistScene() {
   };
 }
 
+// 結尾：主樹在原點，後面是黑霧
+function finaleScene() {
+  const group = new THREE.Group(), home = createHome(), finale = createFinale(), mist = createMist(), middle = new THREE.Vector3();
+  home.group.position.copy(TREE).negate();
+  finale.set(true);
+  group.add(home.group, finale.group, mist.group);
+  let last = null;
+  return {
+    group, finale,
+    play() { finale.play(); },
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1);
+      last = t;
+      home.update(t, dt, 0, 0);
+      finale.update(dt, t);
+      mist.away = finale.opened;
+      mist.update(dt, { home: middle, radius: 35 });
+    },
+  };
+}
+
 // 全息影像：和遊戲裡一樣，從符文上方投出來
 const dot = { value: 1 };
 function holoScene(kind) {
@@ -176,7 +202,10 @@ for (const [key, { name: text }] of Object.entries(THINGS)) $("model").add(new O
 const narrow = () => THREE.MathUtils.clamp(1.1 / camera.aspect, 1, 2.4); // 畫面窄的時候站遠一點
 function aim() {
   const { wide } = THINGS[name];
-  if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
+  if (name === "finale") { // 從船頭往船尾看，樹、光環和後面的黑霧都在畫面裡
+    controls.target.set(0, 4.2, 0);
+    camera.position.set(-7, 5.5, -17).multiplyScalar(narrow());
+  } else if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
     controls.target.set(0, 3, 20);
     camera.position.set(-5, 4.2, -12);
   } else if (THINGS[name].big) {
@@ -234,7 +263,7 @@ function look() {
   scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
   fill.intensity = dark ? 0.75 : 2;
   traveler.group.visible = wide || name === "hook" || $("person").checked;
-  traveler.group.position.set(wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
+  traveler.group.position.set(name === "finale" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
 }
 function count() {
   let triangles = 0, draws = 0;
@@ -264,7 +293,7 @@ $("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](th
 $("person").addEventListener("change", () => { look(); aim(); });
 $("space").addEventListener("change", look);
 
-const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹" };
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹", harvest: "收成", finale: "結尾" };
 for (const key of sound.names) {
   const b = document.createElement("button");
   b.type = "button";
