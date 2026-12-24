@@ -21,7 +21,7 @@ node tools/version.mjs
 3. 在新頁面的 `<head>` 加上 `<script src="../fresh.js" async></script>`，再執行 `node tools/version.mjs`
 4. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
 
-用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理（例子見 `planet/index.html`）。
+用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理，多個資料夾用空格隔開（例子見 `plates/index.html`）。
 
 ## 星球設計（`planet/`）
 
@@ -30,5 +30,12 @@ node tools/version.mjs
 - `look.js`：海、大氣、雲、星環、衛星，以及現成的風格
 - `picker.js`、`color.js`：調色工具，來自 [Colorex](https://github.com/Norlin-Studio/colorex)
 - `main.js`：畫面、操作、復原、存檔與匯出
+
+## 大陸板塊設計（`plates/`）
+
+- `model.js`：板塊、漂移、邊界與地形的計算
+- `draw.js`：球面、平面圖、邊界與箭頭的畫法
+- `main.js`：操作、復原、存檔，以及送到星球設計
+- 球面、海、調色工具和版面沿用 `planet/`。改 `planet/` 的 `terrain.js`、`look.js`、`picker.js`、`planet.css` 時，兩個頁面都要看過
 
 **這個專案和網站都是公開的**，不要放密碼、金鑰，或還不想公開的內容。正式開發在私人的 `game-zero`。

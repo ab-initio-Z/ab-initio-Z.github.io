@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大陸板塊設計</title>
+  <script src="../fresh.js?v=d06ba2fb" async></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=d06ba2fb">
+  <link rel="stylesheet" href="plates.css?v=d06ba2fb">
+  <!-- data-with：也會用到這些資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
+  <script type="importmap" data-with="drift/models planet">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=d06ba2fb",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=d06ba2fb",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=d06ba2fb",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=d06ba2fb",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=d06ba2fb",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=d06ba2fb",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=d06ba2fb",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=d06ba2fb",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=d06ba2fb",
+        "../drift/models/island.js": "../drift/models/island.js?v=d06ba2fb",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=d06ba2fb",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=d06ba2fb",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=d06ba2fb",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=d06ba2fb",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=d06ba2fb",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=d06ba2fb",
+        "../planet/color.js": "../planet/color.js?v=d06ba2fb",
+        "../planet/look.js": "../planet/look.js?v=d06ba2fb",
+        "../planet/main.js": "../planet/main.js?v=d06ba2fb",
+        "../planet/models.js": "../planet/models.js?v=d06ba2fb",
+        "../planet/picker.js": "../planet/picker.js?v=d06ba2fb",
+        "../planet/props.js": "../planet/props.js?v=d06ba2fb",
+        "../planet/terrain.js": "../planet/terrain.js?v=d06ba2fb",
+        "./draw.js": "./draw.js?v=d06ba2fb",
+        "./main.js": "./main.js?v=d06ba2fb",
+        "./model.js": "./model.js?v=d06ba2fb"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage">
+    <p id="hint" role="status">載入中…</p>
+    <div id="scene">
+      <canvas id="view" tabindex="0" aria-label="球體畫面。方向鍵轉視角，加減鍵縮放，Enter 在畫面中央使用目前的工具。"></canvas>
+      <canvas id="map" tabindex="0" aria-label="平面圖。左右方向鍵移動，Enter 在畫面中央使用目前的工具。" hidden></canvas>
+      <div id="names" aria-hidden="true"></div>
+      <p id="stats"></p>
+    </div>
+    <div id="bar">
+      <div id="see" class="seg" role="group" aria-label="看什麼">
+        <button type="button" data-see="plates" aria-pressed="true">看板塊</button>
+        <button type="button" data-see="land" aria-pressed="false">看地形</button>
+      </div>
+      <div id="as" class="seg" role="group" aria-label="畫面">
+        <button type="button" data-as="globe" aria-pressed="true">球體</button>
+        <button type="button" data-as="map" aria-pressed="false">平面圖</button>
+      </div>
+      <div id="clock">
+        <div class="slider"><label for="time">往後推</label><output id="timeValue"></output>
+          <input id="time" type="range" min="0" max="100" step="1" value="0"></div>
+        <button id="play" type="button">播放</button>
+      </div>
+    </div>
+  </main>
+
+  <aside id="panel" aria-label="設計工具">
+    <div id="top">
+      <header>
+        <h1>大陸板塊設計</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div class="row">
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="設計分類">
+        <button id="tab-plate" type="button" role="tab" aria-controls="page-plate" aria-selected="true">板塊</button>
+        <button id="tab-land" type="button" role="tab" aria-controls="page-land" aria-selected="false" tabindex="-1">地形</button>
+        <button id="tab-tint" type="button" role="tab" aria-controls="page-tint" aria-selected="false" tabindex="-1">顏色</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">檔案</button>
+      </div>
+    </div>
+
+    <div id="page-plate" class="page" role="tabpanel" aria-labelledby="tab-plate">
+      <section aria-label="工具">
+        <div id="kit" class="grid" role="group" aria-label="工具"></div>
+        <div id="wideRow" class="slider"><label for="wide">筆刷大小</label><output id="wideValue"></output>
+          <input id="wide" type="range" min="1" max="12" step="1" value="4"></div>
+      </section>
+      <section aria-labelledby="oneTitle">
+        <h2 id="oneTitle">選取的板塊</h2>
+        <div class="chips" role="group" aria-label="選一塊板塊"></div>
+        <label for="plateName">板塊的名字</label>
+        <input id="plateName" type="text" maxlength="20" autocomplete="off">
+        <div class="slider"><label for="angle">漂移方向</label><output id="angleValue"></output>
+          <input id="angle" type="range" min="0" max="355" step="5"></div>
+        <div class="slider"><label for="speed">漂移速度</label><output id="speedValue"></output>
+          <input id="speed" type="range" min="0" max="10" step="0.5"></div>
+        <h3 id="nextTitle">和鄰居的邊界</h3>
+        <ul id="next" aria-labelledby="nextTitle"></ul>
+        <div class="row">
+          <button id="halve" type="button">切成兩塊</button>
+          <button id="merge" type="button">併入鄰居</button>
+          <button id="allLand" type="button">整塊變大陸</button>
+          <button id="allSea" type="button">整塊變海洋</button>
+        </div>
+      </section>
+      <section aria-labelledby="makeTitle">
+        <h2 id="makeTitle">重新產生全部板塊</h2>
+        <div class="slider"><label for="count">板塊數量</label><output id="countValue"></output>
+          <input id="count" type="range" min="2" max="12" step="1" value="7"></div>
+        <div class="slider"><label for="part">大陸比例</label><output id="partValue"></output>
+          <input id="part" type="range" min="0" max="80" step="5" value="35"></div>
+        <button id="random" type="button" class="main">隨機產生</button>
+      </section>
+    </div>
+
+    <div id="page-land" class="page" role="tabpanel" aria-labelledby="tab-land" hidden>
+      <section aria-label="地形">
+        <div class="slider"><label for="tall">山的高度</label><output id="tallValue"></output>
+          <input id="tall" type="range" min="0" max="200" step="10"></div>
+        <div class="slider"><label for="rough">地面起伏</label><output id="roughValue"></output>
+          <input id="rough" type="range" min="0" max="100" step="5"></div>
+        <div id="seaRow" class="slider"><label for="seaLevel">海面高度</label><output id="seaLevelValue"></output>
+          <input id="seaLevel" type="range" min="-15" max="15" step="1"></div>
+        <button id="marks" type="button" role="switch" aria-checked="true" class="switch"><span>顯示邊界、箭頭和名字</span></button>
+      </section>
+      <section aria-labelledby="styleTitle">
+        <h2 id="styleTitle">地面風格</h2>
+        <div id="looks" class="grid" role="group" aria-label="地面風格"></div>
+        <p class="note">沙漠沒有海，海洋板塊會變成低地。</p>
+      </section>
+    </div>
+
+    <div id="page-tint" class="page" role="tabpanel" aria-labelledby="tab-tint" hidden>
+      <div class="chips" role="group" aria-label="要調色的板塊"></div>
+      <div id="picker"></div>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-labelledby="keepTitle">
+        <h2 id="keepTitle">板塊設計</h2>
+        <label for="name">設計的名字</label>
+        <input id="name" type="text" maxlength="40" autocomplete="off">
+        <div class="row">
+          <button id="save" type="button">存成檔案</button>
+          <button id="open" type="button">讀取檔案</button>
+        </div>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <p class="note">設計會自動記在這個瀏覽器裡。要給別人改，請存成檔案傳給對方讀取。</p>
+      </section>
+      <section aria-labelledby="sendTitle">
+        <h2 id="sendTitle">做成星球</h2>
+        <button id="send" type="button" class="main">送到星球設計</button>
+        <p class="note">用現在看到的地形開一顆新的星球，接著可以捏地形、擺東西、匯出 Blender。原本的星球按「復原」就會回來。</p>
+        <div class="row">
+          <button id="planet" type="button">存成星球檔案</button>
+          <button id="shot" type="button">存成圖片</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=d06ba2fb"></script>
+</body>
+</html>

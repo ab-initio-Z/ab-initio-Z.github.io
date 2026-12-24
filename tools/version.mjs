@@ -22,8 +22,8 @@ function stamp(page, version) {
   return html.replace(/([ \t]*)(<script type="importmap"[^>]*>)([\s\S]*?)(<\/script>)/, (_, pad, open, json, close) => {
     const { imports } = JSON.parse(json);
     for (const key of Object.keys(imports)) if (/^\.\.?\//.test(key)) delete imports[key];
-    // 除了自己的資料夾，也包含 data-with 寫的資料夾（用到別的草稿的模組時）
-    const tops = [page.split("/")[0], open.match(/data-with="([^"]+)"/)?.[1]].filter(Boolean).map((t) => t + "/");
+    // 除了自己的資料夾，也包含 data-with 寫的資料夾（用到別的草稿的模組時，多個用空格隔開）
+    const tops = [page.split("/")[0], ...(open.match(/data-with="([^"]+)"/)?.[1].split(" ") ?? [])].map((t) => t + "/");
     for (const f of files.filter((f) => tops.some((t) => f.startsWith(t)) && f.endsWith(".js"))) {
       const path = posix.relative(posix.dirname(page), f);
       const key = path.startsWith(".") ? path : "./" + path;

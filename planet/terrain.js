@@ -23,10 +23,10 @@ const corners = [[-1, RATIO, 0], [1, RATIO, 0], [-1, -RATIO, 0], [1, -RATIO, 0],
 const sides = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 
-const points = [];            // 每個頂點的方向
+export const points = [];     // 每個頂點的方向
 const names = new Map();      // 相鄰的大三角形共用邊上的頂點
 const slot = (i, j) => i * (2 * N + 3 - i) / 2 + j;
-const faces = [];             // 每個小三角形的三個頂點編號
+export const faces = [];      // 每個小三角形的三個頂點編號
 const patches = sides.map(([ia, ib, ic]) => {
   const a = corners[ia], ab = corners[ib].clone().sub(a), ac = corners[ic].clone().sub(a);
   const ids = new Uint16Array(slot(N, 0) + 1);
@@ -49,7 +49,7 @@ names.clear();
 
 const near = points.map(() => new Set());
 for (const [a, b, c] of faces) { near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
-const neighbours = near.map((s) => [...s]);
+export const neighbours = near.map((s) => [...s]);
 
 export const POINTS = points.length;
 export const FACES = faces.length;
@@ -58,8 +58,9 @@ export const ground = new Uint8Array(FACES); // 每個面的地面，0 是自動
 
 export const setHeights = (list) => { for (let k = 0; k < POINTS; k++) heights[k] = clamp(list[k], LOW, HIGH); };
 
-// 某個方向的地面半徑，和畫出來的三角形完全一致。d 是長度 1 的方向
-export function radiusAt(d) {
+// 某個方向落在哪個小三角形。d 是長度 1 的方向。回傳的物件會重複使用
+const found = { a: 0, b: 0, c: 0, face: 0 };
+export function faceAt(d) {
   let patch = patches[0], best = -2;
   for (const p of patches) {
     const dot = p.middle.dot(d);
@@ -71,7 +72,16 @@ export function radiusAt(d) {
   const v = clamp((m[2] * d.x + m[5] * d.y + m[8] * d.z) / w, 0, 1) * N;
   const i = Math.min(Math.floor(u), N - 1), j = Math.min(Math.floor(v), N - 1 - i);
   const far = u - i + v - j > 1 && i + j < N - 1;
-  const a = ids[far ? slot(i + 1, j + 1) : slot(i, j)], b = ids[slot(i + 1, j)], c = ids[slot(i, j + 1)];
+  found.a = ids[far ? slot(i + 1, j + 1) : slot(i, j)];
+  found.b = ids[slot(i + 1, j)];
+  found.c = ids[slot(i, j + 1)];
+  found.face = patch.first + i * (2 * N - i) + 2 * j + (far ? 1 : 0);
+  return found;
+}
+
+// 某個方向的地面半徑，和畫出來的三角形完全一致
+export function radiusAt(d) {
+  const { a, b, c } = faceAt(d);
   const pa = points[a], pb = points[b], pc = points[c], ha = 1 + heights[a], hb = 1 + heights[b], hc = 1 + heights[c];
   const ax = pa.x * ha, ay = pa.y * ha, az = pa.z * ha;
   const ux = pb.x * hb - ax, uy = pb.y * hb - ay, uz = pb.z * hb - az, vx = pc.x * hc - ax, vy = pc.y * hc - ay, vz = pc.z * hc - az;
@@ -146,7 +156,7 @@ export function paint(kind, d, size) {
 
 // ---------- 隨機產生 ----------
 
-function noiseFrom(random) {
+export function noiseFrom(random) {
   const table = Float32Array.from({ length: 4096 }, random);
   const at = (i, j, k) => table[((i & 15) << 8) | ((j & 15) << 4) | (k & 15)];
   return (x, y, z) => {
