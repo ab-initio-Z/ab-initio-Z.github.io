@@ -27,6 +27,9 @@ import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
 import { createSound } from "../drift2/sound.js";
+import { createSky, setSkyScale, setTime } from "../drift2/sky.js";
+import { createWeather, deckFloor } from "../drift2/weather.js";
+import { RAIN, weatherAt } from "../drift2/game/rain.js";
 import { FACTIONS, settlement, settlementReady } from "../drift2/settlement.js";
 
 const $ = (id) => document.getElementById(id);
@@ -54,6 +57,7 @@ const THINGS = {
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
   planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
+  rain: { name: "天氣：光雨", make: rainScene, wide: true, amount: ["天氣走到哪裡", 0.4, (thing, k) => thing.to(k)], act: ["從頭播放（快 4 倍）", (thing) => thing.play()] },
   finale: { name: "結尾：樹頂的光環", make: finaleScene, wide: true, act: ["播放", (thing) => { thing.play(); sound.play("finale"); }] },
 };
 
@@ -156,6 +160,40 @@ function finaleScene() {
   };
 }
 
+// 光雨：從開始下到放晴結束，和遊戲用同一份時間表（game/rain.js）
+let dome = null; // 天空只畫一次
+function rainScene() {
+  const group = new THREE.Group(), home = createHome(), weather = createWeather({ calm: matchMedia("(prefers-reduced-motion: reduce)").matches }), player = new THREE.Vector3();
+  dome ??= createSky(renderer, true).group;
+  home.group.position.copy(TREE).negate();
+  group.add(dome, home.group, weather.group);
+  let last = null, k = 0, playing = false;
+  const floor = deckFloor(home), draw = (dt, t) => weather.update(dt, t, { ...weatherAt(RAIN.from + k * (RAIN.end - RAIN.from)), home: home.group, player, floor });
+  return {
+    group,
+    to(to) { k = to; playing = false; },
+    play() { k = 0; playing = true; },
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1);
+      last = t;
+      if (playing) {
+        k = Math.min(1, k + dt * 4 * 4.5 / (RAIN.end - RAIN.from));
+        $("amount").value = k;
+        $("amountValue").textContent = `${Math.round(k * 100)}%`;
+        if (k === 1) playing = false;
+      }
+      setTime(t);
+      dome.position.copy(camera.position);
+      group.updateMatrixWorld();
+      traveler.group.getWorldPosition(player);
+      home.update(t, dt, 0, 0);
+      draw(dt, t);
+      sound.mood({ rain: weatherAt(RAIN.from + k * (RAIN.end - RAIN.from)).rain });
+    },
+    drop() { weather.update(0, 0, { rain: 0, clear: 0, home: home.group, player }); },
+  };
+}
+
 // 全息影像：和遊戲裡一樣，從符文上方投出來
 const dot = { value: 1 };
 function holoScene(kind) {
@@ -202,7 +240,7 @@ for (const [key, { name: text }] of Object.entries(THINGS)) $("model").add(new O
 const narrow = () => THREE.MathUtils.clamp(1.1 / camera.aspect, 1, 2.4); // 畫面窄的時候站遠一點
 function aim() {
   const { wide } = THINGS[name];
-  if (name === "finale") { // 從船頭往船尾看，樹、光環和後面的黑霧都在畫面裡
+  if (name === "finale" || name === "rain") { // 從船頭往船尾看，樹、光環和後面的黑霧都在畫面裡
     controls.target.set(0, 4.2, 0);
     camera.position.set(-7, 5.5, -17).multiplyScalar(narrow());
   } else if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
@@ -259,11 +297,11 @@ function look() {
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 40 + reach * 3 });
   sun.position.set(-4, 7, 5).multiplyScalar(big ? 8 : 1);
   sun.shadow.camera.updateProjectionMatrix();
-  stars.visible = dark;
+  stars.visible = dark && name !== "rain"; // 光雨有遊戲裡的整片天空
   scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
   fill.intensity = dark ? 0.75 : 2;
   traveler.group.visible = wide || name === "hook" || $("person").checked;
-  traveler.group.position.set(name === "finale" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
+  traveler.group.position.set(name === "finale" || name === "rain" ? 2.2 : wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
 }
 function count() {
   let triangles = 0, draws = 0;
@@ -312,6 +350,7 @@ function resize() {
   const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
+  setSkyScale(renderer.domElement.height);
   dot.value = renderer.domElement.height / 760; // 光點大小跟著畫面高度，和遊戲一樣
   camera.aspect = w / h;
   if (w > 640) camera.setViewOffset(w + 296, h, 0, 0, w, h); // 讓東西在面板右邊的空位中間

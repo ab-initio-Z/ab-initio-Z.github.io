@@ -8,6 +8,7 @@ import { TAU, randomFrom } from "../drift/models/kit.js";
 export const SUN = new THREE.Vector3(0.2, 0.62, -0.78).normalize(); // 黑洞的方向，也是主光的方向
 export const SPACE = new THREE.Color(0x02050c); // 遠方的東西淡進這個顏色，才不會突然冒出來
 export const DARK = { value: 0 };               // 1 = 極暗區域
+export const RAIN = { value: 0 }, CLEAR = { value: 0 }; // 光雨有多大、雨後放晴有多亮，由 weather.js 填
 const time = { value: 0 };
 export const setTime = (t) => (time.value = t);
 
@@ -84,7 +85,7 @@ function starTint(random, out) {
   return out.setRGB(1, 0.32, 0.38);
 }
 
-const scaleOf = { value: 1 }; // 畫面高 760 時是 1，高解析度時星星才不會變小
+export const scaleOf = { value: 1 }; // 畫面高 760 時是 1，高解析度時星星才不會變小
 export const setSkyScale = (pixels) => (scaleOf.value = pixels / 760);
 
 export function createSky(renderer, weak) {
@@ -96,12 +97,12 @@ export function createSky(renderer, weak) {
   paint.material.dispose();
 
   const dome = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
-    uniforms: { uSky: { value: cube.texture }, uHole: HOLE, uSun: { value: SUN }, uDark: DARK },
+    uniforms: { uSky: { value: cube.texture }, uHole: HOLE, uSun: { value: SUN }, uDark: DARK, uRain: RAIN, uClear: CLEAR },
     vertexShader: BACK,
     fragmentShader: /* glsl */ `
       uniform samplerCube uSky;
       uniform vec3 uSun;
-      uniform float uDark;
+      uniform float uDark, uRain, uClear;
       varying vec3 vDir;
       ${HOLE_GLSL}
       // 很遠的星系，小小一抹光
@@ -118,6 +119,14 @@ export function createSky(renderer, weak) {
         col += far(d, normalize(vec3(-0.80, 0.30, -0.42)), vec2(0.050, 0.016), 0.5) * vec3(0.42, 0.46, 0.85);
         col += far(d, normalize(vec3(0.75, -0.22, 0.60)), vec2(0.036, 0.013), -0.7) * vec3(0.75, 0.40, 0.45);
         col += far(d, normalize(vec3(-0.35, -0.55, -0.70)), vec2(0.060, 0.030), 1.1) * vec3(0.50, 0.55, 0.80);
+        // 光雨：整片天空泛青綠，幾道垂下來的光幕慢慢變淡。放晴：星雲更亮，地平線一圈暖金
+        if (uRain + uClear > 0.0) {
+          float turn = atan(d.x, d.z), low = exp(-abs(d.y - 0.10) * 2.6);
+          float veil = 0.55 + 0.25 * sin(turn * 3.0 + 1.3) + 0.20 * sin(turn * 7.0 + d.y * 2.0);
+          col += uRain * vec3(0.006, 0.036, 0.036) * (0.35 + low * veil);
+          float edge = exp(-abs(d.y - 0.02) * 7.0); // 貼著地平線的金光，往上轉成淡玫瑰色，再上去就是乾淨的星空
+          col = col * (1.0 + 1.3 * uClear) + uClear * (vec3(0.30, 0.135, 0.030) * edge * (0.8 + 0.3 * veil) + vec3(0.040, 0.012, 0.026) * low);
+        }
         col *= 1.0 - 0.94 * uDark;
         vec4 hole = holeAt(d, uSun);
         col = col * (1.0 - hole.a) + hole.rgb * mix(0.95, 0.42, uDark); // 極暗區域裡，抬頭還看得到赤日
@@ -146,18 +155,18 @@ export function createSky(renderer, weak) {
     .setAttribute("position", new THREE.Float32BufferAttribute(at, 3))
     .setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
     .setAttribute("aLook", new THREE.Float32BufferAttribute(looks, 2)), new THREE.ShaderMaterial({
-    uniforms: { uHole: HOLE, uSun: { value: SUN }, uDark: DARK, uTime: time, uScale: scaleOf },
+    uniforms: { uHole: HOLE, uSun: { value: SUN }, uDark: DARK, uRain: RAIN, uClear: CLEAR, uTime: time, uScale: scaleOf },
     vertexShader: /* glsl */ `
       attribute vec3 color;
       attribute vec2 aLook;
       uniform vec3 uSun;
-      uniform float uDark, uTime, uScale;
+      uniform float uDark, uRain, uClear, uTime, uScale;
       varying vec3 vColor;
       varying float vBig;
       ${HOLE_GLSL}
       void main() {
         float twinkle = 0.86 + 0.14 * sin(uTime * (0.4 + fract(aLook.y) * 1.1) + aLook.y * 9.0);
-        vColor = color * twinkle * (1.0 - holeAt(position, uSun).a) * (1.0 - 0.97 * uDark);
+        vColor = color * twinkle * (1.0 - holeAt(position, uSun).a) * (1.0 - 0.97 * uDark) * (1.0 - 0.3 * uRain) * (1.0 + 0.9 * uClear);
         vBig = smoothstep(4.0, 9.0, aLook.x);
         gl_PointSize = aLook.x * uScale * (1.0 + vBig * 1.6);
         gl_Position = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0);

@@ -2,7 +2,7 @@
 //   const sound = createSound();
 //   sound.start();                    第一次點擊時呼叫，瀏覽器才准出聲。重複呼叫沒關係
 //   sound.play("hook");               名稱見 EFFECTS，沒有的名稱會略過
-//   sound.mood({ danger, dark });     每一格都可以呼叫，0 到 1。danger 是氧氣快用完，dark 是極暗區域
+//   sound.mood({ danger, dark, rain }); 每一格都可以呼叫，0 到 1。danger 是氧氣快用完，dark 是極暗區域，rain 是光雨有多大
 //   sound.muted = true;
 const MUSIC = 0.34, EFFECT = 0.5;
 const BAR = 9.6; // 一個和弦幾秒
@@ -13,8 +13,8 @@ const CHORDS = [[38, 57, 62, 66, 69], [35, 54, 62, 66, 69], [31, 55, 59, 62, 69]
 const TUNE = [74, 76, 78, 81, 83, 86, 88];
 
 export function createSound() {
-  let ctx = null, master, music, effects, echo, tone, low, lowGain, muted = false, timer = null, next = 0, bar = 0;
-  const now = { danger: 0, dark: 0 };
+  let ctx = null, master, music, effects, echo, tone, low, lowGain, rainGain, muted = false, timer = null, next = 0, bar = 0;
+  const now = { danger: 0, dark: 0, rain: 0 };
 
   // 一段會自己衰減的回聲，讓聲音像在很大的地方
   function space(seconds) {
@@ -103,11 +103,14 @@ export function createSound() {
       bell(TUNE[step], at + 1.2 + i * (BAR - 2) / many + Math.random() * 0.5, 0.07, 3.2, tone);
     }
   }
-  let beat = 0;
+  let beat = 0, drop = 0;
   function schedule() { // 提早一點排好後面的音，畫面卡住時音樂也不會斷
     if (ctx.state !== "running") return;
     if (next < ctx.currentTime) next = ctx.currentTime + 0.1; // 分頁停過一陣子
     while (next < ctx.currentTime + 1.5) { playBar(next); next += BAR; }
+    if (now.rain > 0.05) for (drop = Math.max(drop, ctx.currentTime + 0.05); drop < ctx.currentTime + 0.6; drop += (0.12 + Math.random() * 0.5) / now.rain) { // 光點落地的細響，和旋律同一組音
+      bell(TUNE[Math.floor(Math.random() * TUNE.length)] + 12, drop, 0.012 + 0.018 * Math.random(), 1.1, music);
+    }
     if (now.danger > 0.35) { // 心跳，越危險越快
       const every = 1.25 - now.danger * 0.6;
       beat = Math.max(beat, ctx.currentTime + 0.05);
@@ -150,6 +153,16 @@ export function createSound() {
       lowGain = gain(0, master);
       low.connect(dull).connect(lowGain);
       low.start();
+      rainGain = gain(0, master); // 光雨：很輕的沙沙聲，亮的細響在 schedule 裡
+      rainGain.connect(gain(0.5, echo));
+      const soft = ctx.createBiquadFilter(), fall = ctx.createBufferSource(), long = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), data = long.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      Object.assign(fall, { buffer: long, loop: true });
+      soft.type = "bandpass";
+      soft.frequency.value = 3200;
+      soft.Q.value = 0.5;
+      fall.connect(soft).connect(rainGain);
+      fall.start();
       next = ctx.currentTime + 0.2;
       timer = setInterval(schedule, 250);
       document.addEventListener("visibilitychange", quiet);
@@ -158,12 +171,14 @@ export function createSound() {
     play(name) {
       if (ctx?.state === "running" && !muted && Object.hasOwn(EFFECTS, name)) EFFECTS[name](ctx.currentTime + 0.01);
     },
-    mood({ danger = 0, dark = 0 }) {
-      if (!ctx || (Math.abs(danger - now.danger) < 0.01 && Math.abs(dark - now.dark) < 0.01)) return; // 沒變就不用一直設定
-      Object.assign(now, { danger, dark });
+    mood({ danger = 0, dark = 0, rain = 0 }) {
+      if (!ctx || (Math.abs(danger - now.danger) < 0.01 && Math.abs(dark - now.dark) < 0.01 && Math.abs(rain - now.rain) < 0.01)) return; // 沒變就不用一直設定
+      Object.assign(now, { danger, dark, rain });
       const t = ctx.currentTime;
       tone.frequency.setTargetAtTime(2600 * (1 - 0.6 * dark) * (1 - 0.78 * danger), t, 0.6);
       lowGain.gain.setTargetAtTime(0.32 * danger ** 1.5 + 0.05 * dark, t, 0.8);
+      rainGain.gain.setTargetAtTime(0.022 * rain, t, 1);
+      music.gain.setTargetAtTime(MUSIC * (1 - 0.3 * rain), t, 1.5); // 下雨時音樂輕一點
     },
     stop() {
       if (!ctx) return;
