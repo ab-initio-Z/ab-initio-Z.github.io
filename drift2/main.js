@@ -692,11 +692,12 @@ const itemsToPlace = () => {
   for (const item of Object.keys(game.state.bag)) if (!RECIPES[item] && (item === "sapling" || item === "seed" || ITEMS[item].deco)) list.push({ item, name: ITEMS[item].name, note: `×${game.count(item)}`, ok: true });
   for (const one of list) {
     one.kind = one.item === "sapling" || one.item === "seed" ? "plant" : ITEMS[one.item].deco ? "deco" : "house";
-    if (one.ok && !(one.ok = garden.roomFor(one.item).length > 0)) one.note += one.item === "roof" && !game.state.walls.length ? "，先裝牆" : "，沒有空位"; // 只差地方
+    if (one.ok && !(one.ok = garden.roomFor(one.item).length > 0)) one.note += `，${one.item === "roof" ? NO_ROOF[game.whyNoRoof()] : "沒有空位"}`; // 只差地方
   }
   return list;
 };
 const KINDS = [["house", "蓋"], ["plant", "種"], ["deco", "擺"], ["undo", "拆"]];
+const NO_ROOF = { full: "都蓋滿了", wall: "旁邊要有牆", tall: "樹和燈柱上面不能蓋" };
 const NOTHING = { plant: "還沒有樹苗和種子。到煉金台用琥珀換。", deco: "還沒有裝飾。到煉金台用琥珀換，或先鋪一格地基。", undo: "看著要拆的東西。拆下來會收回背包，地基不能拆。" };
 function pickKind(next) { // 換一組：先拿放得下去的，沒有就拿第一樣
   kind = next;

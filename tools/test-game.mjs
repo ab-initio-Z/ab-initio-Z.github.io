@@ -564,6 +564,8 @@ test("屋頂：旁邊要有牆撐著，最多再接一格，樹苗上面不能�
   g.wall("-3,0/l", "wall");
   assert.ok(g.decorate("-3,0", "lamppost"));
   assert.equal(g.canRoof("-3,0"), false);
+  assert.equal(g.whyNoRoof(), "tall");
+  assert.equal(lot("-1,0").whyNoRoof(), "wall");
   assert.deepEqual(nearRoofs(g.state.roofs, "-1,0"), { n: true, e: false, s: false, w: false, ne: false, se: false, sw: false, nw: false });
 });
 test("拆掉：整個收回來，沒有牆撐著的屋頂也一起收回來", () => {

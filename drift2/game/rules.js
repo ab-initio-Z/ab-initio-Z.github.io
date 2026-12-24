@@ -323,6 +323,11 @@ export function createGame(saved) {
   };
   // 屋頂：旁邊要有牆撐著，樹苗和燈柱上面不能蓋
   game.canRoof = (cell) => at(state.plates, cell) && !at(state.roofs, cell) && !at(state.saplings, cell) && !state.deco.some((d) => d.cell === cell && ITEMS[d.item].tall) && held(state.walls, [...state.roofs, cell]).includes(cell);
+  // 現在哪裡都不能蓋屋頂的原因：full 都蓋滿了、wall 旁邊沒有牆、tall 有牆的地方種了樹或立了燈柱
+  game.whyNoRoof = () => {
+    const left = state.plates.filter((cell) => !at(state.roofs, cell));
+    return !left.length ? "full" : left.some((cell) => held(state.walls, [...state.roofs, cell]).includes(cell)) ? "tall" : "wall";
+  };
   game.roof = (cell) => {
     if (!game.canRoof(cell) || !spend("roof")) return false;
     state.roofs.push(cell);
