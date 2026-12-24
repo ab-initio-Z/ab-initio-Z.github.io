@@ -1,12 +1,12 @@
 // 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
 import { ITEMS, RECIPES, SPECIAL } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
-import { createGame } from "./rules.js";
+import { RULES, createGame } from "./rules.js";
 
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
 const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城" };
-export const REPEAT = ["hook", "feed", "amber"];
+export const REPEAT = ["hook", "feed", "amber", "water", "harvest"];
 const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
 
 export function simulate(seconds, habits = HABITS) {
@@ -55,6 +55,8 @@ export function simulate(seconds, habits = HABITS) {
       continue;
     }
     if (settle(t)) continue;
+    const plot = state.crops.find((c) => c.wait === 0) ?? state.crops.find((c) => c.wait === null && game.count("ice"));
+    if (plot) { act(t, plot.wait === 0 ? "harvest" : "water", 3, plot.wait === 0 ? `收成 ${RULES.fruits} 個果實` : "用一塊冰澆水"); game.harvest(plot.cell) || game.water(plot.cell); continue; }
     if (game.canFeed()) { game.feed(); act(t, "feed", 2, "餵樹一塊冰"); continue; }
     // 勾索：一次一塊，只勾得到已經漂到身邊的
     piece = Math.max(piece, Math.floor(state.s / ROUTE.flotsamEvery) * ROUTE.flotsamEach); // 錯過的就漂走了
@@ -68,8 +70,9 @@ export function simulate(seconds, habits = HABITS) {
 
   function settle(t) { // 在漂浮物上能做的事
     if (state.amber.ripe) { game.pick(); act(t, "amber", 3, "採下琥珀"); return true; }
-    const used = [...state.saplings, ...state.deco.map((d) => d.cell)], spare = state.plates.find((c) => !used.includes(c));
+    const used = [...state.saplings, ...[...state.deco, ...state.crops].map((d) => d.cell)], spare = state.plates.find((c) => !used.includes(c));
     if (spare && game.count("sapling")) { game.plant(spare); act(t, "plant", 3, `種下樹苗，氧氣範圍變成 ${game.airRadius} 公尺`); return true; }
+    if (spare && state.saplings.length && game.count("seed")) { game.sow(spare); act(t, "sow", 3, "種下種子"); return true; }
     if (!spare && game.canPlace("plate")) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
     return false;
   }

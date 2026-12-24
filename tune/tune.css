@@ -54,6 +54,9 @@ fieldset p { font-size: 0.9375rem; }
 #out { display: grid; gap: 12px; padding-top: 24px; border-top: 1px solid var(--grid); }
 #out h2 { margin: 0; }
 #changes { display: grid; gap: 8px; }
+#starts li { padding: 4px 0 8px; border-top: 1px solid var(--grid); }
+#starts a { display: flex; align-items: center; min-height: 44px; color: var(--accent); }
+#starts small { display: block; }
 #changes small { display: block; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {

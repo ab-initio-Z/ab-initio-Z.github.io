@@ -25,6 +25,7 @@ export function createPlayer(home) {
     back: 0,                     // 大於 0：正在飄往別的地方的路上，例如回漂浮物
     world: new THREE.Vector3(),  // 腳的位置，世界座標
     lost: false,                 // 腳下什麼都沒有，正在往下掉
+    haste: 1,                    // 走路是平常的幾倍快
   };
   const from = new THREE.Vector3(), before = new THREE.Vector3(), safe = new THREE.Vector3();
   let stride = 0;
@@ -171,8 +172,8 @@ export function createPlayer(home) {
     wish.copy(move).applyQuaternion(spin.copy(player.place.group.quaternion).invert());
     wish.y = 0;
     const grip = 1 - Math.exp(-dt * (player.grounded ? 11 : moving ? 0.9 : 0)); // 在真空裡沒有東西可以踩，只能稍微調整
-    player.speed.x += (wish.x * WALK - player.speed.x) * grip;
-    player.speed.z += (wish.z * WALK - player.speed.z) * grip;
+    player.speed.x += (wish.x * WALK * player.haste - player.speed.x) * grip;
+    player.speed.z += (wish.z * WALK * player.haste - player.speed.z) * grip;
     const { push, step: high = 0.5 } = player.place; // high：一步能跨多高
     if (jump && (player.grounded || wedged > 0.25)) {
       wedged = 0;
