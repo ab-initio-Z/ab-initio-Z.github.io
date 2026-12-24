@@ -385,7 +385,7 @@ function look() {
 function count() {
   let triangles = 0, draws = 0;
   thing.group.traverse((o) => {
-    if (!o.isMesh || o.userData.ground) return;
+    if (!o.isMesh || !o.visible || o.userData.ground) return;
     draws++;
     triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.instanceCount !== Infinity && o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1);
   });

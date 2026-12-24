@@ -1,7 +1,7 @@
 // 鯤：從漂浮物旁邊游過的巨大的魚，背上長著樹。只有模型和動作，什麼時候來、怎麼走在 game/kun.js
 //   const kun = createKun();   { group, length, update(dt, t, { pace, turn, glow }) }
-//   原點在身體中間，頭朝 +z，全長 180 公尺；身體的半徑約 18 公尺，胸鰭兩邊各伸出約 70 公尺
-//   pace：每秒游幾公尺，越快擺得越快；turn：往哪邊彎，-1 到 1（1 是頭和尾往 +x）；glow：身上的光點多亮，0 到 1
+//   原點在身體中間，頭朝 +z，全長 180 公尺；連鰭左右各 36 公尺以內，上下各約 22 公尺以內，剛好穿得過巨環
+//   pace：每秒游幾公尺，越快擺得越快；turn：往哪邊轉，-1 到 1，正的是牠的左邊（+x）；glow：0 是完全看不見，慢慢變大就慢慢顯現，1 最亮
 // 擺動都在顯示卡上算，每一格只改幾個數字
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -19,12 +19,12 @@ const SWIM = /* glsl */ `
   attribute float aFlap; // 離鰭的根部幾公尺，左右用正負分開
   vec4 swim(vec3 p) { // 回傳 往 x 移、往 y 移、x 對 z 的斜率、y 對 z 的斜率
     float q = clamp((90.0 - p.z) / 180.0, 0.0, 1.0), size = 1.1 + 11.0 * q * q, wave = uBeat - q * 4.2;
-    float bend = uTurn * 0.0024;
+    float bend = uTurn * 0.0016;
     return vec4(bend * p.z * p.z, uSway * size * sin(wave), 2.0 * bend * p.z, uSway * (size * cos(wave) * 4.2 - 22.0 * q * sin(wave)) / 180.0);
   }
   vec2 flap(float d) { // 鰭往上抬多少、斜率
-    float k = abs(d) / 60.0, lift = uSway * (13.0 * sin(uBeat * 0.5 - k * 1.3) + 2.0);
-    return vec2(lift * k * k, sign(d) * lift * 2.0 * k / 60.0);
+    float k = abs(d) / 27.0, lift = uSway * (9.0 * sin(uBeat * 0.5 - k * 1.3) + 1.5);
+    return vec2(lift * k * k, sign(d) * lift * 2.0 * k / 27.0);
   }
 `;
 const NORMAL = "vec4 way = swim(position); vec2 wing = flap(aFlap);\n  objectNormal = normalize(vec3(objectNormal.x - wing.y * objectNormal.y, objectNormal.y, objectNormal.z - way.z * objectNormal.x - way.w * objectNormal.y));";
@@ -32,7 +32,8 @@ const MOVE = "transformed.xy += way.xy; transformed.y += wing.x;";
 
 function materials() {
   const uniforms = { uBeat: { value: 0 }, uTurn: { value: 0 }, uSway: { value: 1 }, uGlow: { value: 1 }, uTime: { value: 0 } };
-  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }), light = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, transparent: true }), light = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const shape = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); // 半透明時先畫一次深度，才不會看到身體裡面
   skin.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = SWIM + shader.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n  ${NORMAL}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n  ${MOVE}`);
@@ -45,7 +46,11 @@ function materials() {
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n  vec4 way = swim(position); vec2 wing = flap(aFlap); ${MOVE}`)
       .replace("#include <color_vertex>", "#include <color_vertex>\n  vColor *= uGlow * (0.75 + 1.15 * pow(0.5 + 0.5 * sin(uTime * 0.9 + position.z * 0.055), 2.0));"); // 亮光從頭往尾巴流過去
   };
-  return { skin, light, uniforms };
+  shape.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = SWIM + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n  vec4 way = swim(position); vec2 wing = flap(aFlap); ${MOVE}`);
+  };
+  return { skin, light, shape, uniforms };
 }
 
 /* ---------- 形狀 ---------- */
@@ -142,14 +147,14 @@ function fins() {
   const list = [], root = zAt(0.27);
   for (const side of [1, -1]) {
     const turned = (parts) => (side > 0 ? parts : parts.map(flip)); // 左邊是右邊的鏡像
-    const pectoral = (u, v, face) => {
-      const wide = 25 * (1 - u) ** 0.55 * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(u + 0.25, 1))) + 1.2;
-      return [8 + 63 * u, -4.5 + 3.5 * Math.sin(u * 2.6) + face * thick(u, v, 1.9), root + 8 - 38 * u ** 1.7 - v * (wide + v * 4.5 * feather(u, 7) * (1 - u * 0.5))];
+    const pectoral = (u, v, face) => { // 往後掃，像收起一半的翅膀
+      const wide = 23 * (1 - u) ** 0.55 * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(u + 0.25, 1))) + 1.2;
+      return [8 + 27 * u, -4.5 + 3.5 * Math.sin(u * 2.6) + face * thick(u, v, 1.9), root + 8 - 44 * u ** 1.5 - v * (wide + v * 4.5 * feather(u, 7) * (1 - u * 0.5))];
     };
-    list.push(...turned(fin(28, 8, pectoral, (u) => 63 * u)));
+    list.push(...turned(fin(28, 8, pectoral, (u) => 27 * u)));
     const small = (u, v, face) => [4 + 20 * u, -6.5 - 3 * u + face * thick(u, v, 0.7), zAt(0.66) - 13 * u ** 1.4 - v * (9 * (1 - u) ** 0.6 + 0.6)];
     list.push(...turned(fin(8, 4, small, (u) => 16 * u)));
-    const fluke = (u, v, face) => [0.4 + 32 * u, 0.2 + 2.2 * u * u + face * thick(u, v, 1.5), -54 - 27 * u ** 1.35 - v * (15 * (1 - u) ** 0.5 * (0.55 + 0.45 * Math.min(1, u * 3)) + 0.8 + v * 3.2 * feather(u, 5) * (1 - u))];
+    const fluke = (u, v, face) => [0.4 + 32 * u, 0.2 + 2.2 * u * u + face * thick(u, v, 1.5), -54 - 33.5 * u ** 1.35 - v * (15 * (1 - u) ** 0.5 * (0.55 + 0.45 * Math.min(1, u * 3)) + 0.8 + v * 3.2 * feather(u, 5) * (1 - u))];
     list.push(...turned(fin(18, 6, fluke, () => 0)));
   }
   // 背鰭：一片比一片小，往後倒
@@ -213,9 +218,9 @@ function lights(random) {
       const s = 0.235 + i * 0.0255, [x, y, z] = skinAt(s, 0.12 + 0.13 * Math.sin(i * 0.55), 0.1);
       dot([side * x, y, z], 0.7 - i * 0.012);
     }
-    for (let i = 2; i < 11; i++) { // 胸鰭前緣一排
-      const u = i / 11;
-      dot([side * (8 + 63 * u), -3.8 + 3.5 * Math.sin(u * 2.6), zAt(0.27) + 7 - 38 * u ** 1.7], 0.6 - u * 0.3, LIGHT, side * 63 * u);
+    for (let i = 4; i < 12; i++) { // 胸鰭前緣一排
+      const u = i / 12;
+      dot([side * (8 + 27 * u), -3.8 + 3.5 * Math.sin(u * 2.6), zAt(0.27) + 7 - 44 * u ** 1.5], 0.6 - u * 0.3, LIGHT, side * 27 * u);
     }
   }
   for (let i = 0; i < 46; i++) { // 背上零星的，像星座
@@ -241,15 +246,19 @@ function grove(random, solid, glow) {
 }
 
 export function createKun() {
-  const random = randomFrom(88), { skin, light, uniforms } = materials(), solid = [body(random), ...fins()], glow = lights(random), group = new THREE.Group();
+  const random = randomFrom(88), { skin, light, shape, uniforms } = materials(), solid = [body(random), ...fins()], glow = lights(random), group = new THREE.Group();
   face(solid, glow);
   grove(random, solid, glow);
-  for (const [parts, material] of [[solid, skin], [glow, light]]) {
+  for (const [parts, material, order] of [[solid, skin, -0.5], [glow, light, 0]]) { // 在星星後面畫，在其他透明的東西前面畫
     const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+    mesh.renderOrder = order;
     mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 125); // 擺動和轉彎以後也包得住
     parts.forEach((g) => g.dispose());
     group.add(mesh);
   }
+  const depth = new THREE.Mesh(group.children[0].geometry, shape);
+  depth.renderOrder = -0.6;
+  group.add(depth);
   let near = 0;
   return {
     group, length: LENGTH,
@@ -259,6 +268,9 @@ export function createKun() {
       uniforms.uSway.value = near;
       uniforms.uTurn.value = clamp(turn, -1, 1);
       uniforms.uGlow.value = bright;
+      group.visible = bright > 0.004;
+      skin.opacity = smoothstep(bright, 0, 0.6);
+      depth.visible = skin.opacity < 1;
       uniforms.uTime.value = t;
     },
   };
