@@ -144,6 +144,13 @@ export function* island({ order, seed }) {
       const y = heightAt(u, v) * S;
       return y <= feet + 0.55 ? y : null;
     },
+    // 是不是在島的岩石裡面
+    holds({ x, y, z }) {
+      const u = x / S, v = z / S, deep = rockAt(u, v);
+      if (!land.inside(u, v) || deep <= 0) return false;
+      const top = heightAt(u, v) * S;
+      return y < top && y > top - make.thick * Math.min(deep / 0.24, 1) ** 0.8 * S;
+    },
     // 前面是走不上去的陡坡或崖壁
     blocked: (x, z, feet) => land.inside(x / S, z / S) && rockAt(x / S, z / S) > 0 && heightAt(x / S, z / S) * S > feet + 0.5,
     // 鏡頭不要鑽進山裡

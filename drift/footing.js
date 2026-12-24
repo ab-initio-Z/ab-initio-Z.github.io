@@ -32,7 +32,7 @@ export function giveFooting(kind, thing) {
 }
 
 // parts 是 { geometry, matrix }，合成一份只有位置的模型
-function bake(parts) {
+export function bake(parts) {
   const total = parts.reduce((n, { geometry: g }) => n + (g.index ?? g.attributes.position).count, 0);
   const position = new Float32Array(total * 3);
   let at = 0;
@@ -51,7 +51,7 @@ function bake(parts) {
 }
 
 // node 是模型所在的物件，可以移動和傾斜，但不能縮放。以下的位置都是世界座標
-function createFooting(bvh, node) {
+export function createFooting(bvh, node) {
   const inverse = new THREE.Matrix4();
   return {
     node,

@@ -179,6 +179,10 @@ html, body {
   #pads { display: flex; }
   .key { display: none; }
 }
+/* 太窄時按鈕會換成很多行 */
+@media (max-width: 660px) {
+  #full { display: none; }
+}
 @media (max-width: 480px) {
   #bar .button { padding: 0 10px; }
 }

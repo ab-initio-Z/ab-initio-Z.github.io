@@ -6,9 +6,9 @@ import { createHole } from "../drift/blackhole.js";
 import { DARK, SPACE, SUN, createDust, createPlane, createRiver, createSky, setSkyScale, setTime } from "./sky.js";
 import { SPEED, darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
 import { DECK, TREE, createHome, upstairs } from "./home.js";
-import { createPlayer } from "./player.js";
+import { EYES, createPlayer } from "./player.js";
 import { island } from "./islands.js";
-import { gothicRuinReady, ring, ruin } from "./ruins.js";
+import { ring, ruin, ruinReady } from "./ruins.js";
 import { STONES_EVERY, jelly, manta, stones } from "./life.js";
 import { createHologram } from "./hologram.js";
 import { createPost } from "./post.js";
@@ -94,7 +94,7 @@ const BEHIND = { island: 380, manta: 260, jelly: 260, river: 700, ring: 420, rui
 const things = new Map(); // 做好的
 let building = null;      // 正在做的，一次只做一個
 let ruinHere = false;
-gothicRuinReady.then((ok) => (ruinHere = ok));
+ruinReady.then((ok) => (ruinHere = ok));
 
 function wanted(s) {
   const list = stationsNear(s, 700, 1250).filter(({ kind, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere));
@@ -117,8 +117,13 @@ function place(station, thing) {
   group.updateMatrixWorld(true);
   thing.update(clock);
   scene.add(group);
-  things.set(station.key, { ...station, ...thing });
+  const made = { ...station, ...thing };
+  if (made.ground) Object.assign(made.ground, station);
+  things.set(station.key, made);
 }
+// 可以站上去的地方：島自己就是，遺跡是裡面的 ground
+const groundOf = (thing) => thing.ground ?? (thing.groundAt ? thing : null);
+const grounds = () => [home, ...[...things.values()].map(groundOf).filter(Boolean)];
 function buildStep(s) {
   if (!building) {
     const next = wanted(s).filter((p) => !things.has(p.key)).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
@@ -135,7 +140,7 @@ function buildStep(s) {
 function clean(s) {
   const keep = new Set(wanted(s).map((p) => p.key));
   for (const [key, thing] of things) {
-    if (keep.has(key) || thing.group === player.place.group) continue;
+    if (keep.has(key) || groundOf(thing) === player.place) continue;
     if (hologram.group.parent === thing.group) { hologram.close(); hologram.group.removeFromParent(); }
     scene.remove(thing.group);
     thing.group.traverse((o) => {
@@ -159,6 +164,27 @@ const pose = { position: new THREE.Vector3(), yaw: 0 };
 
 function drift(dt) {
   let speed = SPEED;
+  const { place } = player;
+  if (free.on) { // 自由鏡頭時停在原地等
+    drift.speed = 0;
+    return setHome();
+  }
+  if (place !== home) { // 人在島上或遺跡上：漂浮物自己靠過去，停著等
+    const gap = place.s - s, far = Math.abs(gap);
+    if (docked && docked.key !== place.key) {
+      left.add(docked.key);
+      docked = null;
+    }
+    if (far < 0.05 && place.kind === "island" && !docked) {
+      docked = things.get(place.key);
+      waited = 0;
+    }
+    waited = Math.min(waited, 18);
+    speed = far < 0.05 ? 0 : Math.sign(gap) * clamp(Math.sqrt(far / 34), 0.036, 1) * SPEED;
+    drift.speed += (speed - drift.speed) * ease(Math.abs(speed) < Math.abs(drift.speed) ? 3 : 0.8, dt);
+    s += drift.speed * dt;
+    return setHome();
+  }
   const next = islands().filter((t) => !left.has(t.key) && t.s > s - 1).sort((a, b) => a.s - b.s)[0];
   if (next && next.s - s < 34) { // 快到島時慢下來
     speed = Math.min(speed, Math.max(0.16, Math.sqrt(Math.max(next.s - s, 0) / 34) * SPEED));
@@ -170,7 +196,7 @@ function drift(dt) {
   }
   if (docked) {
     speed = 0;
-    waited = player.place === home && !player.back ? waited + dt : Math.min(waited, 18); // 人在島上就一直等
+    if (!player.back) waited += dt;
     if (waited > 24) {
       left.add(docked.key);
       docked = null;
@@ -233,6 +259,8 @@ addEventListener("keydown", (e) => {
   if (e.code === "Escape" && !ui.places.hidden) return openPlaces(false, true);
   if (!e.repeat && !e.ctrlKey) {
     if (e.code === "KeyO") toggleFree();
+    if (e.code === "KeyV") toggleView();
+    if (e.code === "KeyC") document.exitPointerLock?.(); // 場景檢測的面板要用滑鼠按
     if (e.code === "KeyH") showUi(document.body.classList.contains("bare"));
     if (e.code === "KeyE" && !free.on) act?.run();
   }
@@ -244,21 +272,21 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
-// 按著 Ctrl 下降時再按 W，瀏覽器會關掉分頁，網頁擋不住，只能先問一聲
+// 按著 Ctrl 下降時再按 W，瀏覽器會關掉分頁。全螢幕時可以擋住，其他時候只能先問一聲
 addEventListener("beforeunload", (e) => { if (pressed("ControlLeft", "ControlRight")) e.preventDefault(); });
 
 const touches = new Map();
 let pinch = 0, dragged = 0;
 canvas.addEventListener("pointerdown", (e) => {
   touches.set(e.pointerId, [e.clientX, e.clientY]);
-  canvas.setPointerCapture(e.pointerId);
+  if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId); // 滑鼠鎖住時不能再抓
   dragged = 0;
   pinch = 0;
   openPlaces(false);
 });
 canvas.addEventListener("pointermove", (e) => {
   const last = touches.get(e.pointerId);
-  if (!last) return;
+  if (!last || document.pointerLockElement) return;
   const dx = e.clientX - last[0], dy = e.clientY - last[1];
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   waking = false;
@@ -276,11 +304,26 @@ canvas.addEventListener("pointermove", (e) => {
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (e) => {
   touches.delete(e.pointerId);
   pinch = 0;
-  if (type === "pointerup" && dragged < 8 && document.body.classList.contains("bare")) showUi(true); // 點一下叫回介面
+  if (type !== "pointerup" || dragged >= 8) return;
+  if (document.body.classList.contains("bare")) showUi(true); // 點一下叫回介面
+  else if (e.pointerType === "mouse" && !document.pointerLockElement) {
+    canvas.requestPointerLock()?.catch?.(() => {}); // 剛按過 Esc 時瀏覽器會拒絕，再點一次就好
+  }
+});
+// 點過畫面後，移動滑鼠就會轉動視角，不用按著。按 Esc 放開滑鼠。和舊版一樣
+let justLocked = false;
+document.addEventListener("pointerlockchange", () => (justLocked = true));
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  if (justLocked) return void (justLocked = false); // 鎖住滑鼠時的第一下可能是游標歸位，不是真的移動
+  if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // 瀏覽器偶爾會送出很大的跳動
+  waking = false;
+  look.yaw -= e.movementX * 0.0025;
+  look.pitch = clamp(look.pitch - e.movementY * 0.0025, -1.45, 1.45);
 });
 function zoom(times) {
   if (free.on) free.speed = clamp(free.speed / times, 4, 160);
-  else look.far = clamp(look.far * times, 3, 34);
+  else if (!firstPerson) look.far = clamp(look.far * times, 3, 34);
 }
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
@@ -289,7 +332,7 @@ canvas.addEventListener("wheel", (e) => {
 
 /* ---------- 介面 ---------- */
 
-const ui = Object.fromEntries(["go", "places", "free", "hide", "act", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(["go", "places", "person", "free", "full", "hide", "act", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
 for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
 
 function openPlaces(open, focus) {
@@ -309,19 +352,58 @@ function showUi(visible) {
 }
 ui.hide.addEventListener("click", () => showUi(false));
 
+// 自由鏡頭和 Minecraft 的觀察者一樣：從旅人的眼睛開始飛，離開時旅人直接落到鏡頭正下方
 function toggleFree() {
+  setFree(!free.on);
+  if (free.on) return say(weak ? "拖曳看四周，按住按鈕飛行" : "WASD 飛行，Space、Ctrl 上升下降，滾輪調整速度，按 O 降落", 0, 6000);
+  say("");
+  player.landBelow(camera.position, grounds(), look.yaw);
+  const { place } = player, gap = place === home ? 0 : place.s - s;
+  if (Math.abs(gap) > 90) { // 飛得很遠：漂浮物先跟到附近，再自己漂過來
+    s = place.s - Math.sign(gap) * 60;
+    docked = null;
+    setHome();
+  }
+  if (Math.abs(gap) > 20) say("漂浮物會自己漂過來等你。", 0, 5000);
+}
+function setFree(on) {
   waking = false;
   keys.clear();
-  free.on = !free.on;
-  free.at.copy(camera.position);
+  free.on = on;
+  free.at.copy(player.world).y += EYES;
   free.velocity.set(0, 0, 0);
-  ui.free.textContent = free.on ? "回到旅人" : "自由鏡頭";
-  ui.up.hidden = ui.down.hidden = !free.on;
-  ui.hop.hidden = free.on;
-  if (free.on) say(weak ? "拖曳看四周，按住按鈕飛行" : "拖曳看四周，WASD 飛行，Space、Ctrl 上升下降，滾輪調整速度", 0, 6000);
-  else say("");
+  ui.free.textContent = on ? "在這裡降落" : "自由鏡頭";
+  ui.person.hidden = on;
+  ui.up.hidden = ui.down.hidden = !on;
+  ui.hop.hidden = on;
 }
 ui.free.addEventListener("click", toggleFree);
+
+let firstPerson = false;
+function toggleView() {
+  if (free.on) return; // 自由鏡頭本來就是第一人稱
+  firstPerson = !firstPerson;
+  ui.person.textContent = firstPerson ? "第三人稱" : "第一人稱";
+}
+ui.person.addEventListener("click", toggleView);
+
+// 全螢幕時請瀏覽器把移動用的按鍵都交給遊戲，Ctrl+W 才不會關掉分頁。只有 Chrome、Edge 這類瀏覽器做得到
+ui.full.hidden = weak || !navigator.keyboard?.lock || !document.fullscreenEnabled;
+ui.full.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) return await document.exitFullscreen();
+    await document.documentElement.requestFullscreen();
+    await navigator.keyboard.lock(MOVES);
+  } catch (e) {
+    console.warn(e);
+    say(document.fullscreenElement ? "無法鎖住按鍵，Ctrl+W 仍會關掉分頁" : "無法進入全螢幕", 0, 5000);
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const on = Boolean(document.fullscreenElement);
+  ui.full.textContent = on ? "離開全螢幕" : "全螢幕";
+  if (!on) navigator.keyboard?.unlock?.();
+});
 
 // 前往：畫面先暗下來，做好那裡的東西再亮起來
 let going = false;
@@ -333,7 +415,7 @@ async function travel(kind) {
   veil.classList.add("quick");
   veil.style.opacity = 1;
   await new Promise((done) => setTimeout(done, calm ? 0 : 450));
-  if (free.on) toggleFree();
+  if (free.on) setFree(false);
   hologram.close();
   waking = false;
   docked = null;
@@ -404,12 +486,15 @@ function touchRune({ on, kind }) {
   } else hologram.show(kind, on.group, on.rune.clone().add(here.set(0, 5.1, 0)), on.rune.clone().add(here.set(0, 2.2, 0)));
   say("");
 }
+// 旁邊有沒有可以飄過去的遺跡
+const ruinNear = () => [...things.values()].find((t) => t.kind === "ruin" && t.s - s < 155 && s - t.s < 70)?.ground;
 const ACTS = {
   lost: { text: "回到漂浮物", run: () => { player.goBack(); say(""); } },
   close: { text: "關閉影像", run: () => hologram.close() },
+  visit: { text: "飄到遺跡", run: () => { const ground = ruinNear(); if (ground) player.flyTo(ground, ground.entry); } },
   rune: { text: "觸碰符文", run: () => { const rune = runeHere(); if (rune) touchRune(rune); } },
 };
-let wasLost = false;
+let wasLost = false, lastY = 0;
 function choose() {
   const rune = runeHere();
   let next = null;
@@ -418,16 +503,18 @@ function choose() {
   else if (rune && hologram.open) next = ACTS.close;
   else if (rune) next = ACTS.rune;
   else if (player.place !== home) next = ACTS.lost;
+  else if (player.grounded && ruinNear()) next = ACTS.visit;
   if (next !== act) {
     act = next;
     ui.act.hidden = !act;
     if (act) ui.act.firstChild.textContent = act.text;
   }
-  if (player.lost && !wasLost) {
-    say("你離開了漂浮物，正慢慢往下掉。", 0, 6000);
-    plane.uniforms.uPierce.value.set(player.world.x, player.world.z, 0, 1);
-  }
+  if (free.on) return;
+  if (player.lost && !wasLost) say("腳下什麼都沒有，正慢慢往下掉。", 0, 6000);
   wasLost = player.lost;
+  const { x, y, z } = player.world;
+  if (player.lost && y < -1.5 && lastY >= -1.5) plane.uniforms.uPierce.value.set(x, z, 0, 1); // 穿過行動平面
+  lastY = y;
 }
 
 /* ---------- 每一格畫面 ---------- */
@@ -447,19 +534,24 @@ function moveCamera(dt) {
     if (look.pitch < REST + 0.01) waking = false;
   }
   camera.rotation.set(look.pitch, look.yaw, 0);
-  if (free.on) {
-    steer().applyEuler(camera.rotation);
-    move.y += pressed("Space") - pressed("ControlLeft", "ControlRight");
-    if (move.lengthSq() > 0) move.setLength(free.speed);
+  player.group.visible = !free.on && !firstPerson;
+  if (free.on) { // 前後左右只在水平方向，高度由上升、下降控制
+    steer().applyAxisAngle(aim.set(0, 1, 0), look.yaw).multiplyScalar(free.speed);
+    move.y = (pressed("Space") - pressed("ControlLeft", "ControlRight")) * free.speed;
     free.velocity.lerp(move, ease(6, dt));
     camera.position.copy(free.at.addScaledVector(free.velocity, dt));
     return;
   }
   const up = player.lost || player.back ? 0 : smoothstep(look.pitch, 0.08, 0.5); // 抬頭看天空時，鏡頭升到頭頂上，旅人才不會擋住赤日
-  aim.copy(player.world).y += player.place === home && upstairs(player.at) ? 1.05 : 1.5 + 1.5 * up;
+  aim.copy(player.world).y += firstPerson ? EYES : player.place === home && upstairs(player.at) ? 1.05 : 1.5 + 1.5 * up;
   if (target.lengthSq() === 0 || target.distanceToSquared(aim) > 400) target.copy(aim);
   const drop = target.y;
   target.copy(aim).y = drop + (aim.y - drop) * ease(12, dt); // 走樓梯和跳躍時鏡頭不要跟著抖
+  if (firstPerson) {
+    reach = 0; // 切回第三人稱時從眼睛往後拉
+    camera.position.copy(target);
+    return;
+  }
   forward.set(0, 0, -1).applyEuler(camera.rotation);
   let far = look.far;
   if (forward.y > 0.02 && !player.lost && !player.back) far = Math.min(far, (1.2 + 0.3 * up) / forward.y); // 抬頭看時，鏡頭不要鑽到甲板下面
@@ -509,16 +601,19 @@ function resize() {
 }
 addEventListener("resize", resize);
 
-let near = 0;
+let near = 0, shaded = home; // shaded：旅人站的地方才算影子
 function advance(dt) {
   clock += dt;
   setTime(clock);
   drift(dt);
-  const places = [home, ...islands().filter((t) => Math.abs(t.s - s) < 140)];
   for (const thing of things.values()) thing.update(clock);
   steer().applyAxisAngle(aim.set(0, 1, 0), look.yaw);
-  if (free.on) move.set(0, 0, 0);
-  player.update(dt, clock, move, jump && !free.on, places, calm);
+  if (!free.on) player.update(dt, clock, move, jump, grounds(), calm);
+  if (player.place !== shaded) {
+    shaded.shade?.(false);
+    shaded = player.place;
+    shaded.shade?.(true);
+  }
   jump = false;
   near = player.place === home && !player.back ? smoothstep(4.6 - Math.hypot(player.at.x - TREE.x, player.at.z - TREE.z), 0, 1.4) : 0;
   home.update(clock, dt, near, hologram.kind === "voice" ? hologram.shown : 0);
@@ -554,7 +649,7 @@ const SIGHTS = { // 名稱、提早幾公尺注意到（和 NOTES 相同）、�
 const BOW = new THREE.Vector3(3.1, DECK, -4.6), STERN = new THREE.Vector3(1.4, DECK, 8);
 const sight = () => [...things.values()].filter((t) => SIGHTS[t.kind]).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
 globalThis.checkScene = {
-  renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上的路請自己走一遍",
+  renderer, scene, camera, why: "地標在路線旁邊，會漂過去，不是從岸邊走上去。島上和遺跡上的路請自己走一遍",
   get part() { return SIGHTS[sight()?.kind]?.[0]; },
   get skip() { return [sky.group, plane.mesh, dust, player.group, hologram.group, ...[...things.values()].filter((t) => t.kind === "river").map((t) => t.group)]; },
   draw: (from) => paint(from, from === camera && !free.on ? player.world : from.position, 0),
@@ -590,7 +685,7 @@ globalThis.checkScene = {
 resize();
 setHome();
 player.update(0, 0, move, false, [home], calm);
-await gothicRuinReady;
+await ruinReady;
 for (let step = 0; step < 400 && buildStep(s); step++);
 await renderer.compileAsync(scene, camera);
 draw(0);
@@ -610,7 +705,7 @@ dispatchEvent(new Event("checkscene"));
 veil.style.opacity = 0;
 message.style.opacity = 0;
 say("你在一片星海中醒來。", 1500, 6500);
-sayTimers.push(setTimeout(() => say(weak ? "拖曳看四周，按住「前進」走動" : "拖曳看四周，WASD 走動，Space 跳", 0, 7000), 8000));
+sayTimers.push(setTimeout(() => say(weak ? "拖曳看四周，按住「前進」走動" : "點一下畫面，用滑鼠看四周。WASD 走動，Space 跳，V 切換第一人稱", 0, 7000), 8000));
 
 // 測試用：在主控台查看或快轉
-window.drift2 = { get state() { return { s, clock, place: player.place === home ? "home" : player.place.key, at: player.at.toArray(), world: player.world.toArray(), grounded: player.grounded, docked: docked?.key, things: [...things.keys()], quality: { ...quality }, info: { ...renderer.info.render } }; }, look, player, home, camera, renderer, travel, skip: (seconds) => { for (let i = 0; i < seconds * 30; i++) { advance(1 / 30); buildStep(s); } clean(s); draw(1 / 30); } };
+window.drift2 = { get state() { return { s, clock, place: player.place === home ? "home" : player.place.key, at: player.at.toArray(), world: player.world.toArray(), grounded: player.grounded, docked: docked?.key, things: [...things.keys()], quality: { ...quality }, info: { ...renderer.info.render } }; }, look, player, home, camera, renderer, travel, things, grounds, keys, free, skip: (seconds) => { for (let i = 0; i < seconds * 30; i++) { advance(1 / 30); buildStep(s); } clean(s); draw(1 / 30); } };

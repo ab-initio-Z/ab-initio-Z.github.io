@@ -4,6 +4,7 @@ import { Build, TAU, randomFrom, roughen } from "../drift/models/kit.js";
 import { gothicRuin, gothicRuinReady } from "../drift/models/gothic-ruin.js";
 import { DRY, GLOW, dry } from "./dry.js";
 import { glyph } from "./home.js";
+import { bake, solidGround } from "./ground.js";
 
 /* ---------- 斷掉的巨環：直徑約 260 公尺，漂浮物從中間穿過 ---------- */
 
@@ -71,7 +72,10 @@ export function* ring({ seed }) {
     if (i % 5 === 4) yield;
   }
   yield;
-  turning.add(dry(still.group()));
+  const whole = dry(still.group());
+  turning.add(whole);
+  yield;
+  const bvh = bake(whole.children.map((mesh) => { mesh.updateMatrix(); return { geometry: mesh.geometry, matrix: mesh.matrix }; }));
   yield;
   const gears = [[2.4, 8, 6], [2.75, 5, -7.5], [4.4, 9, 7]].map(([a, r, z], i) => {
     const g = gear(r, random);
@@ -83,9 +87,11 @@ export function* ring({ seed }) {
   turning.position.y = 24;
   group.add(turning);
   for (const mesh of [...turning.children]) mesh.traverse((o) => { o.castShadow = o.receiveShadow = false; }); // 離得遠，不算影子
+  const ground = solidGround(bvh, turning, 0.55); // 散開的那幾段和齒輪會動，不能站
   return {
-    group, walls: [],
+    group, walls: [], ground,
     update(t) {
+      ground.follow();
       for (const { part, y, z, x, phase } of loose) {
         part.position.y = y + Math.sin(t * 0.11 + phase) * 2.4;
         part.rotation.z = z + Math.sin(t * 0.07 + phase) * 0.05;
@@ -105,7 +111,15 @@ const painted = new Map([[DRY, DRY.clone()]]);
   m.onBeforeCompile = DRY.onBeforeCompile;
   m.customProgramCacheKey = DRY.customProgramCacheKey;
 }
-export { gothicRuinReady };
+const RUIN = 1.75; // 比舊版放大幾倍
+let ruinShape = null;
+// 換算要零點幾秒，在開場時先做好，漂流途中才不會頓一下
+export const ruinReady = gothicRuinReady.then((ok) => {
+  if (!ok) return false;
+  const big = new THREE.Matrix4().makeScale(RUIN, RUIN, RUIN);
+  ruinShape = bake(gothicRuin().solids.parts().map(({ geometry, matrix }) => ({ geometry, matrix: matrix.clone().premultiply(big) })));
+  return true;
+});
 export function* ruin({ seed, order }) {
   const random = randomFrom(seed), made = gothicRuin(), group = new THREE.Group(), side = order % 2 ? 1 : -1;
   yield;
@@ -114,15 +128,20 @@ export function* ruin({ seed, order }) {
     o.castShadow = o.receiveShadow = false;
     if (o.isMesh) o.userData.keep = true; // 每次共用同一份模型，不要釋放
   });
-  made.group.scale.setScalar(1.75);
+  made.group.scale.setScalar(RUIN);
   made.group.position.set(side * 158, -26, 0);
   made.group.rotation.set(0.05, side * -0.95 + (random() - 0.5) * 0.2, side * 0.07); // 正面朝著漂過來的方向
   group.add(made.group);
+  const ground = solidGround(ruinShape, made.group, 1); // 階梯跟著放大了，一階約 0.9 公尺
+  ground.entry = new THREE.Vector3(1.6, 0, 32).multiplyScalar(RUIN); // 從漂浮物飄過來時落在哪裡：階梯前面
+  ground.entry.y = ground.groundAt(ground.entry.x, ground.entry.z, 6 * RUIN);
+  ground.shade = (on) => made.group.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = on; }); // 有人上去時才算影子
   return {
-    group, walls: [],
+    group, walls: [], ground,
     update(t) {
       made.update(t);
       made.group.position.y = -26 + Math.sin(t * 0.08) * 1.5;
+      ground.follow();
     },
   };
 }
