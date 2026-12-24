@@ -1,0 +1,11 @@
+/* 版面沿用 props/props.css，這裡只有島嶼預覽多的東西 */
+#tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#tags span { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 6px; background: #131c36; color: #eef2ff; border: 1px solid #ffc35c; font-size: 0.875rem; white-space: nowrap; }
+#panel { z-index: 1; grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+#panel select { width: 100%; }
+#views button[aria-pressed="true"] { border-color: #ffc35c; box-shadow: inset 0 0 0 1px #ffc35c; }
+#views button:disabled, .row button:disabled { opacity: 0.5; cursor: default; }
+#walks { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+#walks b { display: block; }
+#walks span { color: #c3cdea; font-variant-numeric: tabular-nums; }
+#walks .no span { color: #ffb3a7; }
