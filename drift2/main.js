@@ -580,7 +580,7 @@ function whereNext() {
   const what = goalOf(game.state, !!docked, docked?.order ?? null)?.[0], aboard = player.place === home;
   const at = (place, { x, y, z }, up, name) => { place.group.localToWorld(goalAt.set(x, y + up, z)); return name; };
   if (what === "amber" || what === "finale") return at(home, TREE, 1.9, aboard ? "樹" : "漂浮物");
-  if (what === "hook" || (what === "build" && !game.canLay())) {
+  if (what === "hook" || (what === "build" && !game.canPlace("plate"))) {
     if (!aboard || prey || !lead) return null;
     lead.node.getWorldPosition(goalAt);
     return "碎片";

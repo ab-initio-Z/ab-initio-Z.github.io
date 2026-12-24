@@ -283,7 +283,7 @@ export const GOALS = [
 export function goalOf(state, docked = false, order = null) {
   // 靠岸時先帶玩家上島：島邊勾不到碎片，還沒勾過也先去換樹苗
   const goal = GOALS.find(([what]) => !state.done[what] && !(docked && !state.done.trade && (what === "hook" || what === "build"))) ?? null, record = docked ? recordAt(state, order) : -1, unread = record >= 0 && !state.read.includes(record);
-  if (unread && (!goal || goal[0] === "plant")) return ["read", "找到島上的石碑，觸碰符文"];
+  if (unread && state.done.trade) return ["read", "找到島上的石碑，觸碰符文"];
   if (state.read.length >= RECORDS.length && !state.done.finale) return ["finale", "符文都找齊了，回到樹旁觸碰符文"];
   if (goal?.[0] === "build" && (state.bag.stone ?? 0) >= RECIPES.plate.needs.stone) return ["build", "按「建造」，在船頭鋪一格地基"];
   if (goal?.[0] === "plant" && state.bag.sapling) return ["plant", "回到船頭按「建造」，把樹苗種在地基上"];

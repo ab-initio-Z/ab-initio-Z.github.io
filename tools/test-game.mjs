@@ -384,11 +384,13 @@ test("漏讀的石碑，第十座以後的島補得回來，一座只補一段",
   assert.equal(again.ready, true);
   assert.equal(again.read(RECORDS.length + 4), null, "都讀過了就沒有紀錄");
 });
-test("引導：還沒勾過碎片就靠岸，先帶去煉金台，離開後再回來勾", () => {
+test("引導：還沒勾過碎片就靠岸，先帶去煉金台和石碑，再回來勾", () => {
   const g = createGame();
   g.state.done.amber = true;
   assert.equal(goalOf(g.state)[0], "hook");
   assert.equal(goalOf(g.state, true, 0)[0], "trade");
   g.state.done.trade = true;
+  assert.equal(goalOf(g.state, true, 0)[0], "read", "人還在島上，先讀石碑，不要叫玩家來回跑");
+  g.read(0);
   assert.equal(goalOf(g.state, true, 0)[0], "hook");
 });
