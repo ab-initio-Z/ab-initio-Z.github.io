@@ -44,10 +44,7 @@ const THINGS = {
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
-  ...Object.fromEntries([["planet", "裂開的星球"], ["shaft", "往下的井"], ["core", "樹的結構圖"]].map(([kind, text]) => [kind, {
-    name: `影像：${text}`, make: () => holoScene(kind), space: true, act: ["從頭播放", (thing) => thing.again()],
-    ...(kind === "core" && { amount: ["亮幾個（十分之幾）", 0.3, (thing, k) => thing.lit(Math.round(k * 10))] }),
-  }])),
+  planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
 };
 
@@ -133,11 +130,10 @@ function mistScene() {
 const dot = { value: 1 };
 function holoScene(kind) {
   const holo = createHologram(dot), group = new THREE.Group(), at = new THREE.Vector3(0, 2.4, 0), root = new THREE.Vector3(0, 0.05, 0);
-  let last = 0, count = 3;
-  const again = () => holo.show(kind, group, at, root, kind === "core" ? count : undefined);
+  let last = 0;
+  const again = () => holo.show(kind, group, at, root);
   return {
     group, again,
-    lit(n) { if (n !== count || !holo.open) { count = n; again(); } },
     update(t) {
       if (!holo.kind) { holo.update(t, 0); again(); }
       holo.update(t, Math.min(t - last, 0.1));

@@ -3,13 +3,13 @@ import { Build, TAU, randomFrom, roughen } from "../../drift/models/kit.js";
 import { rod } from "../../drift/models/alive.js";
 import { BRASS, BRASS_LIGHT, IRON, IRON_LIGHT, STONE, STONE_LIGHT, metal, done } from "./common.js";
 
-// 圍欄：石柱和兩道鐵鍊，圍在一格地基的邊上，中間可以走
-// sides：哪幾邊要圍，front 是 -z（船頭那邊）、back 是 +z、left 是 -x、right 是 +x。走道那一邊不要放
+// 圍欄：石柱和兩道鐵鍊，圍在一格地基的邊上，中間可以走。平常只圍 -z 那一邊，要換邊就轉 group
+// sides：也可以一次圍好幾邊，front 是 -z、back 是 +z、left 是 -x、right 是 +x
 // 回傳的 walls 是擋人的線段 { x0, z0, x1, z1, r }，座標以這一格的中心為準
-const EDGE = 0.86; // 離格子中心多遠，格子寬 2 公尺
+const EDGE = 0.92; // 離格子中心多遠。格子寬 2 公尺，相鄰兩格的柱子會靠在一起，看起來是連著的
 const SIDES = { front: [[-1, -1], [1, -1]], back: [[-1, 1], [1, 1]], left: [[-1, -1], [-1, 1]], right: [[1, -1], [1, 1]] };
 
-export function fence(random = randomFrom(1), sides = ["front", "left", "right"]) {
+export function fence(random = randomFrom(1), sides = ["front"]) {
   const b = new Build(), iron = metal(IRON_LIGHT), posts = new Set(), walls = [];
   for (const side of sides) {
     const ends = SIDES[side].map(([x, z]) => [x * EDGE, z * EDGE]), [[x0, z0], [x1, z1]] = ends;
