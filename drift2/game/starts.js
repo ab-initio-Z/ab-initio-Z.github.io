@@ -1,6 +1,7 @@
 // 從這裡開始玩：幾個現成的進度，不用每次從頭玩。調整頁（tune/）會列出來，遊戲網址用 ?from= 指定
 // 要多加一個，在 STARTS 加一筆
 import { PLAN, ROUTE } from "./plan.js";
+import { RAIN } from "./rain.js";
 import { GOALS, SIDES, createGame, nextTo } from "./rules.js";
 import { RECORDS } from "./story.js";
 
@@ -53,6 +54,15 @@ export const STARTS = [
     all(g);
     for (const n of [0, 1]) g.read(n);
     g.state.s = islandAt(1) + 260;
+  } },
+  { id: "rain", name: "光雨開始前", note: "約 15 秒後下雨。三塊農地都還沒澆水", set(g) {
+    cozy(g);
+    for (const crop of g.state.crops) crop.wait = null;
+    Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
+    all(g);
+    for (const n of [0, 1]) g.read(n);
+    g.state.amber.ripe = 0;
+    g.state.s = RAIN.from - 68;
   } },
   { id: "last", name: "只差一個符文", note: "第十座島靠岸前，讀完石碑就能看到結束的演出", set(g) {
     cozy(g);

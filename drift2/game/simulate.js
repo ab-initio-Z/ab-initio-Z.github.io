@@ -1,11 +1,13 @@
 // 用真正的規則，快速算出一位玩家會在幾分幾秒做到什麼。給調整頁（tune/）和測試用，不碰畫面
 import { ITEMS, RECIPES, SPECIAL, UNITS } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
+import { RAIN, weatherAt } from "./rain.js";
 import { RULES, createGame } from "./rules.js";
 
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
 const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城" };
+const WEATHER = { rain: "下起光雨", clear: "雨停，放晴" };
 export const REPEAT = ["hook", "feed", "amber", "water", "harvest", "eat"];
 const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
 
@@ -14,13 +16,14 @@ export function simulate(seconds, habits = HABITS) {
   const tell = (t, kind, text) => events.push({ t, kind, text });
   const stops = [];
   for (let loop = 0; loop * ROUTE.loop < seconds * ROUTE.speed + ROUTE.loop; loop++) PLAN.forEach(({ kind, at, first }, n) => stops.push({ kind, s: loop * ROUTE.loop + (!loop && first ? first : at), key: `${loop}:${n}` }));
+  for (let s = RAIN.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "rain", s }, { kind: "clear", s: s + RAIN.to - RAIN.from });
   stops.sort((a, b) => a.s - b.s);
   let next = 0, isles = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
   const act = (t, kind, takes, text) => { free = t + takes; tell(t, kind, text); };
 
   for (let i = 0; i * STEP <= seconds; i++) {
     const t = i * STEP;
-    game.tick(STEP, true);
+    game.tick(STEP, true, weatherAt(state.s).rain);
     game.flush();
     if (i % Math.round(EVERY / STEP) === 0) samples.push({ t, amber: game.count("amber"), stone: game.count("stone"), ice: game.count("ice"), radius: game.airRadius });
 
@@ -30,6 +33,7 @@ export function simulate(seconds, habits = HABITS) {
       state.s += STEP * (gap < SLOW_FROM ? Math.max(0.16, Math.sqrt(Math.max(gap, 0) / SLOW_FROM) * ROUTE.speed) : ROUTE.speed);
       while (stops[next] && stops[next].s <= state.s + 0.05) {
         const stop = stops[next++];
+        if (WEATHER[stop.kind]) { tell(t, stop.kind, WEATHER[stop.kind]); continue; }
         if (stop.kind !== "island") { tell(t, "sight", SIGHTS[stop.kind]); continue; }
         docked = stop.key;
         isles++;

@@ -20,8 +20,12 @@ const PLAYER = [ // 假設的玩家：只影響模擬，不會存進遊戲
   { id: "visit", group: "假設的玩家", name: "在一座島上待多久", unit: "秒", min: 20, max: 300, step: 10, start: HABITS.visit },
 ];
 const SAVE = "tune-values", ALL = [...KNOBS, ...PLAYER];
+const BEFORE = { air: [90, 45], airPerSaplingTime: [20, 15], cropTime: [150] }; // 遊戲以前的數值。以前連沒改過的也記，這些不能當成使用者改的
 let values = {};
-try { values = JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { /* 第一次用，或瀏覽器不讓網頁記東西 */ }
+try {
+  const kept = JSON.parse(localStorage.getItem(SAVE)) ?? {};
+  values = kept.changed ?? Object.fromEntries(Object.entries(kept).filter(([id, v]) => !BEFORE[id]?.includes(v)));
+} catch { /* 第一次用，或瀏覽器不讓網頁記東西 */ }
 values = Object.fromEntries(ALL.map((k) => [k.id, typeof values[k.id] === "number" ? Math.min(k.max, Math.max(k.min, values[k.id])) : k.start]));
 
 const rows = new Map();
@@ -70,7 +74,8 @@ function check() {
 
 /* ---------- 圖：時間表一條，下面是琥珀和石塊的數量，共用同一條時間軸 ---------- */
 
-const LANES = [["dock", "在島上"], ["sight", "路過的景色"], ["build", "鋪地基"], ["trade", "換東西"], ["plant", "種樹"]];
+const ENDS = { dock: "leave", rain: "clear" }; // 這幾種有長度，畫成一段
+const LANES = [["dock", "在島上"], ["sight", "路過的景色"], ["rain", "光雨"], ["build", "鋪地基"], ["trade", "換東西"], ["plant", "種樹"]];
 const LEFT = 104, RIGHT = 16, LANE = 30, TALL = 96, GAP = 44;
 let wide = 0, cross = null, at = null;
 const x = (t) => LEFT + (t / seconds) * (wide - LEFT - RIGHT);
@@ -100,8 +105,8 @@ function paint() {
     label.textContent = name;
     svg.append(label);
     const shown = now.events.filter((e) => e.kind === kind);
-    if (kind === "dock") for (const e of shown) {
-      const end = now.events.find((o) => o.kind === "leave" && o.t >= e.t)?.t ?? seconds;
+    if (ENDS[kind]) for (const e of shown) {
+      const end = now.events.find((o) => o.kind === ENDS[kind] && o.t >= e.t)?.t ?? seconds;
       svg.append(draw("rect", { x: x(e.t), y: y - 8, width: Math.max(x(end) - x(e.t), 4), height: 16, rx: 4, fill: "var(--accent)" }));
     } else for (const e of shown) svg.append(draw("circle", { cx: x(e.t), cy: y, r: 5, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2 }));
   });
@@ -185,7 +190,8 @@ function refresh() {
   $("starts").replaceChildren(...STARTS.map(({ id, name, note }) => make("li", {}, make("a", { href: `../drift2/?tune=${pack(values)}&from=${id}`, textContent: name }), make("small", { textContent: note }))));
   $("copy").disabled = !done.length;
   $("said").textContent = "";
-  try { localStorage.setItem(SAVE, JSON.stringify(values)); } catch { /* 記不了就算了 */ }
+  // 只記改過的，遊戲的數值變了才會跟著變
+  try { localStorage.setItem(SAVE, JSON.stringify({ changed: Object.fromEntries(ALL.filter((k) => values[k.id] !== k.start).map((k) => [k.id, values[k.id]])) })); } catch { /* 記不了就算了 */ }
 }
 $("minutes").addEventListener("change", refresh);
 $("all").addEventListener("change", list);

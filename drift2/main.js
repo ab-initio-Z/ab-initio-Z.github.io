@@ -22,6 +22,7 @@ import { createMist } from "./mist.js";
 import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
+import { weatherAt } from "./game/rain.js";
 import { RULES, createGame, goalOf } from "./game/rules.js";
 import { ROUTE, SLOW_FROM, STAY } from "./game/plan.js";
 import { apply, unpack } from "./game/knobs.js";
@@ -404,7 +405,7 @@ function openMenu(open, focus) {
 }
 ui.menu.addEventListener("click", () => openMenu(!ui.bar.classList.contains("open")));
 for (const id of ["person", "free", "hide"]) ui[id].addEventListener("click", () => openMenu(false));
-const narrow = matchMedia("(max-width: 660px)");
+const narrow = matchMedia("(max-width: 660px), (max-height: 480px)");
 function arrange() { // 真的搬動，用鍵盤切換的順序才會和看到的一樣
   openMenu(false);
   if (narrow.matches) ui.menu.after(ui.book, ui.quiet);
@@ -706,13 +707,14 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
 }
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
-  const away = outside(), got = [];
+  const away = outside(), got = [], sky = weatherAt(s);
   let found = null;
-  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on)) {
+  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on, sky.rain)) {
     dirty = true;
     if (type === "got") got.push(`${ITEMS[item].name} ×${n}`);
     if (type === "found") found = name;
     if (type === "airLow") say("氧氣快用完了，往樹的光走回去。", 0, 6000);
+    if (type === "rained") say("光雨幫作物澆了水。", 0, 4500);
     if (type === "grown" && player.place === home) say("作物長好了，可以收成。", 0, 4500);
     if (type === "mealOver") say("果實的效果過了，腳步恢復平常的速度。", 0, 4000);
     if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
@@ -732,7 +734,7 @@ function live(dt) {
   for (const thing of things.values()) if (thing.props?.chest) thing.props.chest.open(thing.lid += ((game.state.opened[thing.key] ? 1 : 0) - thing.lid) * ease(3, dt));
   const danger = away && !free.on ? 1 - game.state.air / game.airMost : 0;
   mist.update(dt, { home: home.group.position, yaw: pose.yaw, radius: game.airRadius, player: player.world, danger, floor: player.place.top ? floorHere : null });
-  sound.mood({ danger, dark: darknessAt(s) });
+  sound.mood({ danger, dark: darknessAt(s), rain: sky.rain });
   holdGun();
   hook.update(dt);
   hud.update(away && !free.on && !game.state.done.finale, !!docked, docked?.order ?? null);

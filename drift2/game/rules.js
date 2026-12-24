@@ -20,6 +20,8 @@ export const RULES = {
   fruits: 1,        // 一次收成幾個果實
   mealTime: 60,     // 吃一個果實，走路變快多久。在氧氣範圍裡不會用掉
   mealPace: 1.25,   // 吃了以後，走路是平常的幾倍快
+  rainAmber: 2,     // 下光雨時，琥珀長得是平常的幾倍快
+  rainWets: 0.5,    // 光雨下到幾成時，作物會自己澆到水
 };
 // 格子寫成 "欄,列"，一欄差 2、一列差 1。圍欄寫成 "欄,列/邊"
 export const SIDES = { l: [-2, 0], r: [2, 0], f: [0, 1], b: [0, -1] };
@@ -87,10 +89,15 @@ export function createGame(saved) {
     get airMost() { return longest(state); },
     get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling + state.read.length * RULES.airPerRune; },
 
-    // 每一格呼叫一次。breathing：在不在氧氣範圍裡。回傳這段時間發生的事
-    tick(dt, breathing) {
+    // 每一格呼叫一次。breathing：在不在氧氣範圍裡；rain：光雨多大，0 到 1。回傳這段時間發生的事
+    tick(dt, breathing, rain = 0) {
       const { amber } = state;
-      for (let left = dt; amber.ripe < RULES.amberMost && left > 0;) {
+      if (rain >= RULES.rainWets) {
+        const dry = state.crops.filter((crop) => crop.wait === null);
+        for (const crop of dry) crop.wait = RULES.cropTime;
+        if (dry.length) tell("rained", { n: dry.length });
+      }
+      for (let left = dt * (1 + (RULES.rainAmber - 1) * rain); amber.ripe < RULES.amberMost && left > 0;) {
         const step = Math.min(left, amber.wait);
         amber.wait -= step;
         left -= step;

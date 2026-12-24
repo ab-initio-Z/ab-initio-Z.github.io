@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ITEMS, SPECIAL, TRADES } from "../drift2/game/items.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
+import { PLAN, ROUTE } from "../drift2/game/plan.js";
+import { RAIN, weatherAt } from "../drift2/game/rain.js";
 import { RECORDS } from "../drift2/game/story.js";
 import { STARTS, startAt } from "../drift2/game/starts.js";
 
@@ -393,4 +395,29 @@ test("引導：還沒勾過碎片就靠岸，先帶去煉金台和石碑，再�
   assert.equal(goalOf(g.state, true, 0)[0], "read", "人還在島上，先讀石碑，不要叫玩家來回跑");
   g.read(0);
   assert.equal(goalOf(g.state, true, 0)[0], "hook");
+});
+test("光雨：每一輪下一次，停了才放晴，不會和島重疊", () => {
+  assert.deepEqual(weatherAt(0), { rain: 0, clear: 0 });
+  assert.equal(weatherAt(RAIN.full).rain, 1);
+  assert.equal(weatherAt(RAIN.to).rain, 0);
+  assert.equal(weatherAt(RAIN.to).clear, 1);
+  assert.deepEqual(weatherAt(RAIN.full + 3 * ROUTE.loop), weatherAt(RAIN.full), "每一輪都一樣");
+  for (let s = 0; s < ROUTE.loop; s++) for (const v of Object.values(weatherAt(s))) assert.ok(v >= 0 && v <= 1);
+  for (const { kind, at, first } of PLAN) if (kind === "island") for (const s of [at, first ?? at]) assert.ok(s < RAIN.from - 60 || s > RAIN.end + 60);
+});
+test("光雨：作物自己澆到水，琥珀長快一倍，沒有壞處", () => {
+  const g = createGame();
+  g.state.crops.push({ cell: "-1,0", wait: null }, { cell: "1,0", wait: 0 }, { cell: "1,1", wait: 50 });
+  g.state.bag.ice = 2;
+  assert.deepEqual(types(g.tick(0.1, true, 0.2)), [], "剛開始飄的時候還不算");
+  const wait = g.state.amber.wait;
+  const events = g.tick(1, true, 1);
+  assert.deepEqual(events, [{ type: "rained", n: 1 }]);
+  assert.ok(Math.abs(wait - g.state.amber.wait - RULES.rainAmber) < 1e-6);
+  assert.equal(g.state.crops[0].wait, RULES.cropTime - 1, "開始長");
+  assert.equal(g.state.crops[1].wait, 0, "可以收成的不變");
+  assert.ok(Math.abs(g.state.crops[2].wait - 48.9) < 1e-6, "長到一半的照常長");
+  assert.equal(g.state.bag.ice, 2, "不用冰");
+  assert.deepEqual(types(g.tick(1, true, 1)), [], "只說一次");
+  assert.equal(g.state.air, g.airMost);
 });
