@@ -6,8 +6,8 @@ import { dry } from "./dry.js";
 import { ROUTE } from "./game/plan.js";
 import { drifting } from "./game/rules.js";
 import { ice } from "./props/ice.js";
-import { toolbox } from "./props/toolbox.js";
 import { bottle } from "./props/bottle.js";
+import { toolbox } from "./props/toolbox.js";
 
 const SPECIAL = { bottle, toolbox }; // 偶爾漂來的特別東西
 
@@ -21,9 +21,9 @@ export function* flotsam({ seed: n, avoid, taken }) {
     const at = new THREE.Vector3(side * (NEAR + random() * WIDE), 0.7 + random() * 2.6, (random() - 0.5) * ROUTE.flotsamEvery * 0.8);
     const start = random() * TAU, shape = shapes[Math.floor(random() * shapes.length)], size = 0.42 + random() * 0.18;
     if (taken(key) || avoid.some((a) => Math.hypot(at.x - a.x, at.z - a.z) < a.r + 2)) continue;
-    const node = new THREE.Group();
+    const node = new THREE.Group(), special = SPECIAL[kind]?.(random);
     if (kind === "ice") node.add(ice(random).group);
-    else if (SPECIAL[kind]) node.add(SPECIAL[kind]().group);
+    else if (special) node.add(special.group);
     else for (const { geometry, material, glow } of shape.parts) {
       if (glow) continue;
       const mesh = new THREE.Mesh(geometry, material);
@@ -32,16 +32,17 @@ export function* flotsam({ seed: n, avoid, taken }) {
       mesh.castShadow = true;
       node.add(mesh);
     }
-    dry(node, kind === "stone" ? 0.55 : 0);
+    if (!special) dry(node, kind === "stone" ? 0.55 : 0);
     if (kind === "iron") node.traverse((o) => { if (o.isMesh) o.material = METAL; });
     node.position.copy(at);
     group.add(node);
-    pieces.push({ key, kind, node, at, start });
+    pieces.push({ key, kind, node, at, start, special });
   }
   const update = (t) => {
-    for (const { node, at, start, gone } of pieces) if (!gone) { // 被勾住的由 hook.js 移動
+    for (const { node, at, start, gone, special } of pieces) if (!gone) { // 被勾住的由 hook.js 移動
       node.position.y = at.y + Math.sin(t * 0.5 + start) * 0.18;
-      node.rotation.set(t * 0.13 + start, t * 0.21 + start, 0);
+      if (special) special.update(t); // 自己會慢慢翻
+      else node.rotation.set(t * 0.13 + start, t * 0.21 + start, 0);
     }
   };
   update(0);
