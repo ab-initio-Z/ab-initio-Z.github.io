@@ -3,14 +3,11 @@ import * as THREE from "three";
 import { PALETTE } from "./models/kit.js";
 import { createRaft } from "./models/raft.js";
 import { createTraveler } from "./models/traveler.js";
-import { island } from "./models/island.js";
 import { reef } from "./models/reef.js";
-import { ruin } from "./models/ruin.js";
 import { debris } from "./models/debris.js";
 import { belt } from "./models/belt.js";
-import { school } from "./models/creatures.js";
 
-export const MAKERS = { island, reef, ruin, debris, school, belt };
+export const MAKERS = { reef, debris, belt };
 
 export function createBoat() {
   const raft = createRaft();

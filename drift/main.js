@@ -80,19 +80,13 @@ const enterZone = createZones(scene, [[ambient, 0.10], [skyLight, 0.07], [fill, 
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
-// size：格子大小；chance：每格出現的機率；reach：往外看幾格
+// size：格子大小；chance：每格出現的機率；reach：往外看幾格；seed：決定位置的亂數，每種不同
 const RULES = {
-  island: { size: 150, chance: 0.16, reach: 3 },
-  ruin: { size: 420, chance: 0.35, reach: 2 },
-  school: { size: 95, chance: 0.45, reach: 2 },
-  reef: { size: 120, chance: 0.35, reach: 1 },
-  debris: { size: 70, chance: 0.4, reach: 2 },
-  belt: { size: 800, chance: 0.6, reach: 1 },
+  reef: { size: 120, chance: 0.35, reach: 1, seed: 4 },
+  debris: { size: 70, chance: 0.4, reach: 2, seed: 5 },
+  belt: { size: 800, chance: 0.6, reach: 1, seed: 6 },
 };
 const OPENING = [ // 一開始就看得到的東西
-  { kind: "island", x: -26, z: -62, seed: 5 },
-  { kind: "ruin", x: 95, z: -270, seed: 1 },
-  { kind: "school", x: 14, z: -30, seed: 4 },
   { kind: "reef", x: -14, z: -30, seed: 2 },
   { kind: "debris", x: 9, z: -22, seed: 3 },
   { kind: "belt", x: 10, z: -95, seed: 2 },
@@ -106,12 +100,6 @@ let nextPopulate = 0;
 function add(key, kind, x, z, random) {
   const thing = MAKERS[kind](random, time);
   thing.group.position.set(x, 0, z);
-  if (kind === "ruin") {
-    const turn = random() * Math.PI * 2;
-    thing.group.rotation.y = turn;
-    const c = Math.cos(turn), s = Math.sin(turn);
-    thing.blocks = thing.blocks.map((b) => ({ x: b.x * c + b.z * s, z: -b.x * s + b.z * c, r: b.r }));
-  }
   if (kind === "reef" || kind === "belt") thing.group.traverse((o) => o.layers.set(UNDERWATER));
   scene.add(thing.group);
   things.set(key, { ...thing, kind, x, z });
@@ -164,18 +152,18 @@ function populateAround(center) {
     const key = `opening:${i}`;
     if (near && !things.has(key) && !waiting.has(key)) waiting.set(key, { ...o, random: randomFrom(o.seed) });
   });
-  Object.entries(RULES).forEach(([kind, { size, chance, reach }], k) => {
+  Object.entries(RULES).forEach(([kind, { size, chance, reach, seed }]) => {
     const cx = Math.floor(center.x / size);
     const cz = Math.floor(center.z / size);
     for (let i = cx - reach; i <= cx + reach; i++) {
       for (let j = cz - reach; j <= cz + reach; j++) {
         const key = `${kind}:${i}:${j}`;
         if (things.has(key) || waiting.has(key)) continue;
-        const random = randomFrom(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k + 1, 83492791));
+        const random = randomFrom(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(seed, 83492791));
         if (random() > chance) continue;
         const x = (i + 0.2 + random() * 0.6) * size;
         const z = (j + 0.2 + random() * 0.6) * size;
-        if (Math.hypot(x, z) < CLEAR + ({ ruin: 200, belt: 450 }[kind] ?? 0)) continue;
+        if (Math.hypot(x, z) < CLEAR + (kind === "belt" ? 450 : 0)) continue;
         waiting.set(key, { kind, x, z, random });
       }
     }
@@ -465,7 +453,6 @@ resize();
 // 先把會用到的材質都準備好（畫面和水面倒影各一份），漂流時遇到新東西才不會頓住
 {
   const samples = new THREE.Group();
-  for (const roll of [0.1, 0.4, 0.9]) samples.add(MAKERS.school(() => roll).group); // 星鯊、光魟、水母
   samples.add(MAKERS.debris(randomFrom(1)).group);
   scene.add(samples);
   const jobs = [];
