@@ -1,10 +1,11 @@
 // 天空、赤日黑洞、水面，以及水面下的銀河
 import * as THREE from "three";
+import { HOLE, HOLE_GLSL } from "./blackhole.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
 export const FOG = new THREE.Color(0x0a2438);
 export const SUN = new THREE.Vector3(0.25, 0.68, -0.8).normalize(); // 黑洞的方向，也是主光的方向
-export const SUN_COLOR = new THREE.Color(0xffcfa0).multiplyScalar(3);
+export const SUN_COLOR = new THREE.Color(0xc3d0ff).multiplyScalar(3);
 
 export const DIM = { value: 1 }; // 天光的亮度，進入極暗區域時接近 0。值由 zones.js 決定
 
@@ -63,7 +64,7 @@ export const COMMON = /* glsl */ `
     return s * 0.085;
   }
   // 水面高光（GGX）：n 水面法線、v 往眼睛、l 往光源、a 粗糙度
-  const vec3 GLOW = vec3(0.62, 0.36, 0.20); // 赤日的反光偏橘
+  const vec3 GLOW = vec3(0.30, 0.38, 0.62); // 黑洞的反光偏藍白
   float waterSpecular(vec3 n, vec3 v, vec3 l, float a) {
     vec3 h = normalize(v + l);
     float nh = max(dot(n, h), 0.0), nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 0.05);
@@ -76,6 +77,7 @@ export const COMMON = /* glsl */ `
 // 天空與水下銀河。用之前要先定義 EYE（鏡頭位置）
 export const SKY = /* glsl */ `
   uniform vec3 uSun;
+  ${HOLE_GLSL}
 
   // 星星的顏色：藍白為主，混著紫色和紅色
   vec3 starTint(float c) {
@@ -137,32 +139,10 @@ export const SKY = /* glsl */ `
     float m = fbm(cloud * 1.3 + 21.0);
     col += mix(vec3(0.004, 0.002, 0.013), vec3(0.006, 0.001, 0.005), smoothstep(0.4, 0.65, n)) * smoothstep(0.52, 0.8, m) * veil; // 淡淡的紫與紅
 
-    // 黑洞平面上的座標，1 = 黑洞半徑
-    vec3 side = normalize(cross(uSun, vec3(0, 1, 0)));
-    vec3 top = cross(side, uSun);
-    float facing = dot(rd, uSun);
-    vec2 q = vec2(dot(rd, side), dot(rd, top)) / (0.13 * max(facing, 0.05));
-    q = mat2(0.94, 0.34, -0.34, 0.94) * q; // 吸積盤稍微歪一點
-    float r = facing > 0.0 ? length(q) : 99.0;
-
+    vec4 hole = holeAt(rd, uSun);
     vec3 stars = skyStars(rd, 60.0, mix(0.035, 0.11, lane)) + skyStars(rd, 130.0, mix(0.05, 0.22, lane) * (1.0 - 0.6 * dust)) * 0.8 + bigStars(rd);
-    col += stars * keep * smoothstep(0.02, 0.25, up) * smoothstep(1.2, 2.2, r);
-
-    if (r < 40.0) {
-      col += vec3(1.0, 0.16, 0.05) * (0.34 * exp(-r * 0.95) + 0.004 * exp(-r * 0.3));
-      col *= smoothstep(0.93, 1.03, r); // 事件視界：全黑
-      col += vec3(1.0, 0.42, 0.16) * 2.2 * keep * exp(-pow((r - 1.07) * 14.0, 2.0)); // 光環
-      col += vec3(1.0, 0.25, 0.08) * 0.9 * smoothstep(1.0, 1.15, r) * smoothstep(2.0, 1.1, r);
-
-      vec2 disc = vec2(q.x, q.y / 0.2);
-      float dr = length(disc);
-      float spin = atan(disc.y, disc.x);
-      float streak = 0.45 + 0.75 * noise(vec2(dr * 7.0, 3.0 + 2.0 * sin(spin + dr * 1.5 - uTime * 0.25)));
-      float band = smoothstep(1.15, 1.6, dr) * smoothstep(3.9, 1.7, dr);
-      float front = q.y < 0.0 ? 1.0 : smoothstep(0.95, 1.05, r); // 後半圈被黑洞擋住
-      vec3 heat = mix(vec3(1.0, 0.62, 0.3), vec3(0.85, 0.07, 0.03), smoothstep(1.3, 3.5, dr));
-      col += heat * band * streak * front * 2.0 * keep;
-    }
+    col += stars * keep * smoothstep(0.02, 0.25, up);
+    col = col * (1.0 - hole.a) + hole.rgb * 1.8 * keep; // 黑洞和吸積盤擋住後面的星星
     return col * uDim;
   }
 
@@ -280,7 +260,7 @@ const DOME_FRAGMENT = /* glsl */ `
 
 export function createDome(time) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uUnder: { value: 0 } },
+    uniforms: { uTime: time, uDim: DIM, uFog: { value: FOG }, uSun: { value: SUN }, uHole: HOLE, uUnder: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       void main() {

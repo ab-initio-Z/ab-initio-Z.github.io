@@ -4,6 +4,7 @@ import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
 import { createZones } from "./zones.js";
+import { createHole } from "./blackhole.js";
 import { createPost } from "./post.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
@@ -26,6 +27,7 @@ const UNDERWATER = 1; // 整個在水下的東西放這一層，水面倒影就�
 camera.layers.enable(UNDERWATER);
 
 const time = { value: 0 };
+const spinHole = createHole(renderer, weak);
 const dome = createDome(time);
 const water = createWater(time);
 const raft = createBoat();
@@ -506,6 +508,7 @@ renderer.setAnimationLoop((now) => {
   const middle = observer.active ? camera.position : boat.position;
   aimSun(middle);
 
+  spinHole(time.value);
   enterZone(camera.position);
   dome.position.copy(camera.position);
   dome.material.uniforms.uUnder.value = camera.position.y < 0 ? 1 : 0;

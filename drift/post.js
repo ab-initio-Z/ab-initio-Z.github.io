@@ -1,4 +1,5 @@
 // 即時光影：先把場景畫成一張有深度的高亮度圖，再加上接觸陰影、光暈和光束
+import { HOLE, HOLE_GLSL } from "./blackhole.js";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { COMMON, FOG, SUN, DIM } from "./sky.js";
@@ -136,7 +137,7 @@ const BEAMS = /* glsl */ `
         float off = length((uv - uSunAt.xy) * vec2(wide, 1.0));
         col += textureLod(uBright, uv, 0.0).rgb * smoothstep(0.42, 0.1, off) * k;
       }
-      col *= vec3(1.0, 0.62, 0.42) * uSunAt.z * 0.004;
+      col *= vec3(0.62, 0.74, 1.0) * uSunAt.z * 0.004;
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -151,6 +152,7 @@ const FINISH = /* glsl */ `
   uniform vec2 uContactSize;
   uniform vec2 uBeamStep;
   uniform vec3 uSun;
+  ${HOLE_GLSL}
   uniform float uFull; // 1 = 有接觸陰影和光束
   uniform mat4 uCamera;
   varying vec2 vUv;
@@ -202,8 +204,7 @@ const FINISH = /* glsl */ `
     }
     // 黑洞中央保持全黑，光暈不要染進去
     vec3 rd = normalize(mat3(uCamera) * placeAt(vUv, 1.0));
-    float facing = dot(rd, uSun);
-    if (facing > 0.5 && uCamera[3].y > 0.0) glow *= smoothstep(0.75, 1.02, length(rd - uSun * facing) / (0.13 * facing));
+    if (uCamera[3].y > 0.0) glow *= 1.0 - smoothstep(0.92, 1.0, holeAt(rd, uSun).a);
     col += glow;
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
@@ -239,7 +240,7 @@ export function createPost(renderer, time) {
   });
   const finishPass = pass(FINISH, {
     ...lens, uImage: { value: null }, uContact: { value: contact[0].texture }, uBloom: { value: bloom[0].texture }, uBeams: { value: beams.texture },
-    uContactSize: { value: new THREE.Vector2() }, uBeamStep: { value: new THREE.Vector2() }, uSun: { value: SUN }, uFull: { value: 1 },
+    uContactSize: { value: new THREE.Vector2() }, uBeamStep: { value: new THREE.Vector2() }, uSun: { value: SUN }, uHole: HOLE, uFull: { value: 1 },
   }, { toneMapped: true });
 
   const draw = (quad, target) => {
