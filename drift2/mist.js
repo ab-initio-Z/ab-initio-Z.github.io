@@ -172,7 +172,7 @@ export function createMist() {
   const walls = LAYERS.map(wall), wreck = wrecks(random), arm = arms(random);
   follow.add(wreck, ...walls);
   group.add(follow, arm.mesh); // group 留在原點，裡面直接用世界座標
-  let far = null, heading = 0, pushed = Infinity, reach = 0;
+  let far = null, heading = 0, pushed = Infinity, reach = 0, isle = 0; // isle：站在島上多久了，0 到 1，起跳和落地時霧才不會瞬間換位置
 
   function drawArms(home, player, t, floor) {
     arm.mesh.visible = reach > 0.004;
@@ -183,11 +183,11 @@ export function createMist() {
     side.set(out.z, 0, -out.x);
     arm.each.forEach(({ side: s, phase, high, slow, size }, i) => {
       // 尖端停在人的外側，根部在更遠、更低的地方
-      const gap = lerp(floor ? REACH_ISLE : REACH_FAR, REACH_NEAR, reach * slow) + Math.sin(t * 0.7 + phase) * 0.5, turn = s * lerp(0.75, 1.25, reach);
+      const gap = lerp(lerp(REACH_FAR, REACH_ISLE, isle), REACH_NEAR, reach * slow) + Math.sin(t * 0.7 + phase) * 0.5, turn = s * lerp(0.75, 1.25, reach);
       tip.copy(player).addScaledVector(out, Math.cos(turn) * gap).addScaledVector(side, Math.sin(turn) * gap);
       tip.y += 1.1 + high * 0.25 * (1 - reach) + Math.sin(t * 0.9 + phase) * 0.35;
       root.copy(player).addScaledVector(out, 84).addScaledVector(side, s * 40 + Math.sin(phase * 5) * 16);
-      root.y += (floor ? 15 : -30) + high * 3;
+      root.y += lerp(-30, 15, isle) + high * 3;
       bend.lerpVectors(root, tip, 0.6).addScaledVector(side, Math.sin(t * 0.33 + phase) * 13);
       bend.y += high * 3;
       for (let j = 0; j < PUFFS; j++) {
@@ -196,9 +196,9 @@ export function createMist() {
         const swing = Math.sin(k * 7 - t * 0.9 + phase) * 3.2 * q * (0.3 + k); // 像蛇一樣扭動
         p.addScaledVector(side, swing);
         p.y += Math.cos(k * 5 - t * 0.7 + phase) * 2 * q * (0.3 + k);
-        const wide = size * lerp(floor ? 2 : 0.7, 9, q ** 1.3) * (0.75 + 0.5 * Math.abs(Math.sin(j * 2.4 + phase))), thick = smoothstep(reach, 0, 0.12) * smoothstep(k, 0, 0.45), dark = n + ARMS * PUFFS;
+        const wide = size * lerp(lerp(0.7, 2, isle), 9, q ** 1.3) * (0.75 + 0.5 * Math.abs(Math.sin(j * 2.4 + phase))), thick = smoothstep(reach, 0, 0.12) * smoothstep(k, 0, 0.45), dark = n + ARMS * PUFFS;
         const ground = floor?.(p.x, p.z);
-        if (typeof ground === "number") p.y = Math.max(p.y, ground + 0.3 + wide * 0.35);
+        if (typeof ground === "number") p.y += Math.max(0, ground + 0.3 + wide * 0.35 - p.y) * isle;
         arm.spots.set([p.x, p.y, p.z, wide * 1.55], n * 4);
         arm.spots.set([p.x, p.y, p.z, wide], dark * 4);
         arm.looks[n * 2 + 1] = arm.looks[dark * 2 + 1] = thick;
@@ -225,6 +225,7 @@ export function createMist() {
       wreck.userData.place(now + 9, t); // 在第一層和第二層中間
       const wish = clamp(danger, 0, 1);
       reach += (wish - reach) * (1 - Math.exp(-dt * (wish > reach ? 1.6 : 3.5))); // 回到範圍裡，霧退得比來的快
+      isle += (!!floor - isle) * (1 - Math.exp(-dt * 1.5));
       drawArms(home, player, t, floor);
     },
   };
