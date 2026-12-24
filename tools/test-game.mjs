@@ -115,7 +115,8 @@ test("引導：照順序，做過就換下一個，全部做完就沒有", () =>
   g.state.bag = { stone: 4, amber: 1 };
   for (const act of [() => g.pick(), () => g.hook("1"), () => g.lay("1,0"), () => g.buy("0:1", "sapling"), () => g.plant("1,0")]) { seen.push(goalOf(g.state)[0]); assert.ok(act()); }
   assert.deepEqual(seen, ["amber", "hook", "build", "trade", "plant"]);
-  assert.equal(goalOf(g.state), null);
+  assert.equal(goalOf(g.state)[0], "drift", "都做過了，就漂向下一座島");
+  assert.equal(goalOf(g.state, true, 0)[0], "read");
 });
 test("引導：靠岸時、手上沒有樹苗時，說法不同", () => {
   const g = createGame();
@@ -217,7 +218,7 @@ test("石碑：第一次讀拿到符文、範圍變大，重讀沒有，第十�
   assert.equal(g.read(0).fresh, true);
   assert.equal(g.read(0).fresh, false);
   assert.equal(g.airRadius, before + RULES.airPerRune);
-  assert.equal(g.read(10), null);
+  assert.equal(g.read(-1), null);
   assert.equal(g.read(undefined), null);
   assert.deepEqual(createGame(g.save()).state.read, [0]);
   assert.deepEqual(createGame({ version: 1, read: [0, 0, 99, -1, "1", 2.5] }).state.read, [0]);
@@ -226,8 +227,8 @@ test("引導：前面都做完了，靠岸時提醒讀石碑", () => {
   const g = createGame();
   Object.assign(g.state.done, { amber: 1, hook: 1, build: 1, trade: 1, plant: 1 });
   assert.equal(goalOf(g.state, true, 1)[0], "read");
-  assert.equal(goalOf(g.state, false, null), null);
-  assert.equal(goalOf(g.state, true, 12), null);
+  assert.equal(goalOf(g.state, false, null)[0], "drift");
+  assert.equal(goalOf(g.state, true, 12)[0], "read", "第十座以後的島補得回漏讀的");
   g.read(1);
   assert.equal(goalOf(g.state, true, 1), null);
 });
@@ -368,4 +369,26 @@ test("多的果實可以換琥珀，收成過才會出現", () => {
   assert.equal(g.buy("0:8", "amber"), true);
   assert.deepEqual([g.count("fruit"), g.count("amber")], [4 - offer.price, 1]);
   assert.equal(g.buy("0:8", "amber"), false, "果實不夠");
+});
+test("漏讀的石碑，第十座以後的島補得回來，一座只補一段", () => {
+  const g = createGame();
+  for (let n = 0; n < RECORDS.length; n++) if (n !== 2 && n !== 5) g.read(n);
+  assert.equal(g.ready, false);
+  assert.equal(g.read(RECORDS.length).title, RECORDS[2].title);
+  assert.equal(g.read(RECORDS.length).fresh, false, "同一座島再讀還是同一段");
+  Object.assign(g.state.done, { amber: 1, hook: 1, build: 1, trade: 1, plant: 1 });
+  assert.equal(goalOf(g.state, true, RECORDS.length), null, "這座島讀過了，不再指著石碑");
+  const again = createGame(g.save());
+  assert.equal(again.read(RECORDS.length).title, RECORDS[2].title, "重新整理後也記得");
+  assert.equal(again.read(RECORDS.length + 3).title, RECORDS[5].title);
+  assert.equal(again.ready, true);
+  assert.equal(again.read(RECORDS.length + 4), null, "都讀過了就沒有紀錄");
+});
+test("引導：還沒勾過碎片就靠岸，先帶去煉金台，離開後再回來勾", () => {
+  const g = createGame();
+  g.state.done.amber = true;
+  assert.equal(goalOf(g.state)[0], "hook");
+  assert.equal(goalOf(g.state, true, 0)[0], "trade");
+  g.state.done.trade = true;
+  assert.equal(goalOf(g.state, true, 0)[0], "hook");
 });

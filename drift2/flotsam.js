@@ -11,6 +11,16 @@ import { toolbox } from "./props/toolbox.js";
 
 const SPECIAL = { bottle, toolbox }; // 偶爾漂來的特別東西
 
+// 勾得到的東西都有一圈暖光，才不會和當背景的隕石混在一起
+function halo() {
+  const size = 64, canvas = Object.assign(document.createElement("canvas"), { width: size, height: size }), pen = canvas.getContext("2d"), fade = pen.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [at, light] of [[0, 0.36], [0.35, 0.17], [0.7, 0.04], [1, 0]]) fade.addColorStop(at, `rgb(255 255 255 / ${light})`);
+  pen.fillStyle = fade;
+  pen.fillRect(0, 0, size, size);
+  return Object.assign(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), color: 0xffbe63, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), { userData: { shared: true, dry: true } });
+}
+let HALO = null;
+
 const NEAR = 9.5, WIDE = 8;      // 離航線多近、往外散多寬。左邊的地基最多鋪到 8 公尺
 
 // taken(key)：已經勾走的。avoid：島和遺跡的位置
@@ -34,6 +44,10 @@ export function* flotsam({ seed: n, avoid, taken }) {
     }
     if (!special) dry(node, kind === "stone" ? 0.55 : 0);
     if (kind === "iron") node.traverse((o) => { if (o.isMesh) o.material = METAL; });
+    const light = new THREE.Sprite(HALO ??= halo());
+    light.scale.setScalar(2.3);
+    light.userData.keep = true;
+    node.add(light);
     node.position.copy(at);
     group.add(node);
     pieces.push({ key, kind, node, at, start, special });

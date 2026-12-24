@@ -186,12 +186,13 @@
   <div id="notes">
     <p id="goal" hidden><span>下一步</span><b></b></p>
     <ul id="bag" aria-label="背包" hidden></ul>
-    <button class="button" id="book" type="button" aria-keyshortcuts="N" aria-haspopup="dialog" hidden><span></span><span class="key">N</span></button>
+    <button class="button" id="book" type="button" aria-keyshortcuts="N" aria-haspopup="dialog"><span></span><span class="key">N</span></button>
   </div>
   </div>
 
   <div id="aim" aria-hidden="true" hidden></div>
   <div id="mark" aria-hidden="true" hidden></div>
+  <div id="guide" aria-hidden="true" hidden><i></i><span></span></div>
 
   <div id="dock">
     <p id="message" role="status">載入中…</p>
@@ -220,6 +221,7 @@
     <ul id="runes" aria-hidden="true"></ul>
     <p id="found"></p>
     <p id="ahead"></p>
+    <details><summary>操作方式</summary><dl id="how"></dl></details>
     <ol id="records"></ol>
     <form method="dialog"><button class="button">合上筆記</button></form>
   </dialog>

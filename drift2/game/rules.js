@@ -43,7 +43,8 @@ const fresh = () => ({
   opened: {},            // 開過的資源箱，用島的 key 記
   bought: {},            // 島的 key → 物品 → 換了幾個
   taken: {},             // 勾走的碎片
-  read: [],              // 讀過第幾座島的石碑（從 0 開始），一座一個符文
+  read: [],              // 讀過第幾段紀錄（從 0 開始），一段一個符文
+  late: {},              // 第十座以後的島：第幾座 → 補上漏讀的第幾段
   done: {},              // 第一次做到的事
 });
 
@@ -57,6 +58,9 @@ export function dice(text) {
     return ((t ^= t >>> 16) >>> 0) / 4294967296;
   };
 }
+
+// 第 order 座島的石碑是第幾段紀錄。前十座照順序；之後的島補上漏讀的，都讀過了就是 -1
+const recordAt = (state, order) => (!Number.isInteger(order) || order < 0 ? -1 : order < RECORDS.length ? order : state.late[order] ?? RECORDS.findIndex((_, i) => !state.read.includes(i)));
 
 const longest = (state) => RULES.air + state.saplings.length * RULES.airPerSaplingTime + (state.bag.tank ?? 0) * RULES.airPerTank;
 
@@ -168,13 +172,14 @@ export function createGame(saved) {
       return true;
     },
 
-    // 讀石碑：order 是第幾座島。第一次讀才拿到符文；十座以後的石碑沒有紀錄
+    // 讀石碑：order 是第幾座島。第一次讀才拿到符文；漏掉的石碑，第十座以後的島補得回來
     read(order) {
-      const record = RECORDS[order];
+      const n = recordAt(state, order), record = RECORDS[n];
       if (!record) return null;
-      const fresh = !state.read.includes(order);
+      const fresh = !state.read.includes(n);
       if (fresh) {
-        state.read.push(order);
+        state.read.push(n);
+        if (n !== order) state.late[order] = n;
         first("read");
       }
       return { ...record, fresh };
@@ -274,15 +279,17 @@ export const GOALS = [
   ["trade", "等小島靠近，用琥珀在煉金台換樹苗"],
   ["plant", "把樹苗種在地基上"],
 ];
-// docked：正靠著島。order：是第幾座島
+// docked：正靠著島。order：是第幾座島。都做過了，漂流時就是「漂向下一座島」；看過結束以後是 null
 export function goalOf(state, docked = false, order = null) {
-  const goal = GOALS.find(([what]) => !state.done[what]) ?? null, unread = docked && order !== null && order < RECORDS.length && !state.read.includes(order);
+  // 靠岸時先帶玩家上島：島邊勾不到碎片，還沒勾過也先去換樹苗
+  const goal = GOALS.find(([what]) => !state.done[what] && !(docked && !state.done.trade && (what === "hook" || what === "build"))) ?? null, record = docked ? recordAt(state, order) : -1, unread = record >= 0 && !state.read.includes(record);
   if (unread && (!goal || goal[0] === "plant")) return ["read", "找到島上的石碑，觸碰符文"];
   if (state.read.length >= RECORDS.length && !state.done.finale) return ["finale", "符文都找齊了，回到樹旁觸碰符文"];
   if (goal?.[0] === "build" && (state.bag.stone ?? 0) >= RECIPES.plate.needs.stone) return ["build", "按「建造」，在船頭鋪一格地基"];
   if (goal?.[0] === "plant" && state.bag.sapling) return ["plant", "回到船頭按「建造」，把樹苗種在地基上"];
   if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
   if (goal?.[0] === "plant" && !state.bag.sapling) return ["plant", "在煉金台換一株樹苗，種在地基上"];
+  if (!goal && !docked && !state.done.finale) return ["drift", "漂向下一座島，找下一塊石碑"];
   return goal;
 }
 
@@ -331,6 +338,7 @@ function load(saved) {
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
   if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];
+  if (plain(old.late)) for (const [order, n] of Object.entries(old.late)) if (/^\d+$/.test(order) && order >= RECORDS.length && state.read.includes(n)) state.late[order] = n;
   if (number(old.air)) state.air = Math.min(old.air, longest(state));
   return state;
 }

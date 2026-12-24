@@ -36,7 +36,8 @@ export function icon(item) {
 }
 
 // toNext()：離下一座島多遠 { meters, seconds }，靠岸時是 null
-export function createHud(game, { onBuild, onPick, toNext }) {
+// how：操作方式 [[按什麼, 做什麼]]
+export function createHud(game, { onBuild, onPick, toNext, how }) {
   const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result"), book = $("book"), notebook = $("notebook");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
@@ -51,7 +52,8 @@ export function createHud(game, { onBuild, onPick, toNext }) {
     bag.hidden = !items.length || !!shownBuild;
   }
   function drawGoal(docked, order) {
-    const now = goalOf(game.state, docked, order)?.[1] ?? "";
+    const [what, text = ""] = goalOf(game.state, docked, order) ?? [], far = what === "drift" || what === "trade" ? toNext() : null;
+    const now = far ? `${text}（${far.seconds < 50 ? "快到了" : `約 ${Math.max(1, Math.round(far.seconds / 60))} 分鐘`}）` : text;
     if (now === shownGoal) return;
     shownGoal = now;
     goal.hidden = !now;
@@ -59,20 +61,20 @@ export function createHud(game, { onBuild, onPick, toNext }) {
   }
 
   /* ---------- 旅人筆記 ---------- */
-  let shownRead = 0;
-  function drawBook() { // 讀過第一塊石碑才出現
+  let shownRead = -1;
+  $("how").replaceChildren(...how.flatMap(([key, what]) => [make("dt", { textContent: key }), make("dd", { textContent: what })]));
+  function drawBook() {
     const n = game.state.read.length;
     if (n === shownRead) return;
     shownRead = n;
-    book.hidden = !n;
-    book.firstElementChild.textContent = `旅人筆記 ${n}/${RECORDS.length}`;
+    book.firstElementChild.textContent = n ? `旅人筆記 ${n}/${RECORDS.length}` : "旅人筆記";
   }
   function openBook() {
-    if (!game.state.read.length) return;
     document.exitPointerLock?.();
     const n = game.state.read.length, far = toNext();
     $("runes").replaceChildren(...RECORDS.map((_, i) => make("li", { className: i < n ? "on" : "" })));
-    $("found").textContent = `找到 ${n} 個符文，共 ${RECORDS.length} 個。樹的氧氣範圍是 ${game.airRadius} 公尺。`;
+    $("how").parentElement.open = !n; // 還沒有紀錄時，打開筆記多半是想看怎麼操作
+    $("found").textContent = !n ? `還沒找到符文。每座島的石碑裡有一個，共 ${RECORDS.length} 個。` : `找到 ${n} 個符文，共 ${RECORDS.length} 個。樹的氧氣範圍是 ${game.airRadius} 公尺。`;
     $("ahead").textContent = far === null ? "現在就靠在島邊。" : `下一座島還有 ${Math.round(far.meters / 10) * 10} 公尺，大約要漂 ${far.seconds < 60 ? `${Math.max(10, Math.round(far.seconds / 10) * 10)} 秒` : `${Math.round(far.seconds / 60)} 分鐘`}。`;
     $("records").replaceChildren(...[...game.state.read].sort((a, b) => a - b).map((i) => make("li", {}, make("h3", { textContent: RECORDS[i].title }), make("p", { textContent: RECORDS[i].text }))));
     notebook.showModal();
@@ -117,14 +119,14 @@ export function createHud(game, { onBuild, onPick, toNext }) {
       drawTrade();
       trade.showModal();
     },
-    // 現在能做的事：{ text, key, run }。同一種事永遠用同一個鍵，第一件最醒目，但隨時都能做的建造不用
+    // 現在能做的事：{ text, key, run }。同一種事永遠用同一個鍵，第一件最醒目，但隨時都能做的（calm）不用
     acts(now) {
       list = now;
-      const text = list.map((a) => a.key + a.text).join("|");
+      const text = list.map((a) => a.key + a.text + !!a.calm).join("|");
       if (text === shownActs) return;
       shownActs = text;
       acts.replaceChildren(...list.map((a, i) => {
-        const button = make("button", { type: "button", className: i || a.key === "B" ? "button" : "button main" }, make("span", { textContent: a.text }), make("span", { className: "key", textContent: a.key }));
+        const button = make("button", { type: "button", className: i || a.calm ? "button" : "button main" }, make("span", { textContent: a.text }), make("span", { className: "key", textContent: a.key }));
         button.setAttribute("aria-keyshortcuts", a.key);
         button.addEventListener("click", () => { button.blur(); list.find((b) => b.key === a.key)?.run(); });
         return button;

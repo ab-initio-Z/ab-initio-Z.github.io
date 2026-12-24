@@ -151,6 +151,17 @@ svg { width: 20px; height: 20px; flex: none; }
 #aim { left: 50%; top: 50%; width: 6px; height: 6px; border: 1px solid #0c1022; border-radius: 50%; background: #fff; }
 #mark { width: 44px; height: 44px; border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 0 0 2px rgb(10 14 30 / 0.7), inset 0 0 0 2px rgb(10 14 30 / 0.7); }
 
+/* 指路：下一步的東西在哪裡 */
+#guide { position: fixed; display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 8px; background: var(--surface); font-size: 0.875rem; white-space: nowrap; pointer-events: none; }
+#guide[hidden] { display: none; }
+#guide i { flex: none; border: 7px solid transparent; }
+#guide[data-side=""] { flex-direction: column-reverse; gap: 0; padding-bottom: 0; transform: translate(-50%, -100%); }
+#guide[data-side=""] i { border-top-color: var(--accent); border-bottom-width: 0; margin-bottom: 4px; }
+#guide[data-side="left"] { left: 16px; top: 50%; transform: translateY(-50%); }
+#guide[data-side="left"] i { border-right-color: var(--accent); border-left-width: 0; }
+#guide[data-side="right"] { right: 16px; top: 50%; flex-direction: row-reverse; transform: translateY(-50%); }
+#guide[data-side="right"] i { border-left-color: var(--accent); border-right-width: 0; }
+
 #air { width: min(260px, 100%); padding: 8px 16px 12px; border-radius: 8px; background: var(--surface); text-align: center; box-sizing: border-box; }
 #air i { display: block; height: 8px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(to right, #8fdcff calc(var(--left) * 100%), transparent 0); }
 #air.low { outline: 2px solid #ff9d8a; }
@@ -198,6 +209,11 @@ svg { width: 20px; height: 20px; flex: none; }
 #runes .on { border-color: #7ff0ff; background: #7ff0ff; box-shadow: 0 0 10px #7ff0ff; }
 #found, #ahead { margin: 0 0 4px; }
 #ahead { color: #c3cbe6; }
+#notebook details { margin-top: 12px; }
+#notebook summary { padding: 12px 0; cursor: pointer; }
+#how { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 8px; }
+#how dt { font-weight: 600; }
+#how dd { margin: 0; color: #c3cbe6; }
 #records { margin: 16px 0 4px; padding: 0; list-style: none; }
 #records li { padding: 12px 0; border-top: 1px solid rgb(127 141 189 / 0.35); }
 #records h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
@@ -250,6 +266,11 @@ svg { width: 20px; height: 20px; flex: none; }
   gap: 16px;
 }
 #dock > * { flex: none; max-width: 100%; }
+#dock > #message:empty { margin-bottom: -16px; } /* 沒有提示時不要多佔一段空白 */
+@media (max-width: 360px) {
+  #dock { gap: 8px; }
+  #dock > #message:empty { margin-bottom: -8px; }
+}
 #dock > #message { flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; }
 #acts .main { min-height: 48px; }
 #pads:empty { display: none; }
@@ -269,7 +290,7 @@ svg { width: 20px; height: 20px; flex: none; }
 }
 
 /* 隱藏介面：只留畫面，可以截圖當桌面。show 是結束的演出 */
-:is(.bare, .show) :is(#top, #dock > :not(#message), #aim, #mark) { display: none; }
+:is(.bare, .show) :is(#top, #dock > :not(#message), #aim, #mark, #guide) { display: none; }
 
 @media (pointer: coarse) {
   #pads { display: flex; }
