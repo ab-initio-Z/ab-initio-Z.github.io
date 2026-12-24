@@ -34,8 +34,7 @@ node tools/version.mjs
 - `home.js`：漂浮物、發亮的樹、哪裡能走和會撞到。改 `drift/models/raft.js` 的形狀時，這裡的 `walls` 要一起改
 - `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）。每座島用哪一種聚落，改 `SETTLERS`
 - 農地：種子種在一格地基上，用一塊冰澆水，長好後收成果實。果實吃了走路會變快，也可以在煉金台換琥珀。數字在 `game/rules.js` 的 `RULES`
-- 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`
-- `stand-in.js`：作物和樹頂光環的代替品，等正式模型做好會刪掉
+- 結束：十個符文找齊後，回到樹旁觸碰符文就會播一段演出，之後黑霧退開，也不再耗氧。鏡頭在 `main.js` 的 `showCamera`，光環在 `finale.js`
 - `game/story.js`：每座島石碑上的紀錄。現在是示範文字；網站是公開的，還不想公開的劇情不要寫進來
 - `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
 - `hologram.js`：符文投出的全息影像和聲音
