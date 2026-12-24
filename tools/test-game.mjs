@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ITEMS, TRADES } from "../drift2/game/items.js";
-import { RULES, createGame, drifting } from "../drift2/game/rules.js";
+import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
 
 const types = (events) => events.map((e) => e.type);
 const run = (game, seconds, breathing = true, dt = 1 / 30) => { const all = []; for (let t = 0; t < seconds; t += dt) all.push(...game.tick(dt, breathing)); return all; };
@@ -84,12 +84,12 @@ test("交易：琥珀不夠不能換，有數量上限，每座島固定三種�
 test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () => {
   const g = createGame();
   g.state.bag = { stone: 8, sapling: 2, lantern: 1 };
-  assert.equal(g.lay("1,0"), false);
-  assert.ok(g.make("plate") && g.make("plate"));
-  assert.equal(g.make("plate"), false);
   assert.equal(g.plant("1,0"), false);
-  assert.ok(g.lay("1,0"));
+  assert.ok(g.canLay() && g.lay("1,0")); // 直接用石塊
   assert.equal(g.lay("1,0"), false);
+  assert.equal(g.count("stone"), 4);
+  assert.ok(g.make("plate"));
+  assert.equal(g.make("plate"), false);
   assert.equal(g.count("plate"), 1);
   const before = g.airRadius;
   assert.ok(g.plant("1,0"));
@@ -98,6 +98,29 @@ test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () =>
   assert.equal(g.decorate("1,0", "lantern"), false);
   assert.ok(g.lay("2,0") && g.decorate("2,0", "lantern"));
   assert.equal(g.plant("2,0"), false);
+});
+test("材料不夠就鋪不了，也不會扣東西", () => {
+  const g = createGame();
+  g.state.bag = { stone: 3 };
+  assert.equal(g.canLay(), false);
+  assert.equal(g.lay("1,0"), false);
+  assert.deepEqual([g.count("stone"), g.state.plates.length], [3, 0]);
+});
+test("引導：照順序，做過就換下一個，全部做完就沒有", () => {
+  const g = createGame(), seen = [];
+  g.state.bag = { stone: 4, sapling: 1, amber: 1 };
+  for (const act of [() => g.pick(), () => g.hook("1"), () => g.lay("1,0"), () => g.buy("0:1", "seed"), () => g.plant("1,0")]) { seen.push(goalOf(g.state)[0]); assert.ok(act()); }
+  assert.deepEqual(seen, ["amber", "hook", "build", "trade", "plant"]);
+  assert.equal(goalOf(g.state), null);
+});
+test("引導：靠岸時、手上沒有樹苗時，說法不同", () => {
+  const g = createGame();
+  Object.assign(g.state.done, { amber: 1, hook: 1, build: 1 });
+  assert.notEqual(goalOf(g.state, true)[1], goalOf(g.state)[1]);
+  g.state.done.trade = 1;
+  const without = goalOf(g.state)[1];
+  g.state.bag.sapling = 1;
+  assert.notEqual(goalOf(g.state)[1], without);
 });
 test("資源箱：每座島開一次", () => {
   const g = createGame();

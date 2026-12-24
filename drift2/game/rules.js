@@ -95,8 +95,9 @@ export function createGame(saved) {
       first("amber");
       return n;
     },
+    canFeed: () => state.amber.ripe < RULES.amberMost && count("ice") > 0,
     feed() { // 餵冰
-      if (state.amber.ripe >= RULES.amberMost || !take({ ice: 1 })) return false;
+      if (!game.canFeed() || !take({ ice: 1 })) return false;
       state.amber.wait = Math.max(0.01, state.amber.wait - RULES.iceBoost);
       first("feed");
       return true;
@@ -155,8 +156,9 @@ export function createGame(saved) {
   };
   // 鋪地基和種樹：哪些格子能用由畫面那邊決定，這裡只管材料和重複
   const at = (list, cell) => list.includes(cell);
-  game.lay = (cell) => {
-    if (at(state.plates, cell) || !take({ plate: 1 })) return false;
+  game.canLay = () => count("plate") > 0 || has(RECIPES.plate.needs);
+  game.lay = (cell) => { // 沒有現成的石板時，直接用石塊拼一片
+    if (at(state.plates, cell) || (!count("plate") && !game.make("plate")) || !take({ plate: 1 })) return false;
     state.plates.push(cell);
     first("build");
     return true;
@@ -173,6 +175,22 @@ export function createGame(saved) {
     return true;
   };
   return game;
+}
+
+// 前十分鐘的引導：現在最該做的一件事。都做過了就是 null
+export const GOALS = [
+  ["amber", "走到樹旁，採下枝頭的琥珀"],
+  ["hook",  "看著漂過來的碎片，用勾索拉回來"],
+  ["build", "收集 4 塊石頭，在船頭鋪一格地基"],
+  ["trade", "等小島靠近，用琥珀在煉金台換樹苗"],
+  ["plant", "把樹苗種在地基上"],
+];
+// docked：正靠著島
+export function goalOf(state, docked = false) {
+  const goal = GOALS.find(([what]) => !state.done[what]) ?? null;
+  if (goal?.[0] === "trade" && docked) return ["trade", "走上島，用琥珀在煉金台換樹苗"];
+  if (goal?.[0] === "plant" && !state.bag.sapling) return ["plant", "在煉金台換一株樹苗，種在地基上"];
+  return goal;
 }
 
 // 第 key 塊碎片是什麼
