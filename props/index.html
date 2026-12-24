@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>道具預覽</title>
+  <script src="../fresh.js" async></script>
+  <link rel="stylesheet" href="props.css">
+  <script type="importmap" data-with="check drift drift2">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="../check/check.js"></script>
+</head>
+<body>
+  <canvas id="view" aria-label="道具的 3D 畫面，拖曳可以轉動"></canvas>
+  <section id="panel" aria-label="設定">
+    <h1>道具預覽</h1>
+    <label for="model">看什麼</label>
+    <select id="model"></select>
+    <div class="row">
+      <button id="next" type="button">換一個樣子</button>
+      <button id="reset" type="button">重設鏡頭</button>
+    </div>
+    <label id="amountRow" for="amount"><span id="amountName"></span> <output id="amountValue" for="amount"></output></label>
+    <input id="amount" type="range" min="0" max="1" step="0.01" value="0">
+    <button id="act" type="button"></button>
+    <label class="check"><input id="person" type="checkbox" checked> 旁邊放旅人（高 1.8 公尺）</label>
+    <label class="check"><input id="space" type="checkbox"> 遊戲裡的太空光線</label>
+    <p id="info" role="status">載入中…</p>
+    <h2>聲音</h2>
+    <div id="sounds" class="row"></div>
+    <button type="button" data-check="scene" hidden>場景檢測</button>
+  </section>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

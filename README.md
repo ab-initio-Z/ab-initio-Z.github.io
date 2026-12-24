@@ -71,6 +71,14 @@ node tools/version.mjs
 - **放進星海漂流**：按「存成檔案」，把下載的檔案改名蓋掉 `drift/models/shard.json`。位置在 `drift/main.js` 的 `SHARD`，亮度和高度在 `drift/models/shard.js` 開頭
 - 調色工具和版面沿用 `planet/` 與 `block/block.css`，改這兩處時這一頁也要看過
 
+## 道具預覽（`props/`）
+
+看 `drift2/` 用到的道具有多大、會怎麼動、用了多少三角形，也可以試黑霧、勾索和聲音。
+
+- 道具在 `drift2/props/`，一個檔案一種，匯出同名函式，回傳 `{ group, update(t) }`。底部在 y = 0，正面朝 +z；`hookgun` 例外，原點在握把，槍口朝 -z
+- 要新增一種道具，在 `props/main.js` 的 `THINGS` 加一筆
+- `drift2/hook.js` 勾索的動作、`drift2/mist.js` 黑霧、`drift2/sound.js` 音樂和音效（都用程式合成，沒有音檔），用法寫在各檔開頭
+
 ## 場景檢測（`check/`）
 
 每一頁都有「場景檢測」按鈕，也可以按 `C`。它檢查場景有沒有達到場景設計的要求：能量的由程式量，其他的由人看過再選，最後可以把結果複製到開發日誌。結果只存在自己的瀏覽器裡。
