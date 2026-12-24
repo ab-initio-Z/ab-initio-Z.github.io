@@ -6,9 +6,11 @@ import { AMBER_LIGHT, BRASS, BRASS_LIGHT, STONE, STONE_LIGHT, done, metal } from
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const HALF = 0.78, SOIL = 0.24; // 木框半邊多寬、土多高。一格地基是 2 公尺，四周留得下人走
+const DRY = new THREE.Color(0x8a6a50), WET = new THREE.Color(0x4a3225); // 乾的土、澆過水的土
 const GREEN = new THREE.Color(0x3f6a35), RIPE = new THREE.Color(0xff9a35).multiplyScalar(1.7), PALE = new THREE.Color(0x6f8f45), SKIN = new THREE.Color(0xf07a24);
 
 // 燈籠果：木框裡四株，成熟時果子像小燈籠一樣亮起來
+// wet(on)：澆過水，土變深色
 // grow(k)：0 剛種下，只有小芽；中間長葉子；0.7 起結出青色的果子；1 可以收成，變橘色並發光
 export function crop(random = randomFrom(1)) {
   const bed = new Build();
@@ -22,9 +24,13 @@ export function crop(random = randomFrom(1)) {
       bed.add(new THREE.CylinderGeometry(0.062, 0.062, 0.03, 6), BRASS, { at: [s * HALF, 0.29, q * HALF], ...metal(BRASS_LIGHT) });
     }
   }
-  bed.add(roughen(new THREE.BoxGeometry(HALF * 2 - 0.04, SOIL, HALF * 2 - 0.04, 9, 1, 9), 0.022, random() * 50), 0x3d2c22, { at: [0, SOIL / 2, 0], top: 0x6a4c36 });
+  const plot = roughen(new THREE.BoxGeometry(HALF * 2 - 0.04, 0.12, HALF * 2 - 0.04, 9, 1, 9), 0.022, random() * 50).toNonIndexed();
+  plot.computeVertexNormals();
+  const soil = new THREE.Mesh(plot, new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+  soil.position.y = SOIL - 0.06;
+  soil.receiveShadow = true;
   for (let i = 0; i < 7; i++) bed.add(roughen(new THREE.IcosahedronGeometry(0.03 + random() * 0.025, 0), 0.01, i), STONE, { at: [(random() - 0.5) * 1.3, SOIL + 0.01, (random() - 0.5) * 1.3], top: STONE_LIGHT });
-  const group = done(bed), plants = [], fruits = [];
+  const group = done(bed).add(soil), plants = [], fruits = [];
 
   for (let n = 0; n < 4; n++) {
     const b = new Build(), at = new THREE.Vector3((n % 2 - 0.5) * 0.76 + (random() - 0.5) * 0.08, SOIL - 0.01, (Math.floor(n / 2) - 0.5) * 0.76 + (random() - 0.5) * 0.08);
@@ -73,7 +79,7 @@ export function crop(random = randomFrom(1)) {
   group.add(husk, core, motes);
 
   const spot = new THREE.Object3D(), color = new THREE.Color();
-  let size = 0, ripe = 0, ready = false, last = null;
+  let size = 0, ripe = 0, ready = false, last = null, watered = true, damp = 1;
   function grow(k) {
     k = clamp(k, 0, 1);
     size = smoothstep(k, 0.66, 0.96);
@@ -83,9 +89,12 @@ export function crop(random = randomFrom(1)) {
   grow(1);
   return {
     group, grow,
+    wet(on) { watered = !!on; },
     update(t) {
       const dt = last === null ? 10 : Math.min(Math.max(t - last, 0), 0.1); // 第一次直接到位，讀存檔時不會慢慢變色
       last = t;
+      damp += ((watered ? 1 : 0) - damp) * (1 - Math.exp(-dt * 1.2));
+      soil.material.color.lerpColors(DRY, WET, damp);
       ripe += ((ready ? 1 : 0) - ripe) * (1 - Math.exp(-dt * 1.6));
       for (const plant of plants) plant.rotation.set(Math.sin(t * 0.8 + plant.userData.lean) * 0.03, 0, Math.sin(t * 1.1 + plant.userData.lean) * 0.03);
       const beat = 1 + 0.12 * Math.sin(t * 1.7);

@@ -73,7 +73,7 @@ export function createFinale() {
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.02, 1, 128, 1).rotateX(-Math.PI / 2), light({
     uniforms: { uK: { value: 0 } },
     vertexShader: "varying float vR; void main() { vR = length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "varying float vR; uniform float uK; void main() { float edge = smoothstep(0.55, 0.97, vR) * (1.0 - smoothstep(0.97, 1.0, vR)); gl_FragColor = vec4(vec3(1.0, 0.7, 0.32) * edge * uK * 0.9, 1.0); }",
+    fragmentShader: "varying float vR; uniform float uK; void main() { float edge = smoothstep(0.55, 0.97, vR) * (1.0 - smoothstep(0.97, 1.0, vR)); gl_FragColor = vec4(vec3(1.0, 0.7, 0.32) * edge * uK * 0.42, 1.0); }",
   }));
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), light({
     side: THREE.BackSide,

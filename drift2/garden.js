@@ -8,6 +8,7 @@ import { DECK, EDGE_X, TREE } from "./home.js";
 import { amber } from "./props/amber.js";
 import { cherry } from "./props/cherry.js";
 import { chime } from "./props/chime.js";
+import { crop } from "./props/crop.js";
 import { fence } from "./props/fence.js";
 import { lamppost } from "./props/lamppost.js";
 import { lantern } from "./props/lantern.js";
@@ -15,7 +16,6 @@ import { radio } from "./props/radio.js";
 import { rug } from "./props/rug.js";
 import { RULES, SIDES } from "./game/rules.js";
 import { sapling } from "./props/sapling.js";
-import { crop } from "./stand-in.js";
 
 const MODELS = { sapling, seed: crop, lantern, radio, cherry, rug, chime, lamppost };
 const CELL = 2, BOW = -7.1; // 一格多寬、船頭邊緣的 z
