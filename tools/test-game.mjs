@@ -7,17 +7,27 @@ import { RULES, createGame, drifting } from "../drift2/game/rules.js";
 const types = (events) => events.map((e) => e.type);
 const run = (game, seconds, breathing = true, dt = 1 / 30) => { const all = []; for (let t = 0; t < seconds; t += dt) all.push(...game.tick(dt, breathing)); return all; };
 
-test("琥珀：第一顆比較快，最多三顆，採完重新長", () => {
+test("琥珀：醒來就有一顆，最多三顆，採完重新長", () => {
   const g = createGame();
-  run(g, RULES.amberFirst - 1);
-  assert.equal(g.state.amber.ripe, 0);
-  run(g, 2);
+  assert.equal(g.state.amber.ripe, RULES.amberStart);
+  run(g, RULES.amberEvery - 1);
   assert.equal(g.state.amber.ripe, 1);
+  run(g, 2);
+  assert.equal(g.state.amber.ripe, 2);
   run(g, 1000);
   assert.equal(g.state.amber.ripe, RULES.amberMost);
   assert.equal(g.pick(), RULES.amberMost);
   assert.equal(g.count("amber"), RULES.amberMost);
   assert.equal(g.pick(), 0);
+});
+test("開場的一顆琥珀就換得到第一株樹苗，第二株恢復原價", () => {
+  const g = createGame();
+  g.pick();
+  assert.equal(g.buy("0:1", "sapling"), true);
+  g.state.bag.amber = 2;
+  assert.equal(g.buy("0:8", "sapling"), false);
+  g.state.bag.amber = 3;
+  assert.equal(g.buy("0:8", "sapling"), true);
 });
 test("琥珀：一次過很久和一格一格過，結果一樣", () => {
   const a = createGame(), b = createGame();
@@ -32,8 +42,8 @@ test("餵冰：沒有冰不行，有冰會提早", () => {
   g.state.bag.ice = 1;
   assert.equal(g.feed(), true);
   assert.equal(g.count("ice"), 0);
-  run(g, RULES.amberFirst - RULES.iceBoost + 0.1);
-  assert.equal(g.state.amber.ripe, 1);
+  run(g, RULES.amberEvery - RULES.iceBoost + 0.1);
+  assert.equal(g.state.amber.ripe, 2);
 });
 test("氧氣：範圍內不消耗，離開才倒數，提醒和用完各一次，回來補滿", () => {
   const g = createGame();
@@ -64,7 +74,7 @@ test("交易：琥珀不夠不能換，有數量上限，每座島固定三種�
   assert.equal(g.buy("0:1", "sapling"), true);
   assert.equal(g.buy("0:1", "sapling"), false);
   assert.equal(g.buy("0:8", "sapling"), true);
-  assert.equal(g.count("amber"), 14);
+  assert.equal(g.count("amber"), 16); // 第一株 1 顆，第二株 3 顆
   const offers = g.offers("0:1").map((o) => o.item);
   assert.equal(offers.length, TRADES.basic.length + TRADES.extras);
   assert.equal(new Set(offers).size, offers.length);

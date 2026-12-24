@@ -5,7 +5,7 @@ import { DRIFTING, ITEMS, RECIPES, TRADES } from "./items.js";
 export const RULES = {
   amberEvery: 80,   // 樹多久結一顆琥珀
   amberMost: 3,     // 樹上最多同時掛幾顆，滿了就先不長
-  amberFirst: 45,   // 醒來後第一顆要等多久
+  amberStart: 1,    // 醒來時樹上已經有幾顆
   iceBoost: 40,     // 餵一塊冰，少等幾秒
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
@@ -20,7 +20,7 @@ const fresh = () => ({
   version: VERSION,
   s: 0,                  // 漂了多遠
   bag: {},               // 物品 → 數量
-  amber: { ripe: 0, wait: RULES.amberFirst },
+  amber: { ripe: RULES.amberStart, wait: RULES.amberEvery },
   air: RULES.air,
   saplings: [],          // 種在哪一格
   plates: [],            // 鋪在哪一格
@@ -129,7 +129,8 @@ export function createGame(saved) {
       while (extra.length < TRADES.extras && pool.length) extra.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
       return [...TRADES.basic, ...extra].map((o) => {
         const left = o.limit - (state.bought[island]?.[o.item] ?? 0);
-        return { ...o, left, ok: left > 0 && count("amber") >= o.price };
+        const price = o.first && !state.done["trade:" + o.item] ? o.first : o.price;
+        return { item: o.item, price, limit: o.limit, left, ok: left > 0 && count("amber") >= price };
       });
     },
     buy(island, item) {
@@ -137,6 +138,7 @@ export function createGame(saved) {
       if (!offer?.ok || !take({ amber: offer.price })) return false;
       (state.bought[island] ??= {})[item] = (state.bought[island][item] ?? 0) + 1;
       give(item);
+      state.done["trade:" + item] = true;
       first("trade");
       return true;
     },

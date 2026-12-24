@@ -26,10 +26,10 @@ export const RECIPES = {
   plate: { needs: { stone: 4 }, makes: 1 },
 };
 
-// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀，limit 是一座島最多換幾個
+// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀，limit 是一座島最多換幾個，first 是第一次換的價格
 export const TRADES = {
   basic: [
-    { item: "sapling", price: 3, limit: 1 },
+    { item: "sapling", price: 3, limit: 1, first: 1 }, // 第一株比較便宜，開場送的那顆琥珀就夠
     { item: "seed",    price: 1, limit: 3 },
     { item: "iron",    price: 1, limit: 4 },
   ],
