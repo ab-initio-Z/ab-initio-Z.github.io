@@ -1,0 +1,246 @@
+// 道具預覽：看 drift2/props/ 的東西有多大、會怎麼動、用了多少三角形，也可以試黑霧、勾索和聲音
+// 新增一種道具：在 THINGS 加一筆
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { randomFrom } from "../drift/models/kit.js";
+import { createTraveler } from "../drift/models/traveler.js";
+import { dry } from "../drift2/dry.js";
+import { alchemy } from "../drift2/props/alchemy.js";
+import { amber } from "../drift2/props/amber.js";
+import { chest } from "../drift2/props/chest.js";
+import { hookgun } from "../drift2/props/hookgun.js";
+import { ice } from "../drift2/props/ice.js";
+import { sapling } from "../drift2/props/sapling.js";
+import { createHook } from "../drift2/hook.js";
+import { createMist } from "../drift2/mist.js";
+import { createSound } from "../drift2/sound.js";
+
+const $ = (id) => document.getElementById(id);
+const sound = createSound();
+
+// make 回傳模型；amount 是滑桿：[名稱, 一開始的值, 拉動時做什麼]；act 是按鈕：[名稱, 按下時做什麼]
+const THINGS = {
+  chest: { name: "生鏽資源箱", make: chest, amount: ["打開多少", 0, (thing, k) => thing.open(k)] },
+  alchemy: { name: "初級煉金台", make: alchemy, amount: ["運轉多快", 0, (thing, k) => thing.work(k)] },
+  sapling: { name: "樹苗", make: sapling, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
+  amber: { name: "琥珀", make: amber },
+  ice: { name: "冰", make: ice },
+  hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
+  hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
+  mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
+};
+
+/* ---------- 畫面 ---------- */
+
+const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.05, 2000);
+const controls = new OrbitControls(camera, renderer.domElement);
+const fill = new THREE.HemisphereLight(0xc3d0ff, 0x38436a, 2), sun = new THREE.DirectionalLight(0xffd2a8, 3);
+sun.position.set(-4, 7, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(5, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x39456d, roughness: 1 }));
+floor.receiveShadow = true;
+const stars = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xcfdcff, size: 2, sizeAttenuation: false }));
+{
+  const random = randomFrom(5), list = [];
+  for (let i = 0; i < 2600; i++) list.push(...new THREE.Vector3().randomDirection().multiplyScalar(900 + random() * 200).toArray());
+  stars.geometry.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+}
+const traveler = createTraveler();
+dry(traveler.group);
+traveler.group.rotation.y = Math.PI; // 和道具一樣面向 +z
+scene.add(fill, sun, floor, stars, traveler.group);
+
+/* ---------- 需要場景的東西 ---------- */
+
+function hookScene() {
+  const group = new THREE.Group(), gun = hookgun(), hook = createHook(group);
+  gun.group.position.set(0.32, 1.25, 0.35);
+  gun.group.rotation.y = Math.PI;
+  group.add(gun.group);
+  let n = 0, last = 0, prize = null;
+  const place = () => {
+    prize = (n++ % 2 ? amber : ice)(randomFrom(n));
+    prize.group.position.set(-2 + (n % 3) * 1.8, 0.6 + (n % 2), 9);
+    group.add(prize.group);
+  };
+  place();
+  return {
+    group,
+    fire() {
+      if (hook.fire({ from: () => gun.group.localToWorld(gun.muzzle.clone()), target: prize.group, done() { sound.play("got"); prize.group.removeFromParent(); place(); } })) sound.play("hook");
+    },
+    update(t) {
+      const dt = Math.min(t - last, 0.1);
+      last = t;
+      gun.group.lookAt(gun.group.position.clone().multiplyScalar(2).sub(prize.group.getWorldPosition(new THREE.Vector3())));
+      gun.hook.visible = !hook.busy;
+      gun.turning = hook.busy ? 16 : 0;
+      gun.update(t);
+      prize.update(t);
+      hook.update(dt);
+    },
+    drop() { hook.cancel(); },
+  };
+}
+
+function mistScene() {
+  const mist = createMist(), home = new THREE.Vector3(), player = new THREE.Vector3();
+  let last = null, radius = 15;
+  return {
+    group: mist.group, danger: 0,
+    push() { radius += 5; mist.push(); },
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1);
+      last = t;
+      player.set(traveler.group.position.x, 0, this.danger > 0 ? 18 : 0); // 離開範圍時，人在漂浮物後方
+      traveler.group.position.z = player.z;
+      mist.update(dt, { home, yaw: 0, radius, player, danger: this.danger });
+      sound.mood({ danger: this.danger, dark: 0 });
+    },
+  };
+}
+
+/* ---------- 切換 ---------- */
+
+const query = new URLSearchParams(location.search);
+let name = Object.hasOwn(THINGS, query.get("m") ?? "") ? query.get("m") : "chest", seed = Number(query.get("seed")) || 1, thing = null;
+for (const [key, { name: text }] of Object.entries(THINGS)) $("model").add(new Option(text, key, false, key === name));
+
+const narrow = () => THREE.MathUtils.clamp(1.1 / camera.aspect, 1, 2.4); // 畫面窄的時候站遠一點
+function aim() {
+  const { wide } = THINGS[name];
+  if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
+    controls.target.set(0, 3, 20);
+    camera.position.set(-5, 4.2, -12);
+  } else if (name === "hook") {
+    controls.target.set(0, 1, 4);
+    if (camera.aspect < 1) camera.position.set(-6, 5, -11); // 畫面窄的時候從背後看，勾子才不會飛出畫面
+    else camera.position.set(-7, 3.4, -2);
+  } else {
+    const box = new THREE.Box3().setFromObject(thing.group), size = box.getSize(new THREE.Vector3()), people = $("person").checked;
+    box.getCenter(controls.target);
+    if (people) controls.target.set(controls.target.x - 0.5, 0.9, 0);
+    const far = Math.max(size.x, size.y, size.z, people ? 2 : 0) * 1.9 * narrow();
+    camera.position.copy(controls.target).add(new THREE.Vector3(0.45, 0.38, 1).normalize().multiplyScalar(far));
+  }
+  controls.update();
+}
+
+function load() {
+  thing?.drop?.();
+  if (thing) scene.remove(thing.group);
+  const { make, amount, act, lift = 0, wide } = THINGS[name];
+  thing = make(randomFrom(seed));
+  thing.group.position.y += lift;
+  scene.add(thing.group);
+  $("amountRow").hidden = $("amount").hidden = !amount;
+  if (amount) {
+    $("amountName").textContent = amount[0];
+    $("amount").value = amount[1];
+    slide();
+  }
+  $("act").hidden = !act;
+  if (act) $("act").textContent = act[0];
+  sound.mood({ danger: 0, dark: 0 });
+  thing.update(performance.now() / 1000);
+  look();
+  aim();
+  count();
+  history.replaceState(null, "", `?m=${name}&seed=${seed}`);
+  dispatchEvent(new Event("checkscene"));
+}
+function look() {
+  const { wide } = THINGS[name], dark = wide || $("space").checked;
+  $("space").disabled = !!wide;
+  floor.visible = !wide;
+  stars.visible = dark;
+  scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
+  fill.intensity = dark ? 0.75 : 2;
+  traveler.group.visible = wide || name === "hook" || $("person").checked;
+  traveler.group.position.set(wide || name === "hook" ? 0 : -1.5, 0, 0);
+}
+function count() {
+  let triangles = 0, draws = 0;
+  thing.group.traverse((o) => {
+    if (!o.isMesh) return;
+    draws++;
+    triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.instanceCount !== Infinity && o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1);
+  });
+  const text = [`${Math.round(triangles).toLocaleString()} 個三角形，${draws} 次繪製`];
+  if (!THINGS[name].wide && name !== "hook") {
+    const size = new THREE.Box3().setFromObject(thing.group).getSize(new THREE.Vector3());
+    text.push(`寬 ${size.x.toFixed(2)}、高 ${size.y.toFixed(2)}、深 ${size.z.toFixed(2)} 公尺`);
+  }
+  $("info").textContent = text.join("。");
+}
+function slide() {
+  const k = Number($("amount").value);
+  $("amountValue").textContent = `${Math.round(k * 100)}%`;
+  THINGS[name].amount?.[2](thing, k);
+}
+
+$("model").addEventListener("change", () => { name = $("model").value; load(); });
+$("next").addEventListener("click", () => { seed++; load(); });
+$("reset").addEventListener("click", aim);
+$("amount").addEventListener("input", () => { sound.start(); slide(); });
+$("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](thing); });
+$("person").addEventListener("change", () => { look(); aim(); });
+$("space").addEventListener("change", look);
+
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", plant: "種樹" };
+for (const key of sound.names) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = SOUNDS[key] ?? key;
+  b.addEventListener("click", async () => { await sound.start(); sound.play(key); });
+  $("sounds").append(b);
+}
+const mute = document.createElement("button");
+mute.type = "button";
+mute.textContent = "靜音";
+mute.setAttribute("aria-pressed", "false");
+mute.addEventListener("click", () => { sound.muted = !sound.muted; mute.setAttribute("aria-pressed", sound.muted); mute.textContent = sound.muted ? "開聲音" : "靜音"; });
+$("sounds").append(mute);
+
+function resize() {
+  const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  if (w > 640) camera.setViewOffset(w + 296, h, 0, 0, w, h); // 讓東西在面板右邊的空位中間
+  else camera.setViewOffset(w, h * 1.3, 0, h * 0.37, w, h); // 手機的面板在下面，東西放在上半部
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+globalThis.checkScene = {
+  renderer, scene, camera, skip: [floor, stars, traveler.group], only: ["palette"], why: "單一道具沒有遠近和路線，輪廓請看上面四張小圖",
+  get part() { return THINGS[name].name; },
+  draw: (from) => renderer.render(scene, from),
+  around() {
+    if (THINGS[name].wide || name === "hook") return { error: "這一項是動作和氣氛，不量輪廓。" };
+    const base = thing.group.position.y;
+    return {
+      group: thing.group, base, floor: base - 0.1, sides: [["正面", 0, 1], ["左側", -1, 0], ["右側", 1, 0], ["背面", 0, -1]],
+      eye: (way, { center, radius }) => center.clone().addScaledVector(way, radius * 2.6).setY(base + radius * 0.7),
+    };
+  },
+};
+
+resize();
+load();
+renderer.setAnimationLoop((now) => {
+  const t = now / 1000;
+  traveler.update(t, { stride: 0, pace: 0, dt: 1 / 60 });
+  thing.update(t);
+  controls.update();
+  renderer.render(scene, camera);
+});
