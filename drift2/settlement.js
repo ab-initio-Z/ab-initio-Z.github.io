@@ -24,13 +24,13 @@ const all = (culture, other = {}) => ({ ...Object.fromEntries(MIX_SLOTS.map((slo
 */
 export const FACTIONS = {
   fight: { name: "反擊派", slots: [all("teutonic", { crown: "medpunk", roof: "medpunk", door: "medpunk" }), all("medpunk", { base: "teutonic", window: "teutonic", column: "teutonic" })],
-    main: [{ form: "terrace", wide: 3, floors: 2 }, { form: "house", wide: 3, deep: 2, floors: 1 }, { form: "tower", floors: 2 }],
+    main: [{ form: "terrace", wide: 3, floors: 2 }, { form: "house", wide: 3, deep: 2, floors: 1 }, { form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 0, flag: "blade", color: 0xff7a2e, cloth: 0xa8322a },
   leave: { name: "逃離派", slots: [all("astral", { wall: "hyperborea" }), all("hyperborea", { roof: "astral", base: "astral", door: "astral" })],
-    main: [{ form: "house", wide: 3, deep: 1, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 1 }, { form: "house", wide: 1, deep: 2, floors: 2 }],
+    main: [{ form: "house", wide: 3, deep: 1, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 1 }, { form: "house", wide: 1, deep: 2, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "house", wide: 1, deep: 1, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 0, flag: "star", color: 0x7ff4ff, cloth: 0x2c4a8c },
   chaos: { name: "混亂派", slots: [all("industrial", { window: "maya", roof: "viking", base: "darkfantasy", column: "medpunk" }), all("darkfantasy", { wall: "industrial", door: "maya", roof: "medpunk", crown: "viking" }), all("maya", { wall: "teutonic", window: "industrial", column: "astral", crown: "darkfantasy" })],
-    main: [{ form: "house", wide: 3, deep: 2, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 2 }, { form: "tower", floors: 3 }],
+    main: [{ form: "house", wide: 3, deep: 2, floors: 2 }, { form: "house", wide: 3, deep: 1, floors: 2 }, { form: "tower", floors: 3 }, { form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }],
     small: [{ form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 45, flag: "split", color: 0xff5ad0, cloth: 0x4b3a5a },
 };
 
@@ -55,7 +55,12 @@ function design(faction, shape, seed) {
   const slots = faction.slots[seed % faction.slots.length];
   const pieces = assemble({ wide: 1, deep: 1, floors: 1, ...shape, slots, skin: null, lit: true, plates: shape.wide > 1, ruin: faction.ruin, seed: 1 + seed % 97, crown: slots.crown, base: slots.base })
     .filter((p) => !p.slot.startsWith("prop")); // 院子裡的東西會浮在斜坡上，不放
-  return { pieces, slots, size: footprint(pieces), triangles: trianglesOf(pieces) };
+  const feet = footing(pieces, 1);
+  return { pieces, slots, size: footprint(pieces), triangles: trianglesOf([...pieces, ...feet]) + (MOST_STEPS + 1) * 12 }; // 連石腳和台階一起算
+}
+// 斜坡上用石腳墊平
+function footing(pieces, deep) {
+  return pieces.filter((p) => p.slot === "base" && p.y < 0.01).map((p) => ({ ...p, y: -deep, h: deep, w: p.w - 0.4, d: p.d - 0.4, plain: true }));
 }
 
 function flag(faction, high = 7.5) {
@@ -132,11 +137,8 @@ export function* settlement({ seed, faction: id, side, heightAt, free, take, tow
   const parts = [];
   let triangles = 0;
   function build(plan, at) {
-    const { x, z, turn, low, high, steps } = at, c = Math.cos(turn), s = Math.sin(turn), floor = high - 0.3, deep = floor - low + 0.6;
-    const list = [...plan.pieces];
-    const under = list.filter((p) => p.slot === "base" && p.y < 0.01);
-    for (const p of under) list.push({ ...p, y: -deep, h: deep, w: p.w - 0.4, d: p.d - 0.4, plain: true }); // 斜坡上用石腳墊平
-    for (const p of list) {
+    const { x, z, turn, low, high, steps } = at, c = Math.cos(turn), s = Math.sin(turn), floor = high - 0.3, deep = Math.ceil((floor - low + 0.6) * 2) / 2; // 半公尺一級，形狀才能重複使用
+    for (const p of [...plan.pieces, ...footing(plan.pieces, deep)]) {
       spot.position.set(x + c * p.x + s * p.z, floor + p.y, z - s * p.x + c * p.z);
       spot.rotation.set(p.tilt?.[0] ?? 0, p.turn + turn, p.tilt?.[1] ?? 0);
       spot.scale.setScalar(p.size);
@@ -205,7 +207,7 @@ export function* settlement({ seed, faction: id, side, heightAt, free, take, tow
     const start = Math.floor(random() * faction.small.length);
     for (let k = 0; k < faction.small.length; k++) {
       const plan = design(faction, faction.small[(start + k) % faction.small.length], seed + n * 5 + 3);
-      if (triangles + plan.triangles + 800 > MOST) continue;
+      if (triangles + plan.triangles > MOST) continue;
       const at = look(plan, { ...middle, near: buildings[0].half.r + plan.size.r * 0.8, far: side * 0.36 });
       if (!at) continue;
       build(plan, at);
