@@ -1,0 +1,210 @@
+// 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
+// 所有時間的單位是秒，長度是公尺
+import { DRIFTING, ITEMS, RECIPES, TRADES } from "./items.js";
+
+export const RULES = {
+  amberEvery: 80,   // 樹多久結一顆琥珀
+  amberMost: 3,     // 樹上最多同時掛幾顆，滿了就先不長
+  amberFirst: 45,   // 醒來後第一顆要等多久
+  iceBoost: 40,     // 餵一塊冰，少等幾秒
+  airRadius: 15,    // 主樹的氧氣範圍
+  airPerSapling: 5, // 每多一棵樹，範圍大多少
+  air: 90,          // 離開範圍可以撐多久
+  airPerSaplingTime: 20,
+  airRefill: 6,     // 回到範圍裡，多久補滿
+  airLow: 0.3,      // 剩下幾成時提醒
+};
+const VERSION = 1;
+
+const fresh = () => ({
+  version: VERSION,
+  s: 0,                  // 漂了多遠
+  bag: {},               // 物品 → 數量
+  amber: { ripe: 0, wait: RULES.amberFirst },
+  air: RULES.air,
+  saplings: [],          // 種在哪一格
+  plates: [],            // 鋪在哪一格
+  deco: [],              // { item, cell }
+  opened: {},            // 開過的資源箱，用島的 key 記
+  bought: {},            // 島的 key → 物品 → 換了幾個
+  taken: {},             // 勾走的碎片
+  done: {},              // 第一次做到的事
+});
+
+// 固定的亂數：同一座島每次都一樣
+export function dice(text) {
+  let h = 2166136261;
+  for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6d2b79f5 | 0;
+    let t = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((t ^= t >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+export function createGame(saved) {
+  const state = load(saved);
+  let events = [];
+  const tell = (type, more = {}) => events.push({ type, ...more });
+  const first = (what) => { if (!state.done[what]) { state.done[what] = true; tell("first", { what }); } };
+  const count = (item) => state.bag[item] ?? 0;
+  function give(item, n = 1) {
+    if (!ITEMS[item] || !(n > 0)) return;
+    state.bag[item] = count(item) + n;
+    tell("got", { item, n });
+  }
+  const has = (needs) => Object.entries(needs).every(([item, n]) => count(item) >= n);
+  function take(needs) {
+    if (!has(needs)) return false;
+    for (const [item, n] of Object.entries(needs)) if (!(state.bag[item] -= n)) delete state.bag[item];
+    return true;
+  }
+
+  const game = {
+    state, count, has,
+    get airMost() { return RULES.air + state.saplings.length * RULES.airPerSaplingTime; },
+    get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling; },
+
+    // 每一格呼叫一次。breathing：在不在氧氣範圍裡。回傳這段時間發生的事
+    tick(dt, breathing) {
+      const { amber } = state;
+      for (let left = dt; amber.ripe < RULES.amberMost && left > 0;) {
+        const step = Math.min(left, amber.wait);
+        amber.wait -= step;
+        left -= step;
+        if (amber.wait <= 1e-9) {
+          amber.ripe++;
+          amber.wait = RULES.amberEvery;
+          tell("ripe", { ripe: amber.ripe });
+        }
+      }
+      const was = state.air, most = game.airMost;
+      state.air = breathing ? Math.min(most, was + most * dt / RULES.airRefill) : Math.max(0, was - dt);
+      if (!breathing && was > most * RULES.airLow && state.air <= most * RULES.airLow) tell("airLow", { left: state.air });
+      if (!breathing && was > 0 && state.air === 0) tell("airOut");
+      return game.flush();
+    },
+    flush() { const out = events; events = []; return out; },
+
+    // 樹
+    pick() {
+      const n = state.amber.ripe;
+      if (!n) return 0;
+      state.amber.ripe = 0;
+      give("amber", n);
+      first("amber");
+      return n;
+    },
+    feed() { // 餵冰
+      if (state.amber.ripe >= RULES.amberMost || !take({ ice: 1 })) return false;
+      state.amber.wait = Math.max(0.01, state.amber.wait - RULES.iceBoost);
+      first("feed");
+      return true;
+    },
+
+    // 漂流的碎片：key 是第幾塊，內容由 key 決定
+    hook(key) {
+      if (state.taken[key]) return null;
+      const { kind, n } = drifting(key);
+      state.taken[key] = 1;
+      give(kind, n);
+      first("hook");
+      return { kind, n };
+    },
+    // 很久以前漂過去的碎片不用再記
+    forget(keep) { for (const key of Object.keys(state.taken)) if (!keep(key)) delete state.taken[key]; },
+
+    // 島上
+    open(island) {
+      if (state.opened[island]) return null;
+      state.opened[island] = 1;
+      const random = dice("chest" + island), gifts = { stone: 4 + Math.floor(random() * 4), seed: 1 };
+      gifts[random() < 0.5 ? "iron" : "ice"] = 2;
+      for (const [item, n] of Object.entries(gifts)) give(item, n);
+      first("chest");
+      return gifts;
+    },
+    offers(island) {
+      const random = dice("trade" + island), pool = [...TRADES.extra], extra = [];
+      while (extra.length < TRADES.extras && pool.length) extra.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+      return [...TRADES.basic, ...extra].map((o) => {
+        const left = o.limit - (state.bought[island]?.[o.item] ?? 0);
+        return { ...o, left, ok: left > 0 && count("amber") >= o.price };
+      });
+    },
+    buy(island, item) {
+      const offer = game.offers(island).find((o) => o.item === item);
+      if (!offer?.ok || !take({ amber: offer.price })) return false;
+      (state.bought[island] ??= {})[item] = (state.bought[island][item] ?? 0) + 1;
+      give(item);
+      first("trade");
+      return true;
+    },
+
+    make(item) {
+      const recipe = RECIPES[item];
+      if (!recipe || !take(recipe.needs)) return false;
+      give(item, recipe.makes);
+      first("make");
+      return true;
+    },
+
+    save: () => JSON.stringify(state),
+  };
+  // 鋪地基和種樹：哪些格子能用由畫面那邊決定，這裡只管材料和重複
+  const at = (list, cell) => list.includes(cell);
+  game.lay = (cell) => {
+    if (at(state.plates, cell) || !take({ plate: 1 })) return false;
+    state.plates.push(cell);
+    first("build");
+    return true;
+  };
+  game.plant = (cell) => {
+    if (!at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !take({ sapling: 1 })) return false;
+    state.saplings.push(cell);
+    first("plant");
+    return true;
+  };
+  game.decorate = (cell, item) => {
+    if (!ITEMS[item]?.deco || !at(state.plates, cell) || at(state.saplings, cell) || state.deco.some((d) => d.cell === cell) || !take({ [item]: 1 })) return false;
+    state.deco.push({ item, cell });
+    return true;
+  };
+  return game;
+}
+
+// 第 key 塊碎片是什麼
+export function drifting(key) {
+  const random = dice("drift" + key), total = DRIFTING.reduce((n, d) => n + d.weight, 0);
+  let at = random() * total;
+  const { kind, gives: [least, most] } = DRIFTING.find((d) => (at -= d.weight) < 0) ?? DRIFTING[0];
+  return { kind, n: least + Math.floor(random() * (most - least + 1)) };
+}
+
+// 讀存檔：壞掉或看不懂的部分用新的補，不讓遊戲打不開
+function load(saved) {
+  const state = fresh();
+  let old;
+  try { old = typeof saved === "string" ? JSON.parse(saved) : saved; } catch { return state; }
+  if (!old || typeof old !== "object" || old.version !== VERSION) return state;
+  const number = (v, least = 0) => typeof v === "number" && Number.isFinite(v) && v >= least;
+  const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+  if (number(old.s)) state.s = old.s;
+  if (plain(old.bag)) for (const [item, n] of Object.entries(old.bag)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) state.bag[item] = n;
+  if (plain(old.amber)) {
+    if (Number.isInteger(old.amber.ripe) && old.amber.ripe >= 0) state.amber.ripe = Math.min(old.amber.ripe, RULES.amberMost);
+    if (number(old.amber.wait)) state.amber.wait = Math.min(old.amber.wait, RULES.amberEvery);
+  }
+  const cells = (list) => (Array.isArray(list) ? [...new Set(list.filter((c) => typeof c === "string" && /^-?\d+,-?\d+$/.test(c)))] : []);
+  state.plates = cells(old.plates);
+  state.saplings = cells(old.saplings).filter((c) => state.plates.includes(c));
+  const used = new Set(state.saplings);
+  for (const d of Array.isArray(old.deco) ? old.deco : []) if (d && ITEMS[d.item]?.deco && state.plates.includes(d.cell) && !used.has(d.cell)) {
+    used.add(d.cell);
+    state.deco.push({ item: d.item, cell: d.cell });
+  }
+  for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
+  if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
+  if (number(old.air)) state.air = Math.min(old.air, RULES.air + state.saplings.length * RULES.airPerSaplingTime);
+  return state;
+}

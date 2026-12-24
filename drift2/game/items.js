@@ -1,0 +1,44 @@
+// 遊戲裡的東西。只有資料，不碰畫面。要新增一種，在 ITEMS 加一筆
+export const ITEMS = {
+  stone:   { name: "石塊",     from: "漂流的小行星碎片" },
+  iron:    { name: "鐵鎳合金", from: "漂流的小行星碎片" },
+  ice:     { name: "冰",       from: "漂流的冰塊" },
+  amber:   { name: "琥珀",     from: "樹" },
+  plate:   { name: "石板地基", from: "用石塊拼成" },
+  sapling: { name: "樹苗",     from: "煉金台" },
+  seed:    { name: "種子",     from: "煉金台、資源箱" },
+  lantern: { name: "掛燈",     from: "煉金台", deco: true },
+  radio:   { name: "收音機",   from: "煉金台", deco: true },
+  cherry:  { name: "櫻花盆栽", from: "煉金台", deco: true },
+  rug:     { name: "編織地毯", from: "煉金台", deco: true },
+  chime:   { name: "風鈴",     from: "煉金台", deco: true },
+};
+
+// 漂在路上的碎片，weight 是相對的多寡，gives 是勾到一次拿到幾個（最少、最多）
+export const DRIFTING = [
+  { kind: "stone", weight: 6, gives: [2, 3] },
+  { kind: "ice",   weight: 3, gives: [1, 2] },
+  { kind: "iron",  weight: 1.5, gives: [1, 1] },
+];
+
+// 可以自己做的東西
+export const RECIPES = {
+  plate: { needs: { stone: 4 }, makes: 1 },
+};
+
+// 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀，limit 是一座島最多換幾個
+export const TRADES = {
+  basic: [
+    { item: "sapling", price: 3, limit: 1 },
+    { item: "seed",    price: 1, limit: 3 },
+    { item: "iron",    price: 1, limit: 4 },
+  ],
+  extra: [
+    { item: "lantern", price: 1, limit: 2 },
+    { item: "radio",   price: 3, limit: 1 },
+    { item: "cherry",  price: 2, limit: 1 },
+    { item: "rug",     price: 2, limit: 1 },
+    { item: "chime",   price: 1, limit: 1 },
+  ],
+  extras: 3,
+};

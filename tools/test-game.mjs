@@ -1,0 +1,123 @@
+// 測試 drift2/game/ 的遊戲規則：node --test tools/test-game.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ITEMS, TRADES } from "../drift2/game/items.js";
+import { RULES, createGame, drifting } from "../drift2/game/rules.js";
+
+const types = (events) => events.map((e) => e.type);
+const run = (game, seconds, breathing = true, dt = 1 / 30) => { const all = []; for (let t = 0; t < seconds; t += dt) all.push(...game.tick(dt, breathing)); return all; };
+
+test("琥珀：第一顆比較快，最多三顆，採完重新長", () => {
+  const g = createGame();
+  run(g, RULES.amberFirst - 1);
+  assert.equal(g.state.amber.ripe, 0);
+  run(g, 2);
+  assert.equal(g.state.amber.ripe, 1);
+  run(g, 1000);
+  assert.equal(g.state.amber.ripe, RULES.amberMost);
+  assert.equal(g.pick(), RULES.amberMost);
+  assert.equal(g.count("amber"), RULES.amberMost);
+  assert.equal(g.pick(), 0);
+});
+test("琥珀：一次過很久和一格一格過，結果一樣", () => {
+  const a = createGame(), b = createGame();
+  a.tick(130, true);
+  run(b, 130);
+  assert.equal(a.state.amber.ripe, b.state.amber.ripe);
+  assert.ok(Math.abs(a.state.amber.wait - b.state.amber.wait) < 0.1);
+});
+test("餵冰：沒有冰不行，有冰會提早", () => {
+  const g = createGame();
+  assert.equal(g.feed(), false);
+  g.state.bag.ice = 1;
+  assert.equal(g.feed(), true);
+  assert.equal(g.count("ice"), 0);
+  run(g, RULES.amberFirst - RULES.iceBoost + 0.1);
+  assert.equal(g.state.amber.ripe, 1);
+});
+test("氧氣：範圍內不消耗，離開才倒數，提醒和用完各一次，回來補滿", () => {
+  const g = createGame();
+  assert.deepEqual(types(run(g, 30)).filter((t) => t.startsWith("air")), []);
+  assert.equal(g.state.air, RULES.air);
+  assert.deepEqual(types(run(g, RULES.air + 20, false)).filter((t) => t.startsWith("air")), ["airLow", "airOut"]);
+  assert.equal(g.state.air, 0);
+  run(g, RULES.airRefill + 0.1);
+  assert.equal(g.state.air, RULES.air);
+});
+test("碎片：同一塊每次都一樣，只能勾一次", () => {
+  assert.deepEqual(drifting("12:3"), drifting("12:3"));
+  const g = createGame(), got = g.hook("12:3");
+  assert.equal(g.count(got.kind), got.n);
+  assert.equal(g.hook("12:3"), null);
+  g.forget(() => false);
+  assert.deepEqual(g.state.taken, {});
+});
+test("碎片：石塊最多，每種都會出現", () => {
+  const seen = {};
+  for (let i = 0; i < 3000; i++) { const { kind, n } = drifting(i); seen[kind] = (seen[kind] ?? 0) + 1; assert.ok(n >= 1 && n <= 3); }
+  assert.ok(seen.stone > seen.ice && seen.ice > seen.iron && seen.iron > 200, JSON.stringify(seen));
+});
+test("交易：琥珀不夠不能換，有數量上限，每座島固定三種裝飾", () => {
+  const g = createGame();
+  assert.equal(g.buy("0:1", "sapling"), false);
+  g.state.bag.amber = 20;
+  assert.equal(g.buy("0:1", "sapling"), true);
+  assert.equal(g.buy("0:1", "sapling"), false);
+  assert.equal(g.buy("0:8", "sapling"), true);
+  assert.equal(g.count("amber"), 14);
+  const offers = g.offers("0:1").map((o) => o.item);
+  assert.equal(offers.length, TRADES.basic.length + TRADES.extras);
+  assert.equal(new Set(offers).size, offers.length);
+  assert.deepEqual(offers, createGame().offers("0:1").map((o) => o.item));
+  assert.equal(g.buy("0:1", "沒有這種"), false);
+});
+test("建造：石塊拼石板、鋪一格、種樹，氧氣範圍變大", () => {
+  const g = createGame();
+  g.state.bag = { stone: 8, sapling: 2, lantern: 1 };
+  assert.equal(g.lay("1,0"), false);
+  assert.ok(g.make("plate") && g.make("plate"));
+  assert.equal(g.make("plate"), false);
+  assert.equal(g.plant("1,0"), false);
+  assert.ok(g.lay("1,0"));
+  assert.equal(g.lay("1,0"), false);
+  assert.equal(g.count("plate"), 1);
+  const before = g.airRadius;
+  assert.ok(g.plant("1,0"));
+  assert.equal(g.airRadius, before + RULES.airPerSapling);
+  assert.equal(g.plant("1,0"), false);
+  assert.equal(g.decorate("1,0", "lantern"), false);
+  assert.ok(g.lay("2,0") && g.decorate("2,0", "lantern"));
+  assert.equal(g.plant("2,0"), false);
+});
+test("資源箱：每座島開一次", () => {
+  const g = createGame();
+  assert.ok(g.open("0:1").stone >= 4);
+  assert.equal(g.open("0:1"), null);
+  assert.ok(g.open("0:8"));
+});
+test("存檔：讀回來一模一樣", () => {
+  const g = createGame();
+  g.state.bag = { stone: 9, amber: 9, sapling: 1 };
+  g.make("plate"); g.make("plate"); g.lay("1,0"); g.plant("1,0"); g.lay("1,1"); g.buy("0:1", "seed"); g.open("0:1"); g.hook("4");
+  run(g, 20, false);
+  g.state.s = 321.5;
+  assert.deepEqual(createGame(g.save()).state, g.state);
+});
+test("存檔：壞掉的不會讓遊戲打不開，也不會讀進奇怪的東西", () => {
+  const start = createGame().state;
+  for (const bad of ["", "{", "null", "[]", "3", '{"version":99}', '{"version":1,"bag":[1],"amber":7,"plates":{},"deco":[null,3],"bought":{"a":4},"air":"x","s":-5}'])
+    assert.deepEqual(createGame(bad).state, start, bad);
+  const g = createGame({ version: 1, bag: { stone: -3, ice: 1.5, 假的: 4, amber: 2, constructor: 9 }, amber: { ripe: 99, wait: 1e9 }, plates: ["1,0", "1,0", "x"], saplings: ["1,0", "9,9"], deco: [{ item: "stone", cell: "1,0" }, { item: "lantern", cell: "1,0" }], air: 1e9 });
+  assert.deepEqual(g.state.bag, { amber: 2 });
+  assert.equal(g.state.amber.ripe, RULES.amberMost);
+  assert.deepEqual([g.state.plates, g.state.saplings, g.state.deco], [["1,0"], ["1,0"], []]);
+  assert.equal(g.state.air, g.airMost);
+});
+test("第一次做到的事只提醒一次", () => {
+  const g = createGame();
+  g.hook("1"); g.hook("2");
+  assert.equal(types(g.flush()).filter((t) => t === "first").length, 1);
+});
+test("每種交易和碎片都是存在的物品", () => {
+  for (const { item } of [...TRADES.basic, ...TRADES.extra]) assert.ok(ITEMS[item], item);
+});
