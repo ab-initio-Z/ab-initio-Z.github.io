@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文明素材總覽</title>
+  <script src="../fresh.js?v=d590c091" async></script>
+  <style>
+    body { margin: 0; background: #c9d3dc; color: #14182c; font: 15px/1.4 system-ui, "Microsoft JhengHei", sans-serif; }
+    #cells { position: relative; width: 1600px; height: 1240px; }
+    canvas { position: absolute; inset: 0; }
+    #cells p { position: absolute; margin: 0; padding: 4px 8px; background: rgb(255 255 255 / 0.75); }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "./cultures.js": "./cultures.js?v=d590c091",
+        "./kit.js": "./kit.js?v=d590c091",
+        "./main.js": "./main.js?v=d590c091",
+        "./material.js": "./material.js?v=d590c091",
+        "./mix.js": "./mix.js?v=d590c091",
+        "./models/agartha.js": "./models/agartha.js?v=d590c091",
+        "./models/alchemy.js": "./models/alchemy.js?v=d590c091",
+        "./models/alpine.js": "./models/alpine.js?v=d590c091",
+        "./models/arcane.js": "./models/arcane.js?v=d590c091",
+        "./models/astral.js": "./models/astral.js?v=d590c091",
+        "./models/atlantis.js": "./models/atlantis.js?v=d590c091",
+        "./models/aztec.js": "./models/aztec.js?v=d590c091",
+        "./models/babylon.js": "./models/babylon.js?v=d590c091",
+        "./models/bavaria.js": "./models/bavaria.js?v=d590c091",
+        "./models/bohemia.js": "./models/bohemia.js?v=d590c091",
+        "./models/brickgothic.js": "./models/brickgothic.js?v=d590c091",
+        "./models/celtic.js": "./models/celtic.js?v=d590c091",
+        "./models/clockpunk.js": "./models/clockpunk.js?v=d590c091",
+        "./models/cozy.js": "./models/cozy.js?v=d590c091",
+        "./models/darkfantasy.js": "./models/darkfantasy.js?v=d590c091",
+        "./models/egypt.js": "./models/egypt.js?v=d590c091",
+        "./models/empire.js": "./models/empire.js?v=d590c091",
+        "./models/fachwerk.js": "./models/fachwerk.js?v=d590c091",
+        "./models/gothic.js": "./models/gothic.js?v=d590c091",
+        "./models/gothicfantasy.js": "./models/gothicfantasy.js?v=d590c091",
+        "./models/greece.js": "./models/greece.js?v=d590c091",
+        "./models/hansa.js": "./models/hansa.js?v=d590c091",
+        "./models/highfantasy.js": "./models/highfantasy.js?v=d590c091",
+        "./models/hyperborea.js": "./models/hyperborea.js?v=d590c091",
+        "./models/inca.js": "./models/inca.js?v=d590c091",
+        "./models/india.js": "./models/india.js?v=d590c091",
+        "./models/industrial.js": "./models/industrial.js?v=d590c091",
+        "./models/khmer.js": "./models/khmer.js?v=d590c091",
+        "./models/lemuria.js": "./models/lemuria.js?v=d590c091",
+        "./models/lowfantasy.js": "./models/lowfantasy.js?v=d590c091",
+        "./models/maya.js": "./models/maya.js?v=d590c091",
+        "./models/medpunk.js": "./models/medpunk.js?v=d590c091",
+        "./models/mu.js": "./models/mu.js?v=d590c091",
+        "./models/persia.js": "./models/persia.js?v=d590c091",
+        "./models/romanesque.js": "./models/romanesque.js?v=d590c091",
+        "./models/rome.js": "./models/rome.js?v=d590c091",
+        "./models/shang.js": "./models/shang.js?v=d590c091",
+        "./models/sumer.js": "./models/sumer.js?v=d590c091",
+        "./models/teutonic.js": "./models/teutonic.js?v=d590c091",
+        "./models/viking.js": "./models/viking.js?v=d590c091",
+        "./parts.js": "./parts.js?v=d590c091",
+        "./scene.js": "./scene.js?v=d590c091",
+        "./studio.js": "./studio.js?v=d590c091"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 檢查模型用：sheet.html?c=gothic 一次看一個文明的全部部件和組好的樣子；&only=wall,door 只看幾個、放大 -->
+  <div id="cells"></div>
+  <script type="module">
+    import * as THREE from "three";
+    import { CULTURES, SLOTS } from "./cultures.js";
+    import { MATERIAL } from "./material.js";
+    import { geometryOf, loadModels, models, partName, shapeOf } from "./parts.js";
+    import { FORMS, MIX_SLOTS, assemble } from "./mix.js";
+    import { studio } from "./studio.js";
+
+    const query = new URLSearchParams(location.search), id = query.get("c") ?? "gothic", only = query.get("only")?.split(",");
+    await loadModels([id]);
+    const holder = document.getElementById("cells"), W = 1600, H = 1240;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(W, H); renderer.setScissorTest(true);
+    holder.append(renderer.domElement);
+    const { scene, sun } = studio(renderer);
+    const recipe = (form, more) => ({ form, wide: 3, deep: 3, floors: 2, ruin: 0, plates: true, lit: false, slots: Object.fromEntries(MIX_SLOTS.map((s) => [s, id])), ...FORMS[form].start, ...more });
+    const cells = [
+      ...Object.keys(SLOTS).map((slot) => ({ name: `${slot} ${partName(id, slot)}`, slot, pieces: [{ culture: id, slot, x: 0, y: slot === "ornament" ? 1.1 : 0, z: 0, turn: 0, size: 1, w: 8, d: 8, h: 1 }] })),
+      ...[["house"], ["hall"], ["tower", { floors: 2 }], ["terrace", { floors: 3 }]].map(([f, more]) => ({ name: `組合：${FORMS[f].name}`, slot: f, pieces: assemble(recipe(f, more)) })),
+    ].filter((c) => !only || only.includes(c.slot));
+    const cols = only ? Math.ceil(Math.sqrt(cells.length)) : 4, rows = Math.ceil(cells.length / cols), cw = W / cols, ch = H / rows;
+    const camera = new THREE.PerspectiveCamera(30, cw / ch, 0.1, 500), placer = new THREE.Object3D();
+    const totals = [];
+    for (const [n, cell] of cells.entries()) {
+      const group = new THREE.Group();
+      let count = 0;
+      for (const p of cell.pieces) {
+        const mesh = new THREE.Mesh(geometryOf(p), MATERIAL);
+        mesh.position.set(p.x, p.y, p.z); mesh.rotation.y = p.turn; mesh.scale.setScalar(p.size);
+        mesh.castShadow = mesh.receiveShadow = true;
+        count += shapeOf(p).role.length / 3;
+        group.add(mesh);
+      }
+      if (cell.pieces.length === 1 && !["ornament"].includes(cell.slot)) { // 旁邊站一個 1.8 公尺高的人
+        const man = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.36, 3, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        const box = new THREE.Box3().setFromObject(group); man.position.set(box.max.x + 0.6, 0.9, box.max.z); man.castShadow = true; group.add(man);
+      }
+      scene.add(group);
+      const box = new THREE.Box3().setFromObject(group), ball = box.getBoundingSphere(new THREE.Sphere());
+      const dir = new THREE.Vector3(0.55, 0.38, 1).normalize();
+      camera.position.copy(ball.center).addScaledVector(dir, ball.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 0.98); camera.lookAt(ball.center);
+      sun.position.copy(ball.center).add(new THREE.Vector3(-0.6, 1.1, 0.9).multiplyScalar(ball.radius * 2)); sun.target.position.copy(ball.center); sun.target.updateMatrixWorld();
+      Object.assign(sun.shadow.camera, { left: -ball.radius, right: ball.radius, top: ball.radius, bottom: -ball.radius, near: 0.1, far: ball.radius * 5 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = ball.radius / 300;
+      const x = (n % cols) * cw, y = Math.floor(n / cols) * ch;
+      renderer.setViewport(x, H - y - ch, cw, ch); renderer.setScissor(x, H - y - ch, cw - 2, ch - 2);
+      renderer.render(scene, camera);
+      scene.remove(group);
+      const label = document.createElement("p");
+      label.textContent = `${cell.name}　${count} 三角形`; label.style.left = x + "px"; label.style.top = y + "px";
+      holder.append(label);
+      totals.push([cell.slot, count]);
+    }
+    document.title = `完成 ${CULTURES[id].name}`;
+    document.body.dataset.ready = "1";
+  </script>
+</body>
+</html>
