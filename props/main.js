@@ -19,6 +19,7 @@ import { sapling } from "../drift2/props/sapling.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
 import { createSound } from "../drift2/sound.js";
+import { FACTIONS, settlement, settlementReady } from "../drift2/settlement.js";
 
 const $ = (id) => document.getElementById(id);
 const sound = createSound();
@@ -37,6 +38,7 @@ const THINGS = {
   chime: { name: "風鈴", make: chime },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
+  ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
 };
 
@@ -118,6 +120,26 @@ function mistScene() {
   };
 }
 
+// 聚落：放在一塊有起伏的地上，和真的島差不多大
+function village(faction) {
+  const SIDE = 62, taken = [], group = new THREE.Group();
+  const heightAt = (x, z) => Math.sin(x * 0.11 + seed) * 0.9 + Math.sin(z * 0.13 + seed * 2) * 0.8 + Math.sin((x + z) * 0.05) * 0.6;
+  const work = settlement({ seed, faction, side: SIDE, heightAt, toward: { x: 0, z: SIDE }, free: (x, z, r) => Math.hypot(x, z) + r < SIDE / 2 && taken.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 0.7), take: (x, z, r) => taken.push({ x, z, r }) });
+  let step = work.next();
+  while (!step.done) step = work.next();
+  const ground = new THREE.PlaneGeometry(SIDE, SIDE, 62, 62).rotateX(-Math.PI / 2), { position } = ground.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i), k = Math.min(1, SIDE / 2 / (Math.hypot(x, z) || 1)); // 收成圓的
+    position.setXYZ(i, x * k, heightAt(x * k, z * k), z * k);
+  }
+  ground.computeVertexNormals();
+  const land = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: 0x4d5672, roughness: 1, flatShading: true }));
+  land.receiveShadow = true;
+  land.userData.ground = true;
+  group.add(land, step.value.group);
+  return { group, update() {} };
+}
+
 /* ---------- 切換 ---------- */
 
 const query = new URLSearchParams(location.search);
@@ -130,6 +152,9 @@ function aim() {
   if (wide) { // 站在漂浮物前方往船尾看，旅人在中間
     controls.target.set(0, 3, 20);
     camera.position.set(-5, 4.2, -12);
+  } else if (THINGS[name].big) {
+    controls.target.set(0, 4, 0);
+    camera.position.set(16, 17, 44).multiplyScalar(narrow());
   } else if (name === "hook") {
     controls.target.set(0, 1, 4);
     if (camera.aspect < 1) camera.position.set(-6, 5, -11); // 畫面窄的時候從背後看，勾子才不會飛出畫面
@@ -168,24 +193,28 @@ function load() {
   dispatchEvent(new Event("checkscene"));
 }
 function look() {
-  const { wide } = THINGS[name], dark = wide || $("space").checked;
+  const { wide, big } = THINGS[name], dark = wide || $("space").checked;
   $("space").disabled = !!wide;
-  floor.visible = !wide;
+  floor.visible = !wide && !big;
+  const reach = big ? 40 : 6; // 影子涵蓋多大
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 40 + reach * 3 });
+  sun.position.set(-4, 7, 5).multiplyScalar(big ? 8 : 1);
+  sun.shadow.camera.updateProjectionMatrix();
   stars.visible = dark;
   scene.background = new THREE.Color(dark ? 0x050a18 : 0x1a2442);
   fill.intensity = dark ? 0.75 : 2;
   traveler.group.visible = wide || name === "hook" || $("person").checked;
-  traveler.group.position.set(wide || name === "hook" ? 0 : -1.5, 0, 0);
+  traveler.group.position.set(wide || name === "hook" ? 0 : big ? 9 : -1.5, big ? 1.5 : 0, big ? 24 : 0);
 }
 function count() {
   let triangles = 0, draws = 0;
   thing.group.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || o.userData.ground) return;
     draws++;
     triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.instanceCount !== Infinity && o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1);
   });
   const text = [`${Math.round(triangles).toLocaleString()} 個三角形，${draws} 次繪製`];
-  if (!THINGS[name].wide && name !== "hook") {
+  if (!THINGS[name].wide && !THINGS[name].big && name !== "hook") {
     const size = new THREE.Box3().setFromObject(thing.group).getSize(new THREE.Vector3());
     text.push(`寬 ${size.x.toFixed(2)}、高 ${size.y.toFixed(2)}、深 ${size.z.toFixed(2)} 公尺`);
   }
@@ -247,6 +276,7 @@ globalThis.checkScene = {
 
 resize();
 load();
+settlementReady.then(() => THINGS[name].big && load()); // 聚落的模型另外載入
 renderer.setAnimationLoop((now) => {
   const t = now / 1000;
   traveler.update(t, { stride: 0, pace: 0, dt: 1 / 60 });
