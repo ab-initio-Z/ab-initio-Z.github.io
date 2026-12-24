@@ -7,9 +7,10 @@ import { island } from "./models/island.js";
 import { reef } from "./models/reef.js";
 import { ruin } from "./models/ruin.js";
 import { debris } from "./models/debris.js";
+import { belt } from "./models/belt.js";
 import { school } from "./models/creatures.js";
 
-export const MAKERS = { island, reef, ruin, debris, school };
+export const MAKERS = { island, reef, ruin, debris, school, belt };
 
 export function createBoat() {
   const raft = createRaft();

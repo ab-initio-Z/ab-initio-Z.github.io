@@ -82,6 +82,7 @@ function bakeMoving(renderer, mesh) {
 const v = new THREE.Vector3();
 const normalMatrix = new THREE.Matrix3();
 const tint = new THREE.Color();
+const placed = new THREE.Matrix4();
 
 // position、normal + 發光程度、color + 材質、紋路座標 + 是否有白浪
 function gather(renderer, objects, center, limit) {
@@ -108,9 +109,12 @@ function gather(renderer, objects, center, limit) {
     const baked = alive ? bakeMoving(renderer, o) : null;
     const copies = o.isInstancedMesh ? o.count : 1;
     const each = n / copies;
-    normalMatrix.getNormalMatrix(o.matrixWorld);
     const base = o.material.color;
     for (let c = 0; c < copies; c++) {
+      // 隕石帶這類很多份的物件，每一份有自己的位置
+      if (o.isInstancedMesh) placed.fromArray(o.instanceMatrix.array, c * 16).premultiply(o.matrixWorld);
+      else placed.copy(o.matrixWorld);
+      normalMatrix.getNormalMatrix(placed);
       if (o.instanceColor) o.getColorAt(c, tint);
       else tint.setRGB(1, 1, 1);
       tint.multiply(base);
@@ -124,7 +128,7 @@ function gather(renderer, objects, center, limit) {
           }
           normal[at * 4 + 3] = attributes.aGlow.getX(i);
         } else {
-          v.fromBufferAttribute(attributes.position, i).applyMatrix4(o.matrixWorld).toArray(position, at * 3);
+          v.fromBufferAttribute(attributes.position, i).applyMatrix4(placed).toArray(position, at * 3);
           v.fromBufferAttribute(attributes.normal, i).applyMatrix3(normalMatrix).normalize().toArray(normal, at * 4);
           normal[at * 4 + 3] = o.material.isMeshBasicMaterial ? 1 : 0;
         }
@@ -201,7 +205,7 @@ const TRACE = /* glsl */ `
       float d = sea ? toSea : hit ? dist : 1e5;
 
       if (under) { // 水會吸收光，紅色最快消失
-        vec3 keep = exp(-min(d, 24.0) * vec3(0.085, 0.022, 0.016));
+        vec3 keep = exp(-min(d, 24.0) * vec3(0.040, 0.012, 0.009));
         light += power * DEEP * uDim * 1.1 * (1.0 - keep);
         power *= keep;
       } else if (d < 1e5) { // 遠處的霧
@@ -232,7 +236,7 @@ const TRACE = /* glsl */ `
           rd.y = under ? min(rd.y, -0.001) : max(rd.y, 0.001);
         } else {
           if (!under) { // 水本身散射出來的藍綠色
-            light += power * SEA * uDim * 0.10;
+            light += power * SEA * uDim * 0.05;
             power *= 0.9;
           }
           rd = through;
@@ -250,7 +254,7 @@ const TRACE = /* glsl */ `
           ? mix(DEEP * uDim, galaxy(rd), smoothstep(0.05, 0.28, abs(rd.y))) // 水中的遠方是深藍
           : sky(rd);
         // 星帶本來就在水裡，把水吸掉的顏色補回來，才會和即時畫面一樣
-        if (under && rd.y < 0.0) far += river(ro.xz, rd.xz / max(-rd.y, 0.05), max(ro.y, -7.0)) * vec3(7.0, 1.7, 1.45) * smoothstep(0.05, 0.28, -rd.y);
+        if (under && rd.y < 0.0) far += river(ro.xz, rd.xz / max(-rd.y, 0.05), max(ro.y, -7.0)) * vec3(2.6, 1.33, 1.24) * smoothstep(0.05, 0.28, -rd.y);
         if (!mirror) far = min(far, vec3(1.5)) + mix(uGroundLight, uSkyLight, rd.y * 0.5 + 0.5) * (under ? 0.5 : 1.0);
         light += power * far;
         break;
@@ -290,7 +294,9 @@ const TRACE = /* glsl */ `
         if (shape.w > 0.8) break;
       }
       float rough, metal;
+      vec3 clean = color;
       surfaceLook(kind, grain.xyz, width, color, rough, metal);
+      color = mix(clean, color, surfaceDetail(kind));
       surfaceWet(p.y, color, rough);
       float edge = 0.16 + 0.07 * sin(p.x * 1.9 + uTime * 1.1) + 0.05 * sin(p.z * 3.1 - uTime * 1.6);
       float foam = grain.w * smoothstep(edge + 0.05, edge, p.y) * smoothstep(-0.5, -0.05, p.y);
@@ -368,7 +374,7 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern, show 
   const normals = new FloatVertexAttributeTexture();
   const colors = new FloatVertexAttributeTexture();
   const grains = new FloatVertexAttributeTexture();
-  const total = (light, color) => color.copy(light).multiplyScalar(1.65 / Math.PI);
+  const total = (light, color) => color.copy(light).multiplyScalar(2.1 / Math.PI);
 
   const tracing = new THREE.ShaderMaterial({
     uniforms: {

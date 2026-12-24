@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
-export const FOG = new THREE.Color(0x1d3870);
+export const FOG = new THREE.Color(0x0a2438);
 export const SUN = new THREE.Vector3(0.25, 0.68, -0.8).normalize(); // 黑洞的方向，也是主光的方向
 export const SUN_COLOR = new THREE.Color(0xffcfa0).multiplyScalar(3);
 
@@ -13,8 +13,8 @@ export const COMMON = /* glsl */ `
   uniform float uTime;
   uniform vec3 uFog;
   uniform float uDim;
-  const vec3 SEA = vec3(0.012, 0.085, 0.27);   // 海水本身的深藍
-  const vec3 DEEP = vec3(0.007, 0.035, 0.125); // 水中的遠方，kit.js 也有一份
+  const vec3 SEA = vec3(0.003, 0.045, 0.100);   // 海水本身的深藍
+  const vec3 DEEP = vec3(0.002, 0.016, 0.044); // 水中的遠方，kit.js 也有一份
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -118,7 +118,7 @@ export const SKY = /* glsl */ `
 
   vec3 sky(vec3 rd) {
     float up = max(rd.y, 0.0);
-    vec3 col = mix(uFog / max(uDim, 0.01), mix(vec3(0.010, 0.030, 0.120), vec3(0.003, 0.006, 0.034), smoothstep(0.15, 0.8, up)), pow(up, 0.42));
+    vec3 col = mix(uFog / max(uDim, 0.01), mix(vec3(0.0015, 0.008, 0.024), vec3(0.0004, 0.0015, 0.008), smoothstep(0.1, 0.7, up)), pow(up, 0.5));
     vec2 cloud = rd.xz / (0.6 + up);
     float n = fbm(cloud * 2.0 + 4.0);
     // 一條橫過天空的星河：星星比較密，中間有暗色的塵埃
@@ -126,15 +126,15 @@ export const SKY = /* glsl */ `
     float lane = exp(-off * off * 16.0);
     float dust = smoothstep(0.38, 0.72, fbm(cloud * 3.4 + 40.0)) * exp(-off * off * 70.0);
     float veil = smoothstep(0.0, 0.4, up);
-    col += vec3(0.030, 0.045, 0.105) * lane * (0.35 + n) * (1.0 - 0.8 * dust) * veil;
+    col += vec3(0.005, 0.010, 0.022) * lane * (0.35 + n) * (1.0 - 0.8 * dust) * veil;
     // 很遠的兩個星系，和海平線上一點緩慢呼吸的光
     col += farGalaxy(rd, normalize(vec3(-0.78, 0.42, -0.46)), vec2(0.045, 0.014), 0.5) * vec3(0.42, 0.40, 0.85);
     col += farGalaxy(rd, normalize(vec3(0.70, 0.30, 0.65)), vec2(0.030, 0.012), -0.7) * vec3(0.75, 0.32, 0.45);
     vec3 beacon = normalize(vec3(-0.42, 0.012, -0.91));
     col += vec3(0.35, 0.45, 1.0) * exp(-length((rd - beacon) * vec3(1.0, 0.28, 1.0)) * 75.0) * (0.45 + 0.35 * sin(uTime * 0.22)) / sqrt(uDim);
-    col += vec3(0.008, 0.022, 0.085) * smoothstep(0.35, 0.8, n) * veil; // 藍色星雲
+    col += vec3(0.001, 0.004, 0.012) * smoothstep(0.35, 0.8, n) * veil; // 藍色星雲
     float m = fbm(cloud * 1.3 + 21.0);
-    col += mix(vec3(0.018, 0.007, 0.060), vec3(0.032, 0.005, 0.022), smoothstep(0.4, 0.65, n)) * smoothstep(0.52, 0.8, m) * veil; // 淡淡的紫與紅
+    col += mix(vec3(0.004, 0.002, 0.013), vec3(0.006, 0.001, 0.005), smoothstep(0.4, 0.65, n)) * smoothstep(0.52, 0.8, m) * veil; // 淡淡的紫與紅
 
     // 黑洞平面上的座標，1 = 黑洞半徑
     vec3 side = normalize(cross(uSun, vec3(0, 1, 0)));
@@ -144,11 +144,11 @@ export const SKY = /* glsl */ `
     q = mat2(0.94, 0.34, -0.34, 0.94) * q; // 吸積盤稍微歪一點
     float r = facing > 0.0 ? length(q) : 99.0;
 
-    vec3 stars = skyStars(rd, 60.0, mix(0.06, 0.2, lane)) + skyStars(rd, 130.0, mix(0.08, 0.42, lane) * (1.0 - 0.6 * dust)) * 0.8 + bigStars(rd);
+    vec3 stars = skyStars(rd, 60.0, mix(0.035, 0.11, lane)) + skyStars(rd, 130.0, mix(0.05, 0.22, lane) * (1.0 - 0.6 * dust)) * 0.8 + bigStars(rd);
     col += stars * smoothstep(0.02, 0.25, up) * smoothstep(1.2, 2.2, r);
 
     if (r < 40.0) {
-      col += vec3(1.0, 0.16, 0.05) * (0.50 * exp(-r * 0.75) + 0.012 * exp(-r * 0.25));
+      col += vec3(1.0, 0.16, 0.05) * (0.34 * exp(-r * 0.95) + 0.004 * exp(-r * 0.3));
       col *= smoothstep(0.93, 1.03, r); // 事件視界：全黑
       col += vec3(1.0, 0.42, 0.16) * 2.2 * exp(-pow((r - 1.07) * 14.0, 2.0)); // 光環
       col += vec3(1.0, 0.25, 0.08) * 0.9 * smoothstep(1.0, 1.15, r) * smoothstep(2.0, 1.1, r);
@@ -221,7 +221,7 @@ export const SKY = /* glsl */ `
     float arm = 0.5 + 0.5 * cos(2.0 * a + 4.2 * log(r + 0.08) + (dust - 0.5) * 1.6);
     float glow = exp(-r * 1.25) * (0.05 + 1.1 * pow(arm, 3.0)) * (0.1 + 1.5 * dust * dust);
 
-    vec3 col = vec3(0.007, 0.045, 0.150);
+    vec3 col = vec3(0.0015, 0.018, 0.046);
     vec3 tint = mix(vec3(1.0, 0.72, 0.5), vec3(0.28, 0.45, 1.0), smoothstep(0.05, 0.5, r));
     tint = mix(tint, vec3(0.75, 0.3, 0.85), smoothstep(0.5, 0.75, fbm(turned * 3.0 + 9.0)) * 0.6);
     col += tint * glow * 1.1;
@@ -346,10 +346,10 @@ export function createWater(time) {
 
           vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
           float facing = max(dot(n, toEye / dist), 0.0);
-          float mirror = mix(0.035, 1.0, pow(1.0 - facing, 5.0)); // 往下看幾乎全透明，平視時才像鏡子
+          float mirror = mix(0.015, 0.72, pow(1.0 - facing, 5.5)); // 往下看幾乎全透明，平視時才像鏡子
           vec2 uv = vMirror.xy / vMirror.w + s * vec2(0.45, 0.9);
           vec3 col = texture2D(tDiffuse, uv).rgb;
-          col = mix(SEA * uDim, col, 0.35 + 0.45 * mirror); // 水本身的顏色
+          col = mix(SEA * uDim, col, 0.7 + 0.3 * mirror); // 水本身的顏色
           float crest = smoothstep(0.050, 0.075, length(s)) * exp(-dist * 0.03);
           col += vec3(0.50, 0.72, 1.0) * (crest * 0.10 + max(ring, 0.0) * 0.07) * uDim;
 
@@ -360,7 +360,7 @@ export function createWater(time) {
           vec2 fineS = s + glint(vWorld.xz) * near;
           vec3 fineN = normalize(vec3(-fineS.x, 1.0, -fineS.y));
           float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.10, near));
-          vec3 light = uSunColor * GLOW * 0.6 * min(shine, 2.6) * uDim * (1.0 - haze * 0.8);
+          vec3 light = uSunColor * GLOW * 0.4 * min(shine, 2.6) * uDim * (1.0 - haze * 0.8);
 
           float alpha = max(mirror, haze);
           float solid = max(alpha, min(dot(light, vec3(0.33)), 1.0));

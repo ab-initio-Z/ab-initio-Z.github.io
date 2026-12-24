@@ -136,7 +136,7 @@ const BEAMS = /* glsl */ `
         float off = length((uv - uSunAt.xy) * vec2(wide, 1.0));
         col += textureLod(uBright, uv, 0.0).rgb * smoothstep(0.42, 0.1, off) * k;
       }
-      col *= vec3(1.0, 0.62, 0.42) * uSunAt.z * 0.009;
+      col *= vec3(1.0, 0.62, 0.42) * uSunAt.z * 0.004;
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -170,8 +170,16 @@ const FINISH = /* glsl */ `
     return sum / total;
   }
 
+  // 凸出來的稜線：平面上深度的倒數是線性的，中間比兩邊近就是稜線
+  float ridge(float away, vec2 way) {
+    float l = awayAt(vUv - way), r = awayAt(vUv + way);
+    float across = length(way * uLens * 2.0); // 視角大小，乘上距離就是實際寬度
+    if (max(abs(l - away), abs(r - away)) > away * across * 5.0) return 0.0; // 輪廓外緣不算
+    return max((2.0 / away - 1.0 / l - 1.0 / r) * away / across, 0.0);
+  }
+
   void main() {
-    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * 0.14;
+    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * 0.11;
     if (uFull > 0.5) {
       float away = awayAt(vUv);
       if (away < 180.0) {
@@ -179,6 +187,13 @@ const FINISH = /* glsl */ `
         float height = (uCamera * vec4(placeAt(vUv, away), 1.0)).y;
         if (uCamera[3].y > 0.0) open = mix(1.0, open, smoothstep(-0.6, 0.1, height)); // 隔著水面就不加深
         open = mix(open, 1.0, smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b)))); // 發光的地方不會變暗
+        if (away < 70.0) { // 倒角光：稜線亮一點，像磨過邊
+          vec2 texel = 1.0 / vec2(textureSize(uDepth, 0));
+          vec2 way = texel * clamp(0.022 / (away * uLens.y * 2.0 * texel.y), 1.0, 3.0);
+          float line = max(ridge(away, vec2(way.x, 0.0)), ridge(away, vec2(0.0, way.y)));
+          line = smoothstep(0.45, 1.1, line) * smoothstep(70.0, 25.0, away) * smoothstep(0.0, 0.2, height);
+          col *= 1.0 + 0.45 * line;
+        }
         vec3 tint = min(col, 1.0); // 有顏色的東西，陰影也會帶一點自己的顏色
         col *= mix(vec3(open), vec3(1.0), (1.0 - open) * tint * 0.45);
       }

@@ -9,7 +9,7 @@ export const TAU = Math.PI * 2;
 export const PALETTE = {
   wood: 0xb5683a, woodDark: 0x7a3f26, woodLight: 0xd99a5b, bamboo: 0xd8b25a, rope: 0xe0c896,
   leaf: 0x5fae3c, leafDark: 0x2f7d3e, leafLight: 0xa4d64f, grass: 0x7cc243,
-  sand: 0xe8c988, rock: 0x9a8f86, rockDark: 0x6d6670,
+  sand: 0xe8c988, rock: 0xc48b60, rockDark: 0x95604a,
   coralPink: 0xf0729a, coralCyan: 0x4fd6d2, coralYellow: 0xe3c03c, coralPurple: 0x9a6ad6,
   cloth: 0xf3e6c8, red: 0xd9503a, blue: 0x3f86c4, metal: 0x6f8596, rust: 0xa8552f,
   lantern: 0xffd27a, alien: 0x6ff0ff,
@@ -46,7 +46,9 @@ function withSea(material) {
         int kind = int(vGrain.w + 0.5);
         float grainWidth = max(length(dFdx(vGrain.xyz)), length(dFdy(vGrain.xyz)));
         float kindRough, kindMetal;
+        vec3 cleanColor = diffuseColor.rgb;
         surfaceLook(kind, vGrain.xyz, grainWidth, diffuseColor.rgb, kindRough, kindMetal);
+        diffuseColor.rgb = mix(cleanColor, diffuseColor.rgb, surfaceDetail(kind)); // 乾淨的塊面，只留一點紋路
         surfaceWet(vSea.y, diffuseColor.rgb, kindRough);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = kindRough;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = kindMetal;")
@@ -60,8 +62,8 @@ function withSea(material) {
           normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
         }`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>
-        float deep = smoothstep(0.0, -24.0, vSea.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.007, 0.035, 0.125) * uSeaDim, deep);
+        float deep = smoothstep(-1.0, -42.0, vSea.y);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.002, 0.016, 0.044) * uSeaDim, deep);
         float edge = 0.16 + 0.07 * sin(vSea.x * 1.9 + uSeaTime * 1.1) + 0.05 * sin(vSea.z * 3.1 - uSeaTime * 1.6);
         float foam = smoothstep(edge + 0.05, edge, vSea.y) * smoothstep(-0.5, -0.05, vSea.y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 1.0, 1.0) * uSeaDim, foam * 0.9);`);
@@ -83,7 +85,8 @@ function kindOf(color, top, type) {
   if (color === P.bamboo || top === P.bamboo) return long ? KIND.bamboo : KIND.wood;
   if (custom && top === P.sand && color === P.woodLight) return KIND.sand;
   if (custom && (color === P.grass || top === P.grass)) return KIND.ground;
-  if (top === P.metal && !custom) return KIND.metal;
+  if (custom && (color === P.metal || top === P.metal)) return KIND.rock; // 礁石的灰藍岩塊
+  if (top === P.metal) return KIND.metal;
   if (color === P.rust && top === P.red) return KIND.plain; // 陶盆
   switch (color) {
     case P.wood: case P.woodDark: case P.woodLight: return KIND.wood;

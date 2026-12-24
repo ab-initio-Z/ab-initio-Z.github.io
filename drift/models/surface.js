@@ -35,6 +35,11 @@ export const SURFACE_GLSL = /* glsl */ `
   // 某個頻率的起伏，平均是 0
   float sWave(vec3 p, float freq, float w) { return (sNoise(p) - 0.5) * sFade(freq, w); }
 
+  // 紋路的濃淡。風格是乾淨的低多邊形，所以很淡；岩石和土地幾乎是素面
+  float surfaceDetail(int kind) {
+    return kind == 7 || kind == 6 || kind == 5 ? 0.14 : kind == 1 ? 0.45 : 0.32;
+  }
+
   // 表面高低，單位公尺
   float surfaceHeight(int kind, vec3 g, float w) {
     float h = 0.0;
@@ -61,8 +66,7 @@ export const SURFACE_GLSL = /* glsl */ `
     else if (kind == 8) h = 0.03 * sWave(g * 13.0, 13.0, w) + 0.012 * sWave(g * 37.0, 37.0, w);
     else if (kind == 9) h = 0.03 * sWave(g * 3.2, 3.2, w) + 0.0012 * (sin(g.x * 170.0) + sin(g.y * 170.0) + sin(g.z * 170.0)) * sFade(40.0, w);
     else if (kind == 10) h = 0.012 * sWave(g * 7.0, 7.0, w) + 0.003 * sWave(g * 41.0, 41.0, w);
-    else h = 0.002 * sWave(g * 19.0, 19.0, w);
-    return h;
+    return h * surfaceDetail(kind);
   }
 
   // 顏色變化、粗糙度與金屬感

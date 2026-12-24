@@ -33,9 +33,11 @@ const boat = raft.group;
 scene.add(dome, water, boat);
 
 // 環境光：整體的底光、天空與水面的上下光，再加上天空本身的反射（金屬和濕木頭看得出來）
-const ambient = new THREE.AmbientLight(0x9db8f0, 0.3);
-const skyLight = new THREE.HemisphereLight(0xa9c4ff, 0x3a5fb0, 0.95); // 水下的銀河由下往上照亮東西
-scene.add(ambient, skyLight);
+const ambient = new THREE.AmbientLight(0xc4cfe6, 0.35);
+const skyLight = new THREE.HemisphereLight(0xc8d6ee, 0x4f7f9c, 0.95); // 水下的銀河由下往上照亮東西
+const fill = new THREE.DirectionalLight(0xffdfc2, 1.0); // 從鏡頭這邊補的柔光，背光的面才看得出顏色
+fill.position.set(-0.45, 0.5, 0.8);
+scene.add(ambient, skyLight, fill);
 {
   const skyOnly = new THREE.Scene().add(createDome(time));
   const maker = new THREE.PMREMGenerator(renderer);
@@ -72,7 +74,7 @@ if (!weak) {
   raft.light.shadow.radius = 2.5;
 }
 
-const enterZone = createZones(scene, [[ambient, 0.26], [skyLight, 0.17], [sunLight, 0.05], [raft.light, 6]]); // 掛燈在暗處反而亮一點
+const enterZone = createZones(scene, [[ambient, 0.26], [skyLight, 0.17], [fill, 0.05], [sunLight, 0.05], [raft.light, 6]]); // 掛燈在暗處反而亮一點
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
@@ -83,6 +85,7 @@ const RULES = {
   school: { size: 95, chance: 0.45, reach: 2 },
   reef: { size: 120, chance: 0.35, reach: 1 },
   debris: { size: 70, chance: 0.4, reach: 2 },
+  belt: { size: 800, chance: 0.6, reach: 1 },
 };
 const OPENING = [ // 一開始就看得到的東西
   { kind: "island", x: -26, z: -62, seed: 5 },
@@ -90,6 +93,7 @@ const OPENING = [ // 一開始就看得到的東西
   { kind: "school", x: 14, z: -30, seed: 4 },
   { kind: "reef", x: -14, z: -30, seed: 2 },
   { kind: "debris", x: 9, z: -22, seed: 3 },
+  { kind: "belt", x: 20, z: -190, seed: 2 },
 ];
 const CLEAR = 130; // 起點附近只放 OPENING
 
@@ -116,6 +120,7 @@ function remove(key) {
   scene.remove(group);
   group.traverse((o) => {
     o.geometry?.dispose();
+    if (o.isInstancedMesh) o.dispose();
     if (!o.material?.userData.shared) o.material?.dispose();
   });
   things.delete(key);
@@ -168,7 +173,7 @@ function populateAround(center) {
         if (random() > chance) continue;
         const x = (i + 0.2 + random() * 0.6) * size;
         const z = (j + 0.2 + random() * 0.6) * size;
-        if (Math.hypot(x, z) < CLEAR + (kind === "ruin" ? 200 : 0)) continue;
+        if (Math.hypot(x, z) < CLEAR + ({ ruin: 200, belt: 450 }[kind] ?? 0)) continue;
         waiting.set(key, { kind, x, z, random });
       }
     }
