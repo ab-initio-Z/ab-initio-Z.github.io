@@ -74,7 +74,7 @@ html, body {
 }
 .button:hover { filter: brightness(1.2); }
 .button:active { filter: brightness(0.85); }
-#go[aria-expanded="true"] { border-color: var(--accent); }
+:is(#go, #menu)[aria-expanded="true"] { border-color: var(--accent); }
 
 .key {
   padding: 0 8px;
@@ -291,14 +291,23 @@ svg { width: 20px; height: 20px; flex: none; }
 
 /* 隱藏介面：只留畫面，可以截圖當桌面。show 是結束的演出 */
 :is(.bare, .show) :is(#top, #dock > :not(#message), #aim, #mark, #guide) { display: none; }
+#screen:has(#bar.open) #guide { display: none; }
 
 @media (pointer: coarse) {
   #pads { display: flex; }
   .key { display: none; }
 }
-/* 太窄時按鈕會換成很多行 */
+/* 太窄時按鈕會排成很多行，擋住前方：只留選單、旅人筆記、靜音一排，其他按「選單」才出現。main.js 的 narrow 用同一個寬度 */
 @media (max-width: 660px) {
   #full { display: none; }
+  #bar { justify-content: flex-start; }
+  #bar > #quiet { margin-left: auto; }
+  #start, #modes { flex: 0 0 100%; margin: 0; justify-content: flex-start; }
+  #bar:not(.open) :is(#start, #travel, #person, #hide), #bar:not(.open, .flying) #modes { display: none; } /* 飛行時要留著「在這裡降落」 */
+  #bar.open ~ #notes { visibility: hidden; }
+}
+@media (min-width: 660.02px) {
+  #menu { display: none; }
 }
 @media (max-width: 480px) {
   #bag .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 只看圖示和數量，名稱留給螢幕報讀器 */
@@ -306,6 +315,8 @@ svg { width: 20px; height: 20px; flex: none; }
   #notebook { padding-bottom: 0; }
   #notebook form { padding-bottom: 16px; }
   #bar .button { padding: 0 10px; }
+  #bag { gap: 4px 12px; padding: 8px 12px; }
+  #bag li { gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #veil, #veil.quick, #message, .button { transition: none; }

@@ -303,6 +303,7 @@ addEventListener("keydown", (e) => {
   if (show) return void (e.repeat || endShow());
   if (e.metaKey || e.altKey || (e.ctrlKey && !free.on)) return; // 自由鏡頭用 Ctrl 下降，和舊版一樣
   if (e.code === "Escape" && !ui.places.hidden) return openPlaces(false, true);
+  if (e.code === "Escape" && ui.bar.classList.contains("open")) return openMenu(false, true);
   if (!e.repeat && !e.ctrlKey) {
     if (e.code === "KeyO") toggleFree();
     if (e.code === "KeyV") toggleView();
@@ -331,7 +332,7 @@ canvas.addEventListener("pointerdown", (e) => {
   else if (e.button === 0) (hand ? putDown : throwHook)(); // 滑鼠鎖住時，點一下就是用手上的東西
   dragged = 0;
   pinch = 0;
-  openPlaces(false);
+  openMenu(false);
 });
 canvas.addEventListener("pointermove", (e) => {
   const last = touches.get(e.pointerId);
@@ -381,9 +382,10 @@ canvas.addEventListener("wheel", (e) => {
 
 /* ---------- 介面 ---------- */
 
-const ui = Object.fromEntries(["go", "places", "person", "free", "full", "quiet", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(["bar", "menu", "book", "go", "places", "person", "free", "full", "quiet", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
 for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
 
+let sure = false; // 清掉進度要按兩次
 function openPlaces(open, focus) {
   ui.places.hidden = !open;
   ui.go.setAttribute("aria-expanded", open);
@@ -392,7 +394,25 @@ function openPlaces(open, focus) {
   if (open) ui.places.style.maxHeight = `${Math.max(innerHeight - ui.places.getBoundingClientRect().top - 16, 120)}px`; // 放不下就捲動
   if (focus) (open ? ui.places.querySelector("button") : ui.go).focus();
 }
-let sure = false;
+// 窄螢幕：上排只留選單、旅人筆記、靜音，其他收在選單裡
+function openMenu(open, focus) {
+  if (!open) openPlaces(false);
+  const inside = !open && ui.bar.contains(document.activeElement);
+  ui.bar.classList.toggle("open", open);
+  ui.menu.setAttribute("aria-expanded", open);
+  if (focus || (inside && !document.activeElement.offsetParent)) ui.menu.focus(); // 正在用的按鈕收起來了，焦點不要消失
+}
+ui.menu.addEventListener("click", () => openMenu(!ui.bar.classList.contains("open")));
+for (const id of ["person", "free", "hide"]) ui[id].addEventListener("click", () => openMenu(false));
+const narrow = matchMedia("(max-width: 660px)");
+function arrange() { // 真的搬動，用鍵盤切換的順序才會和看到的一樣
+  openMenu(false);
+  if (narrow.matches) ui.menu.after(ui.book, ui.quiet);
+  else { $("notes").append(ui.book); ui.hide.before(ui.quiet); }
+}
+narrow.addEventListener("change", arrange);
+arrange();
+
 ui.again.addEventListener("click", () => {
   if (!sure) {
     sure = true;
@@ -408,7 +428,7 @@ ui.go.addEventListener("click", (e) => openPlaces(ui.places.hidden, !e.detail));
 function showUi(visible) {
   document.body.classList.toggle("bare", !visible);
   if (visible) return say("");
-  openPlaces(false);
+  openMenu(false);
   document.activeElement?.blur();
   say(weak ? "點一下畫面，叫回介面" : "按 H 或點一下畫面，叫回介面", 0, 2600);
 }
@@ -436,6 +456,7 @@ function setFree(on) {
   free.velocity.set(0, 0, 0);
   ui.free.textContent = on ? "在這裡降落" : "自由鏡頭";
   ui.person.hidden = on;
+  ui.bar.classList.toggle("flying", on);
   ui.up.hidden = ui.down.hidden = !on;
   ui.hop.hidden = on;
 }
@@ -472,7 +493,7 @@ let going = false;
 async function travel(kind) {
   if (going) return;
   going = true;
-  openPlaces(false);
+  openMenu(false);
   say("");
   veil.classList.add("quick");
   veil.style.opacity = 1;
@@ -502,7 +523,7 @@ async function travel(kind) {
 }
 for (const button of ui.places.querySelectorAll("[data-to]")) button.addEventListener("click", (e) => {
   travel(button.dataset.to);
-  if (!e.detail) ui.go.focus();
+  if (!e.detail) (ui.go.offsetParent ? ui.go : ui.menu).focus();
 });
 
 // 觸控按鈕：按住等於按住對應的按鍵
