@@ -7,9 +7,14 @@ import { createTraveler } from "../drift/models/traveler.js";
 import { dry } from "../drift2/dry.js";
 import { alchemy } from "../drift2/props/alchemy.js";
 import { amber } from "../drift2/props/amber.js";
+import { cherry } from "../drift2/props/cherry.js";
 import { chest } from "../drift2/props/chest.js";
+import { chime } from "../drift2/props/chime.js";
 import { hookgun } from "../drift2/props/hookgun.js";
 import { ice } from "../drift2/props/ice.js";
+import { lantern } from "../drift2/props/lantern.js";
+import { radio } from "../drift2/props/radio.js";
+import { rug } from "../drift2/props/rug.js";
 import { sapling } from "../drift2/props/sapling.js";
 import { createHook } from "../drift2/hook.js";
 import { createMist } from "../drift2/mist.js";
@@ -25,6 +30,11 @@ const THINGS = {
   sapling: { name: "樹苗", make: sapling, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
   amber: { name: "琥珀", make: amber },
   ice: { name: "冰", make: ice },
+  lantern: { name: "掛燈", make: lantern },
+  radio: { name: "收音機", make: radio },
+  cherry: { name: "櫻花盆栽", make: cherry },
+  rug: { name: "編織地毯", make: rug },
+  chime: { name: "風鈴", make: chime },
   hookgun: { name: "勾索槍", make: hookgun, lift: 0.9, amount: ["繩捲轉多快", 0, (thing, k) => (thing.turning = k * 20)] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   mist: { name: "黑霧", make: mistScene, wide: true, amount: ["氧氣用掉多少", 0, (thing, k) => (thing.danger = k)], act: ["種下樹苗，推開黑霧", (thing) => { thing.push(); sound.play("plant"); }] },
