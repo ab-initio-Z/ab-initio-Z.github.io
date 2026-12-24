@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星球設計</title>
+  <script src="../fresh.js?v=177d8588" async></script>
+  <link rel="stylesheet" href="planet.css?v=177d8588">
+  <!-- data-with：也會用到這個資料夾的模組，讓 tools/version.mjs 一起加上版本號 -->
+  <script type="importmap" data-with="drift/models">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=177d8588",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=177d8588",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=177d8588",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=177d8588",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=177d8588",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=177d8588",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=177d8588",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=177d8588",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=177d8588",
+        "../drift/models/island.js": "../drift/models/island.js?v=177d8588",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=177d8588",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=177d8588",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=177d8588",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=177d8588",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=177d8588",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=177d8588",
+        "./color.js": "./color.js?v=177d8588",
+        "./look.js": "./look.js?v=177d8588",
+        "./main.js": "./main.js?v=177d8588",
+        "./models.js": "./models.js?v=177d8588",
+        "./picker.js": "./picker.js?v=177d8588",
+        "./props.js": "./props.js?v=177d8588",
+        "./terrain.js": "./terrain.js?v=177d8588"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="view" tabindex="0" aria-label="星球畫面。方向鍵轉視角，加減鍵縮放，Enter 在畫面中央使用目前的工具。"></canvas>
+    <p id="hint" role="status">載入中…</p>
+    <p id="stats"></p>
+  </main>
+
+  <aside id="panel" aria-label="設計工具">
+    <div id="top">
+      <header>
+        <h1>星球設計</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div class="row">
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="設計分類">
+        <button id="tab-shape" type="button" role="tab" aria-controls="page-shape" aria-selected="true">捏塑</button>
+        <button id="tab-look" type="button" role="tab" aria-controls="page-look" aria-selected="false" tabindex="-1">外觀</button>
+        <button id="tab-color" type="button" role="tab" aria-controls="page-color" aria-selected="false" tabindex="-1">顏色</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">檔案</button>
+      </div>
+    </div>
+
+    <div id="page-shape" class="page" role="tabpanel" aria-labelledby="tab-shape">
+      <div id="tools" class="grid" role="group" aria-label="工具"></div>
+      <div id="options">
+        <div id="groundRow" class="grid" role="group" aria-label="地面種類"></div>
+        <div id="kindRow" class="grid" role="group" aria-label="要擺的東西"></div>
+        <div id="radiusRow" class="slider"><label for="radius">筆刷大小</label><output id="radiusValue"></output>
+          <input id="radius" type="range" min="1" max="14" step="0.5" value="5"></div>
+        <div id="powerRow" class="slider"><label for="power">力道</label><output id="powerValue"></output>
+          <input id="power" type="range" min="1" max="10" step="1" value="5"></div>
+        <div id="chosen">
+          <p id="chosenName"></p>
+          <div class="slider"><label for="turn">方向</label><output id="turnValue"></output>
+            <input id="turn" type="range" min="0" max="355" step="5"></div>
+          <div class="slider"><label for="size">大小</label><output id="sizeValue"></output>
+            <input id="size" type="range" min="0.4" max="2.5" step="0.05"></div>
+          <div class="row">
+            <button id="copy" type="button">複製一個</button>
+            <button id="remove" type="button">刪除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-look" class="page" role="tabpanel" aria-labelledby="tab-look" hidden>
+      <section aria-labelledby="makeTitle">
+        <h2 id="makeTitle">產生新的星球</h2>
+        <div id="styles" role="group" aria-label="星球風格"></div>
+        <div class="slider"><label for="rough">地形起伏</label><output id="roughValue"></output>
+        <input id="rough" type="range" min="0" max="100" step="5" value="45"></div>
+        <button id="random" type="button" class="main">隨機產生</button>
+        <button id="clear" type="button">清成光滑的球</button>
+      </section>
+      <section aria-labelledby="bodyTitle">
+        <h2 id="bodyTitle">星球</h2>
+        <div class="slider"><label for="wide">直徑</label><output id="wideValue"></output>
+        <input id="wide" type="range" min="20" max="80" step="2" value="40"></div>
+        <button id="hasSea" type="button" role="switch" aria-checked="true" class="switch"><span>海</span></button>
+        <div id="seaRow">
+        <div class="slider"><label for="seaLevel">海面高度</label><output id="seaLevelValue"></output>
+        <input id="seaLevel" type="range" min="-20" max="25" step="1" value="0"></div>
+        <button id="seaGlow" type="button" role="switch" aria-checked="false" class="switch"><span>海會發光</span></button>
+        </div>
+      </section>
+      <section aria-labelledby="skyTitle">
+        <h2 id="skyTitle">天空</h2>
+        <div class="slider"><label for="air">大氣</label><output id="airValue"></output>
+        <input id="air" type="range" min="0" max="100" step="5" value="55"></div>
+        <div class="slider"><label for="clouds">雲</label><output id="cloudsValue"></output>
+        <input id="clouds" type="range" min="0" max="40" step="1" value="8"></div>
+        <div class="slider"><label for="moons">衛星</label><output id="moonsValue"></output>
+        <input id="moons" type="range" min="0" max="3" step="1" value="1"></div>
+        <button id="ring" type="button" role="switch" aria-checked="false" class="switch"><span>星環</span></button>
+        <div id="tiltRow">
+        <div class="slider"><label for="tilt">星環傾斜</label><output id="tiltValue"></output>
+        <input id="tilt" type="range" min="0" max="60" step="5" value="20"></div>
+        </div>
+        <button id="light" type="button" role="switch" aria-checked="false" class="switch"><span>太空光線（分出白天和黑夜）</span></button>
+      </section>
+    </div>
+
+    <div id="page-color" class="page" role="tabpanel" aria-labelledby="tab-color" hidden>
+      <div id="slots" role="group" aria-label="要調色的部分"></div>
+      <div id="picker"></div>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-label="檔案">
+      <label for="name">星球的名字</label>
+      <input id="name" type="text" maxlength="40" autocomplete="off">
+      <div class="row">
+        <button id="save" type="button">存成檔案</button>
+        <button id="open" type="button">讀取檔案</button>
+      </div>
+      <div class="row">
+        <button id="glb" type="button">匯出 Blender</button>
+        <button id="picture" type="button">存成圖片</button>
+      </div>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <p class="note">設計會自動記在這個瀏覽器裡。要給別人看，請存成檔案傳給對方讀取。</p>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=177d8588"></script>
+</body>
+</html>

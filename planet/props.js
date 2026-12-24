@@ -1,9 +1,11 @@
-// 可以擺在島上的東西。每種有幾個樣子，同樣子的一起畫（InstancedMesh）。
-// 新增一種：在 KINDS 加一筆，build 裡用 Build 把零件組起來，底部在 y = 0。
+// 可以擺在星球上的東西。每種有幾個樣子，同樣子的一起畫（InstancedMesh）。
+// 新增一種：在這裡或 models.js 加一筆，build 裡用 Build 把零件組起來，底部在 y = 0。
 import * as THREE from "three";
 import { Build, PALETTE as P, TAU, randomFrom, roughen } from "../drift/models/kit.js";
+import { MODELS } from "./models.js";
+import { SOLID, hasSea, radiusAt, seaRadius } from "./terrain.js";
 
-export const MAX = 600; // 整座島最多幾個
+export const MAX = 600; // 整顆星球最多幾個
 const LOOKS = 3;
 
 function frond(length, lift) {
@@ -24,7 +26,7 @@ const stone = (b, random, at, scale, top = P.rock) =>
 const pole = (b, x, y0, y1, z, r = 0.1) =>
   b.add(new THREE.CylinderGeometry(r * 0.85, r, y1 - y0, 7), P.woodDark, { at: [x, (y0 + y1) / 2, z], top: P.wood });
 
-// radius：大約佔多大；dry：只能放在陸地上；level：固定在這個高度，不跟著地面
+// radius：大約佔多大；dry：只能放在陸地上；level：固定在海面上這麼高，不跟著地面
 export const KINDS = {
   palm: { name: "椰子樹", radius: 1.5, dry: true, build(b, random) {
     const h = 3.6 + random() * 2, bend = 0.4 + random() * 0.8;
@@ -113,9 +115,10 @@ export const KINDS = {
     for (const x of [-0.95, 0.95]) for (const z of [-3, 0, 3]) pole(b, x, -5, 0.8, z, 0.13);
     for (const x of [-0.75, 0.75]) b.add(new THREE.BoxGeometry(0.14, 0.16, 6.8), P.woodDark, { at: [x, -0.04, 0] });
   } },
+  ...MODELS,
 };
 
-export let items = []; // { kind, x, z, turn, size, look }
+export let items = []; // { kind, x, y, z, turn, size, look }，x y z 是從球心出去的方向，長度 1
 export const setItems = (list) => (items = list);
 export const group = new THREE.Group();
 const batches = {}; // kind → 每個樣子的 InstancedMesh 陣列
@@ -125,7 +128,7 @@ for (const [n, [kind, info]] of Object.entries(KINDS).entries()) {
     const b = new Build();
     info.build(b, randomFrom(n * 100 + look + 1));
     return b.group().children.map((part) => {
-      const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
+      const mesh = new THREE.InstancedMesh(part.geometry, part.castShadow ? SOLID : part.material, MAX);
       mesh.castShadow = part.castShadow;
       mesh.receiveShadow = part.receiveShadow;
       mesh.frustumCulled = false;
@@ -139,19 +142,26 @@ for (const [n, [kind, info]] of Object.entries(KINDS).entries()) {
 export const looks = LOOKS;
 
 const placer = new THREE.Object3D();
-export function place(item, heightAt, target = placer) {
-  target.position.set(item.x, KINDS[item.kind].level ?? heightAt(item.x, item.z) - 0.05, item.z);
-  target.rotation.set(0, item.turn, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+const out = new THREE.Vector3();
+const spin = new THREE.Quaternion();
+// 站在球面上：頭朝外，再繞著自己轉 turn
+export function place(item, target = placer) {
+  out.set(item.x, item.y, item.z);
+  const { level } = KINDS[item.kind];
+  const r = level !== undefined && hasSea() ? seaRadius() + level : radiusAt(out) - 0.05;
+  target.quaternion.setFromUnitVectors(UP, out).multiply(spin.setFromAxisAngle(UP, item.turn));
+  target.position.copy(out).multiplyScalar(r);
   target.scale.setScalar(item.size);
   target.updateMatrix();
   return target;
 }
 
 // 把 items 的位置寫進畫面
-export function sync(heightAt) {
+export function sync() {
   for (const mesh of group.children) { mesh.count = 0; mesh.userData.items.length = 0; }
   for (const item of items) {
-    place(item, heightAt);
+    place(item);
     for (const mesh of batches[item.kind][item.look]) {
       mesh.setMatrixAt(mesh.count++, placer.matrix);
       mesh.userData.items.push(item);
@@ -170,9 +180,9 @@ export function pick(raycaster) {
 }
 
 // 匯出用：每個東西各是一個獨立物件，在 Blender 裡可以單獨移動
-export function separate(heightAt, solid, glow) {
+export function separate(solid, glow) {
   return items.map((item, n) => {
-    const holder = place(item, heightAt, new THREE.Group());
+    const holder = place(item, new THREE.Group());
     holder.name = `${item.kind}_${n + 1}`;
     for (const mesh of batches[item.kind][item.look]) {
       mesh.userData.plain ??= (() => {
