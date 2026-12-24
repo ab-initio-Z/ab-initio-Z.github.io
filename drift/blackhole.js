@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 const SCALE = 2.6;    // 天上的大小，1 是 V3 影片裡的視角
-const TILT = 39;      // 在天上斜幾度，左低右高；開場的鏡頭看起來約 45 度
+const TILT = 26;      // 在天上斜幾度，左低右高；開場的鏡頭看起來約 33 度
 const SPEED = 8;      // 吸積盤轉多快，V3 影片是 30
 const EXPOSURE = 0.32;
 const SPIN = 0.94, MASS = 5e9, MDOT = 0.35, OUTER = 160; // 自旋、質量（太陽）、每年吸積量、吸積盤外緣
