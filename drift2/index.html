@@ -6,7 +6,7 @@
   <title>星海漂流 再版（真空）</title>
   <script src="../fresh.js?v=61ed10c5" async></script>
   <link rel="stylesheet" href="style.css?v=61ed10c5">
-  <script type="importmap" data-with="check drift shard">
+  <script type="importmap" data-with="check drift shard culture">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
@@ -159,7 +159,7 @@
     <form method="dialog"><button class="button" id="leave">離開</button></form>
   </dialog>
   <dialog id="notebook" aria-labelledby="notebook-title">
-    <h2 id="notebook-title">旅人筆記</h2>
+    <h2 id="notebook-title" tabindex="-1" autofocus>旅人筆記</h2>
     <ul id="runes" aria-hidden="true"></ul>
     <p id="found"></p>
     <p id="ahead"></p>

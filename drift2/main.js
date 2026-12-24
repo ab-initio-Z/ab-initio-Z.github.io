@@ -7,7 +7,8 @@ import { DARK, SPACE, SUN, createDust, createPlane, createRiver, createSky, setS
 import { darknessAt, nextOf, poseAt, stationsNear } from "./route.js";
 import { DECK, EDGE_X, TREE, createHome, upstairs } from "./home.js";
 import { EYES, createPlayer } from "./player.js";
-import { island } from "./islands.js";
+import { island, settlerOf } from "./islands.js";
+import { settlementReady } from "./settlement.js";
 import { ring, ruin, ruinReady } from "./ruins.js";
 import { STONES_EVERY, jelly, manta, stones } from "./life.js";
 import { createHologram } from "./hologram.js";
@@ -114,9 +115,11 @@ const things = new Map(); // 做好的
 let building = null;      // 正在做的，一次只做一個
 let ruinHere = false;
 ruinReady.then((ok) => (ruinHere = ok));
+let townsHere = false; // 蓋房子的模型載好了沒。載入失敗的話，島照樣做，只是沒有房子
+const towns = settlementReady.catch(() => {}).then(() => (townsHere = true));
 
 function wanted(s) {
-  const list = stationsNear(s, 700, 1250).filter(({ kind, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere));
+  const list = stationsNear(s, 700, 1250).filter(({ kind, order, s: at }) => MAKERS[kind] && at - s < AHEAD[kind] && s - at < BEHIND[kind] && (kind !== "ruin" || ruinHere) && (kind !== "island" || townsHere || !settlerOf(order)));
   for (let n = Math.max(0, Math.floor((s - 480) / STONES_EVERY)); n * STONES_EVERY < s + 700; n++) list.push({ key: `stones:${n}`, kind: "stones", s: (n + 0.5) * STONES_EVERY, seed: n });
   for (let n = Math.max(0, Math.floor((s - 90) / ROUTE.flotsamEvery)); n * ROUTE.flotsamEvery < s + 300; n++) list.push({ key: `flotsam:${n}`, kind: "flotsam", s: (n + 0.5) * ROUTE.flotsamEvery, seed: n });
   return list;
@@ -917,7 +920,7 @@ globalThis.checkScene = {
 resize();
 setHome();
 player.update(0, 0, move, false, [home], calm);
-await ruinReady;
+await Promise.all([ruinReady, towns]);
 for (let step = 0; step < 400 && buildStep(s); step++);
 await renderer.compileAsync(scene, camera);
 draw(0);

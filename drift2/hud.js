@@ -15,6 +15,11 @@ const ICONS = {
   amber: ["M10 2c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z", "#ffb347"], plate: ["M2 8l8-4 8 4-8 4zM2 11l8 4 8-4v2l-8 4-8-4z", "#a9b3c8"],
   tank: ["M8 6h4V3H8zM6 8a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v9H6z", "#8fdcff"],
   sapling: ["M9 18v-6C4 12 3 8 3 5c4 0 6 2 7 5 0-4 3-7 7-7 0 5-2 8-6 9v6z", "#ffd48a"], seed: ["M10 3c4 3 5 6 5 9a5 5 0 0 1-10 0c0-3 1-6 5-9z", "#c9e08f"],
+  lantern: ["M9 2h2v2h3l1 3H5l1-3h3zM6 8h8l-1 8H7zM7 17h6v1.4H7z", "#ffce85"],
+  radio: ["M13 2l1 .5-2 4.5h5v10H3V7h7.8zM7 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 9v2h3V9z", "#c98f5a"],
+  cherry: ["M6 14.5h8L13 18H7zM9.3 14.5V9h1.4v5.5zM10 1.8a3 3 0 1 1 0 6 3 3 0 1 1 0-6zM5.8 5.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 1 1 0-5.2zM14.2 5.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 1 1 0-5.2z", "#ff9ec2"],
+  rug: ["M3 5h14v10H3zM10 7l-4 3 4 3 4-3zM1 5.5h1.3V7H1zM1 9.2h1.3v1.6H1zM1 13h1.3v1.5H1zM17.7 5.5H19V7h-1.3zM17.7 9.2H19v1.6h-1.3zM17.7 13H19v1.5h-1.3z", "#6fc3c9"],
+  chime: ["M3 3h14v2H3zM5 6h1.8v7H5zM9.1 6h1.8v11H9.1zM13.2 6H15v5h-1.8z", "#e0c46a"],
 };
 const DECO_ICON = ["M10 2l2.4 5.4L18 8l-4 4 1 6-5-3-5 3 1-6-4-4 5.6-.6z", "#e6b8ff"];
 export function icon(item) {
@@ -39,7 +44,7 @@ export function createHud(game, { onBuild, onPick, toNext }) {
     shownBag = now;
     const decos = items.filter((i) => ITEMS[i].deco), row = (item, name, n, title = name) => make("li", { title }, icon(item), make("span", { className: "name", textContent: name }), make("b", { textContent: n }));
     bag.replaceChildren(...items.filter((i) => !ITEMS[i].deco).map((i) => row(i, ITEMS[i].name, has[i])));
-    if (decos.length) bag.append(row(decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
+    if (decos.length) bag.append(row(decos.length > 1 ? "deco" : decos[0], "裝飾", decos.reduce((n, i) => n + has[i], 0), decos.map((i) => ITEMS[i].name).join("、")));
     bag.hidden = !items.length || !!shownBuild;
   }
   function drawGoal(docked, order) {

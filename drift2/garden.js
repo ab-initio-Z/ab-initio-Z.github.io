@@ -42,7 +42,7 @@ export function createGarden(home, game) {
   });
 
   /* ---------- 符文：找到幾個，樹幹旁邊就繞著幾個 ---------- */
-  const runes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.085).scale(0.7, 1.25, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7ff0ff).multiplyScalar(1.5) }), 10), one = new THREE.Object3D();
+  const runes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.15).scale(0.6, 1.3, 0.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7ff0ff).multiplyScalar(1.5) }), 10), one = new THREE.Object3D();
   runes.frustumCulled = false;
   group.add(runes);
   let lit = state.read.length; // 慢慢增加到現在的數量，新的那個會長出來
@@ -152,7 +152,7 @@ export function createGarden(home, game) {
       runes.count = Math.ceil(lit);
       for (let i = 0; i < runes.count; i++) {
         const a = t * 0.16 + i / 10 * Math.PI * 2;
-        one.position.set(TREE.x + Math.cos(a) * 1.25, DECK + 2.05 + Math.sin(t * 0.8 + i * 1.7) * 0.09, TREE.z + Math.sin(a) * 1.25);
+        one.position.set(TREE.x + Math.cos(a) * 1.7, DECK + 2.35 + Math.sin(t * 0.8 + i * 1.7) * 0.09, TREE.z + Math.sin(a) * 1.7);
         one.rotation.y = -a;
         one.scale.setScalar(Math.min(1, lit - i) || 0.001);
         one.updateMatrix();

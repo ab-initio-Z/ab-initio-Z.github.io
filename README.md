@@ -32,7 +32,8 @@ node tools/version.mjs
 - `route.js`：把 `game/plan.js` 換成位置，每 2400 公尺重複一輪
 - `flotsam.js`：可以勾的碎片。`garden.js`：樹上的琥珀、地基、樹苗、裝飾和靠岸的跳板。`hud.js`：介面和煉金台
 - `home.js`：漂浮物、發亮的樹、哪裡能走和會撞到。改 `drift/models/raft.js` 的形狀時，這裡的 `walls` 要一起改
-- `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）
+- `islands.js`：可以走上去的碎片島嶼。要換長相，改 `KINDS_OF_ISLAND`（名稱見 `shard/terrain.js` 和 `shard/styles.js`）。每座島用哪一種聚落，改 `SETTLERS`
+- `game/story.js`：每座島石碑上的紀錄。現在是示範文字；網站是公開的，還不想公開的劇情不要寫進來
 - `ruins.js`、`life.js`：外星遺跡、發光生物群和碎石
 - `hologram.js`：符文投出的全息影像和聲音
 - `sky.js`、`post.js`：星空、行動平面、星帶、後製

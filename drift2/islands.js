@@ -9,6 +9,7 @@ import { STYLES } from "../shard/styles.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
 import { alchemy } from "./props/alchemy.js";
 import { chest } from "./props/chest.js";
+import { settlement } from "./settlement.js";
 
 const KINDS_OF_ISLAND = [
   { land: "whole", style: "rust", seed: 12, side: 58, rough: 0.55, pieces: 1, thick: 0.34 },
@@ -17,6 +18,9 @@ const KINDS_OF_ISLAND = [
   { land: "whole", style: "arcane", seed: 31, side: 56, rough: 0.7, pieces: 2, thick: 0.32 },
   { land: "fangs", style: "star", seed: 4, side: 70, rough: 0.5, pieces: 2, thick: 0.34 },
 ];
+// 每座島上的聚落是哪一種風格（settlement.js 的 FACTIONS）。第一座島沒有人住過，之後三種輪流
+const SETTLERS = ["heavy", "light", "mixed"];
+export const settlerOf = (order) => (order > 0 ? SETTLERS[(order - 1) % SETTLERS.length] : null);
 const GAP = 0.45; // 島和漂浮物之間留多寬
 
 const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
@@ -75,16 +79,18 @@ export function* island({ order, seed }) {
   // 擺東西：先放一塊可以互動的符文石碑，其他照風格挑
   // 從岸邊走得到的格子，一格半公尺。和 player.js 一樣，一步最多跨 0.5 公尺
   const step = 0.5 / S, half = Math.ceil(0.5 / step), wide = half * 2 + 1, walked = new Uint8Array(wide * wide);
-  {
+  const survey = (inHouse = () => false) => {
+    walked.fill(0);
     const todo = [[Math.round((dock.x + 1.5 / S) / step), Math.round(dock.z / step)]];
     while (todo.length) {
       const [i, j] = todo.pop(), k = (j + half) * wide + i + half;
-      if (Math.abs(i) > half || Math.abs(j) > half || walked[k] || rockAt(i * step, j * step) <= 0) continue;
+      if (Math.abs(i) > half || Math.abs(j) > half || walked[k] || rockAt(i * step, j * step) <= 0 || inHouse(i * step * S, j * step * S)) continue;
       walked[k] = 1;
       const y = heightAt(i * step, j * step);
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ((heightAt((i + di) * step, (j + dj) * step) - y) * S < 0.4) todo.push([i + di, j + dj]);
     }
-  }
+  };
+  survey();
   const reachable = (x, z) => walked[(Math.round(z / step) + half) * wide + Math.round(x / step) + half] === 1;
   const items = [], free = (x, z, r) => rockAt(x, z) > (r + 0.8) / S && items.every((i) => Math.hypot(i.x - x, i.z - z) * S > i.r + r + 0.7) && Math.hypot(x - dock.x, z - dock.z) * S > r + 3.5;
   const put = (kind, x, z, size, turn) => items.push({ kind, x, z, size, turn, r: KINDS[kind].radius * size, y: heightAt(x, z) });
@@ -103,6 +109,28 @@ export function* island({ order, seed }) {
     spots[name] = { x: x * S, y: y * S, z: z * S, r, turn, far };
     items.push({ kind: null, x, z, size: 1, turn, r, y });
   };
+  const AROUND = [0.45, -0.45, 0.8, -0.8, 0.15, -0.15, 1.1, -1.1]; // 從岸邊看出去的角度
+  const near = (name, far, a, r) => {
+    const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S;
+    if (!spots[name] && levelAt(x, z, heightAt(x, z)) <= 0.3 && free(x, z, r) && reachable(x, z)) claim(name, x, z, r);
+  };
+  for (let far = 4.6; far < 15 && !spots.forge; far += 0.6) for (const a of AROUND) near("forge", far, a, 1.1);
+  yield;
+
+  // 聚落：先蓋房子，再重算哪裡走得到，箱子才不會被房子擋住
+  const faction = settlerOf(order), town = faction && (yield* settlement({
+    seed: make.seed * 31 + seed, faction, side: S,
+    heightAt: (x, z) => (rockAt(x / S, z / S) > 0 ? heightAt(x / S, z / S) * S : -Infinity),
+    free: (x, z, r) => free(x / S, z / S, r),
+    take: (x, z, r) => items.push({ kind: null, x: x / S, z: z / S, size: 1, turn: 0, r, y: heightAt(x / S, z / S) }),
+    toward: { x: dock.x * S, z: dock.z * S },
+    reach: (x, z) => reachable(x / S, z / S),
+  }));
+  if (town?.buildings.length) survey((x, z) => town.buildings.some((b) => {
+    const c = Math.cos(b.turn), s = Math.sin(b.turn), dx = x - b.x, dz = z - b.z, u = Math.abs(c * dx - s * dz), w = s * dx + c * dz;
+    return (u < b.half.x + 0.5 && Math.abs(w) < b.half.z + 0.5) || (u < 2 && w > 0 && w < b.out + 0.5); // 房子和門口的台階
+  }));
+
   // 第二座島開始，箱子放在主樹的氧氣範圍外，離樹 31 到 44 公尺，讓玩家自己決定要不要走過去
   if (order > 0) {
     const tx = dock.x + (TREE.x - EDGE_X - GAP) / S, tz = dock.z + (TREE.z + 1.2) / S;
@@ -114,13 +142,7 @@ export function* island({ order, seed }) {
     }
     if (best) claim("chest", best.x, best.z, 0.9, true);
   }
-  for (const [name, least, most, r] of [["forge", 4.6, 15, 1.1], ["chest", 14, 27, 0.9]]) {
-    for (let far = least; far < most && !spots[name]; far += 0.6) for (const a of [0.45, -0.45, 0.8, -0.8, 0.15, -0.15, 1.1, -1.1]) {
-      const x = dock.x + Math.cos(a) * far / S, z = dock.z + Math.sin(a) * far / S;
-      if (spots[name] || levelAt(x, z, heightAt(x, z)) > 0.3 || !free(x, z, r) || !reachable(x, z)) continue;
-      claim(name, x, z, r);
-    }
-  }
+  for (let far = 14; far < 27 && !spots.chest; far += 0.6) for (const a of AROUND) near("chest", far, a, 0.9);
   const landmark = { rust: "arch", frost: "portal", marble: "tower", arcane: "portal", star: "arch" }[make.style];
   const before = items.length;
   for (let t = 0; t < 300 && items.length === before; t++) {
@@ -181,10 +203,11 @@ export function* island({ order, seed }) {
     prop.group.rotation.y = turn;
     group.add(prop.group);
   }
+  if (town) group.add(town.group);
   const blocks = Object.values(spots).map(({ x, y, z, r }) => ({ x0: x, z0: z, x1: x, z1: z, y0: y - 1, y1: y + 1.4, r: r * 0.62 }));
   const walls = items.filter((i) => i.kind && !KINDS[i.kind].flat && i.kind !== "arch").map((i) => ({ x0: i.x * S, z0: i.z * S, x1: i.x * S, z1: i.z * S, y0: i.y * S - 1, y1: i.y * S + 2.2, r: i.r * (i.kind === "crystal" || i.kind === "rubble" ? 0.6 : 0.5) }));
   return {
-    group, walls: [...walls, ...blocks], side: S, spots, props,
+    group, walls: [...walls, ...blocks, ...(town?.walls ?? [])], side: S, spots, props, town,
     // 停好時，島在漂浮物座標裡的位置
     offset: new THREE.Vector3(EDGE_X + GAP - dock.x * S, DECK - landing * S, -1.2 - dock.z * S),
     rune: stone && new THREE.Vector3(stone.x * S, stone.y * S, stone.z * S),
@@ -206,8 +229,9 @@ export function* island({ order, seed }) {
     },
     // 前面是走不上去的陡坡或崖壁
     blocked: (x, z, feet) => land.inside(x / S, z / S) && rockAt(x / S, z / S) > 0 && heightAt(x / S, z / S) * S > feet + 0.5,
-    // 鏡頭不要鑽進山裡
+    // 鏡頭不要鑽進山裡和房子裡
     room(from, way, far) {
+      if (town) far = town.room(from, way, far);
       for (let d = 0.8; d < far; d += 0.35) {
         const u = (from.x + way.x * d) / S, v = (from.z + way.z * d) / S;
         if (land.inside(u, v) && rockAt(u, v) > 0 && heightAt(u, v) * S > from.y + way.y * d - 0.35 && from.y + way.y * d > heightAt(u, v) * S - 6) return d - 0.35;

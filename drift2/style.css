@@ -176,6 +176,7 @@ svg { width: 20px; height: 20px; flex: none; }
 
 #trade, #notebook {
   box-sizing: border-box;
+  color-scheme: dark; /* 捲軸也用深色 */
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 24px;
@@ -197,6 +198,9 @@ svg { width: 20px; height: 20px; flex: none; }
 #result { min-height: 1.5em; margin: 12px 0; }
 #trade form, #notebook form { display: grid; }
 
+#notebook h2:focus { outline: none; } /* 只是讓筆記從頭開始看，不是可以按的東西 */
+#notebook { padding-bottom: 0; }
+#notebook form { position: sticky; bottom: 0; padding: 12px 0 24px; background: #0c1022; } /* 紀錄再長，也按得到關閉 */
 #book { justify-self: start; pointer-events: auto; }
 /* 十個符文：找到的是實心而且亮，還沒的只有外框 */
 #runes { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; padding: 0 4px; list-style: none; }
@@ -204,7 +208,7 @@ svg { width: 20px; height: 20px; flex: none; }
 #runes .on { border-color: #7ff0ff; background: #7ff0ff; box-shadow: 0 0 10px #7ff0ff; }
 #found, #ahead { margin: 0 0 4px; }
 #ahead { color: #c3cbe6; }
-#records { margin: 16px 0 24px; padding: 0; list-style: none; }
+#records { margin: 16px 0 4px; padding: 0; list-style: none; }
 #records li { padding: 12px 0; border-top: 1px solid rgb(127 141 189 / 0.35); }
 #records h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
 #records p { margin: 0; line-height: 1.7; }
@@ -285,6 +289,8 @@ svg { width: 20px; height: 20px; flex: none; }
 @media (max-width: 480px) {
   #bag .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 只看圖示和數量，名稱留給螢幕報讀器 */
   #trade, #notebook { padding: 16px; }
+  #notebook { padding-bottom: 0; }
+  #notebook form { padding-bottom: 16px; }
   #bar .button { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
