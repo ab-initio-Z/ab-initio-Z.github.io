@@ -78,6 +78,14 @@ export function createSound() {
     trade(t) { note(57, t, 1.1, 0.12, { attack: 0.5, slide: 12 }); [74, 78, 83, 86].forEach((p, i) => bell(p, t + 0.5 + i * 0.07, 0.16, 1.5)); },            // 煉金台
     build(t) { for (const d of [0, 0.13]) { note(43, t + d, 0.14, 0.5, { type: "triangle", slide: -7 }); noise(t + d, 0.07, 0.4, 700, 300, 1); } },          // 鋪地基
     plant(t) { [50, 57, 62, 66, 69, 74, 81].forEach((p, i) => bell(p, t + i * 0.13, 0.17, 2.6)); noise(t + 0.2, 1.8, 0.16, 300, 2400, 0.7); },              // 種樹，光擴散出去
+    harvest(t) { noise(t, 0.12, 0.25, 1800, 900, 1.2); [66, 71, 74, 78].forEach((p, i) => bell(p, t + 0.05 + i * 0.07, 0.17, 1.2)); }, // 收成
+    finale(t) { // 結尾：和 finale.js 的時間對齊。十顆符文各一個音，光環連起來是長和弦，光推開時最亮
+      [57, 62, 64, 66, 69, 74, 76, 78, 81, 86].forEach((p, i) => bell(p, t + 1.6 + i * 0.34, 0.13, 3));
+      [38, 50, 57, 62, 66].forEach((p) => note(p, t + 6.4, 6.4, 0.1, { type: "triangle", attack: 2.2 }));
+      noise(t + 6.4, 2.4, 0.08, 200, 1200, 0.8);
+      [62, 69, 74, 78, 81, 86, 90].forEach((p, i) => bell(p, t + 8.76 + i * 0.05, 0.13, 3.6));
+      noise(t + 8.76, 3, 0.2, 2600, 260, 0.6);
+    },
   };
 
   function playBar(at) {
