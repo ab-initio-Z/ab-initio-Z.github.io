@@ -3,9 +3,11 @@ import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
 export const FOG = new THREE.Color(0x3a8fa3);
-export const SUN = new THREE.Vector3(0.25, 1.15, -0.8).normalize(); // 黑洞的方向
+export const SUN = new THREE.Vector3(0.25, 0.68, -0.8).normalize(); // 黑洞的方向，也是主光的方向
+export const SUN_COLOR = new THREE.Color(0xffcfa0).multiplyScalar(3);
 
-const COMMON = /* glsl */ `
+// 即時畫面和光線追蹤共用
+export const COMMON = /* glsl */ `
   uniform float uTime;
   uniform vec3 uFog;
 
@@ -32,6 +34,7 @@ const COMMON = /* glsl */ `
   // 水面的傾斜程度：幾道方向不同的波疊在一起
   vec2 ripple(vec2 p) {
     vec2 s = vec2(0.0);
+    p += 2.2 * vec2(noise(p * 0.13 + uTime * 0.03), noise(p * 0.13 + 40.0)); // 打亂，才不會看出規則的格紋
     float k = 0.32, a = 0.4;
     for (int i = 0; i < 6; i++) {
       vec2 d = vec2(cos(a), sin(a));
@@ -41,13 +44,33 @@ const COMMON = /* glsl */ `
     }
     return s * 0.022;
   }
+  // 更細的小波紋，讓高光碎成一片閃光
+  vec2 glint(vec2 p) {
+    vec2 s = vec2(0.0);
+    p += 0.9 * vec2(noise(p * 0.9 + uTime * 0.12), noise(p * 0.9 + 19.0 - uTime * 0.1));
+    float k = 3.1, a = 1.1;
+    for (int i = 0; i < 5; i++) {
+      vec2 d = vec2(cos(a), sin(a));
+      s += d * cos(dot(d, p) * k + uTime * sqrt(k) * 1.2 + float(i) * 2.3);
+      k *= 1.71;
+      a += 2.17;
+    }
+    return s * 0.034;
+  }
+  // 水面高光（GGX）：n 水面法線、v 往眼睛、l 往光源、a 粗糙度
+  const vec3 GLOW = vec3(0.62, 0.36, 0.20); // 赤日的反光偏橘
+  float waterSpecular(vec3 n, vec3 v, vec3 l, float a) {
+    vec3 h = normalize(v + l);
+    float nh = max(dot(n, h), 0.0), nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 0.05);
+    float d = nh * nh * (a * a - 1.0) + 1.0;
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    return a * a / (3.14159 * d * d) * fresnel * nl / (4.0 * max(nl * nv, 0.02));
+  }
 `;
 
-const DOME_FRAGMENT = /* glsl */ `
-  ${COMMON}
+// 天空與水下銀河。用之前要先定義 EYE（鏡頭位置）
+export const SKY = /* glsl */ `
   uniform vec3 uSun;
-  uniform float uUnder; // 1 = 鏡頭在水裡
-  varying vec3 vWorld;
 
   // 天上的星：細小、銳利、會閃爍
   vec3 skyStars(vec3 rd, float scale, float amount) {
@@ -131,10 +154,18 @@ const DOME_FRAGMENT = /* glsl */ `
     vec2 at = 0.25 + 0.5 * vec2(hash(cell + 5.0), hash(cell + 17.0));
     float speck = step(hash(cell), 0.28) * smoothstep(0.17, 0.0, length(g - cell - at));
     col += vec3(0.8, 0.88, 1.0) * speck * (0.1 + 1.6 * glow);
-    col += waterStars(p * 9.0 + cameraPosition.xz * 0.010, 0.33);
-    col += waterStars(p * 17.0 + cameraPosition.xz * 0.004 + 31.0, 0.3) * 0.6;
+    col += waterStars(p * 9.0 + EYE.xz * 0.010, 0.33);
+    col += waterStars(p * 17.0 + EYE.xz * 0.004 + 31.0, 0.3) * 0.6;
     return col;
   }
+`;
+
+const DOME_FRAGMENT = /* glsl */ `
+  #define EYE cameraPosition
+  ${COMMON}
+  ${SKY}
+  uniform float uUnder; // 1 = 鏡頭在水裡
+  varying vec3 vWorld;
 
   void main() {
     vec3 rd = normalize(vWorld - cameraPosition);
@@ -201,6 +232,8 @@ export function createWater(time) {
         uTime: { value: 0 },
         uFog: { value: FOG },
         uBoat: { value: new THREE.Vector2() },
+        uSun: { value: SUN },
+        uSunColor: { value: SUN_COLOR },
       },
       vertexShader: /* glsl */ `
         uniform mat4 textureMatrix;
@@ -216,6 +249,8 @@ export function createWater(time) {
         ${COMMON}
         uniform sampler2D tDiffuse;
         uniform vec2 uBoat;
+        uniform vec3 uSun;
+        uniform vec3 uSunColor;
         varying vec4 vMirror;
         varying vec3 vWorld;
         void main() {
@@ -240,7 +275,16 @@ export function createWater(time) {
 
           float haze = 1.0 - exp(-pow(dist * 0.0011, 2.0));
           col = mix(col, uFog, haze * 0.75);
-          gl_FragColor = vec4(col, max(mirror, haze));
+          // 赤日在水面的高光。遠處看不清小波紋，改用比較粗糙的反光代替
+          float near = 1.0 - smoothstep(25.0, 160.0, dist);
+          vec2 fineS = s * 1.6 + glint(vWorld.xz) * near;
+          vec3 fineN = normalize(vec3(-fineS.x, 1.0, -fineS.y));
+          float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.085, near));
+          vec3 light = uSunColor * GLOW * 2.2 * min(shine, 3.0) * (1.0 - haze * 0.8);
+
+          float alpha = max(mirror, haze);
+          float solid = max(alpha, min(dot(light, vec3(0.33)), 1.0));
+          gl_FragColor = vec4((col * alpha + light) / solid, solid);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }

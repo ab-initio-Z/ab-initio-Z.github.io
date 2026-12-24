@@ -96,8 +96,38 @@ html, body {
   right: 16px;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+#modes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#ray[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+#rayInfo {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (max-width: 400px) {
+  #bar .button { padding: 0 12px; }
+  #rayInfo { top: 128px; }
 }
 
 #dock {

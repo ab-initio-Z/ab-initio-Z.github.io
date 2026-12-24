@@ -18,11 +18,12 @@ export function createBoat() {
   traveler.group.position.copy(raft.seat);
   boat.add(raft.group, traveler.group);
   const light = new THREE.PointLight(PALETTE.lantern, 18, 18);
-  light.position.set(0, 3, -1);
+  light.position.set(-2.61, 1.93, -2.04); // 木筏前方的掛燈
   boat.add(light);
   return {
     group: boat,
     radius: raft.radius,
+    light,
     update(t) {
       raft.update?.(t);
       traveler.update?.(t);

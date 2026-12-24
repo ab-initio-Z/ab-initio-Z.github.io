@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FOG, SUN, createDome, createWater } from "./sky.js";
+import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
@@ -28,8 +28,18 @@ const raft = createBoat();
 const boat = raft.group;
 scene.add(dome, water, boat);
 
-scene.add(new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 2.3)); // 水下的銀河由下往上照亮東西
-const sunLight = new THREE.DirectionalLight(0xffcfa0, 3);
+// 環境光：整體的底光、天空與水面的上下光，再加上天空本身的反射（金屬和濕木頭看得出來）
+const ambient = new THREE.AmbientLight(0x9fd0e0, 0.45);
+const skyLight = new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 1.3); // 水下的銀河由下往上照亮東西
+scene.add(ambient, skyLight);
+{
+  const skyOnly = new THREE.Scene().add(createDome(time));
+  const maker = new THREE.PMREMGenerator(renderer);
+  scene.environment = maker.fromScene(skyOnly, 0, 0.1, 2000).texture;
+  scene.environmentIntensity = 1.4;
+  maker.dispose();
+}
+const sunLight = new THREE.DirectionalLight(SUN_COLOR, 1);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.normalBias = 0.06;
@@ -144,7 +154,7 @@ for (let i = 0; i < OPENING.length; i++) buildNext(); // 開場看得到的先�
 
 const keys = new Set();
 let yaw = 0;
-let pitch = 0.85; // 醒來時先看見天上的赤日
+let pitch = 0.66; // 醒來時先看見天上的赤日
 let waking = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!waking) pitch = -0.2;
 
@@ -152,6 +162,7 @@ const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ArrowUp", "Arrow
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "KeyO" && !e.repeat) toggleObserver();
+  if (e.code === "KeyR" && !e.repeat) toggleRay();
   if (e.code === "KeyH" && !e.repeat && observer.active) showPanel(ui.panel.hidden);
   if (!MOVES.includes(e.code)) return;
   if (e.target === ui.speed && e.code.startsWith("Arrow")) return; // 方向鍵留給速度滑桿
@@ -204,7 +215,7 @@ function sayLater(text, from, until) {
 
 /* ---------- 觀察者模式與介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down"]
+const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "ray", "rayInfo"]
   .map((id) => [id, document.getElementById(id)]));
 
 function showPanel(visible) {
@@ -212,6 +223,7 @@ function showPanel(visible) {
   ui.panel.hidden = !visible;
   ui.bar.hidden = !visible;
   ui.pads.hidden = !visible;
+  ui.rayInfo.hidden = !visible || !ray.on;
   if (visible) {
     say("");
   } else {
@@ -250,6 +262,49 @@ canvas.addEventListener("wheel", (e) => {
   if (observer.active) setSpeed(observer.speed * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
 }, { passive: false });
 setSpeed(observer.speed);
+
+/* ---------- 光線追蹤：畫面定格，慢慢算出真實的光 ---------- */
+
+const ray = { on: false, busy: false, tracer: null };
+async function toggleRay() {
+  if (ray.busy) return;
+  if (ray.on) {
+    ray.on = false;
+    ui.ray.setAttribute("aria-pressed", "false");
+    ui.rayInfo.hidden = true;
+    return;
+  }
+  ray.busy = true;
+  waking = false;
+  ui.rayInfo.hidden = false;
+  ui.rayInfo.textContent = "正在準備光線追蹤，約 10 秒…";
+  try {
+    if (!ray.tracer) {
+      const { createTracer } = await import("./raytrace.js");
+      const tracer = createTracer(renderer, { time, ambient, skyLight, lantern: raft.light });
+      await tracer.prepare();
+      ray.tracer = tracer;
+    }
+    const objects = [boat, ...[...things.values()].map((thing) => thing.group)];
+    ray.tracer.build(objects, camera.position, matchMedia("(pointer: coarse)").matches ? 150000 : 400000);
+    ray.on = true;
+    ui.ray.setAttribute("aria-pressed", "true");
+    if (ui.panel.hidden) say("畫面已定格，停住不動會越來越清楚", 0, 5000); // 窄螢幕上會和面板重疊
+  } catch (e) {
+    console.error(e);
+    ui.rayInfo.textContent = "這個裝置無法使用光線追蹤";
+    setTimeout(() => (ui.rayInfo.hidden = !ray.on), 5000);
+  }
+  ray.busy = false;
+}
+ui.ray.addEventListener("click", toggleRay);
+
+function traceFrame(dt) {
+  look(dt);
+  ray.tracer.render(camera, dt);
+  const text = ray.tracer.samples >= ray.tracer.goal ? "光線追蹤完成" : `光線追蹤 ${Math.floor((ray.tracer.samples / ray.tracer.goal) * 100)}%`;
+  if (ui.rayInfo.textContent !== text) ui.rayInfo.textContent = text;
+}
 
 // 觸控按鈕：按住等於按住對應的按鍵
 for (const pad of ui.pads.querySelectorAll("button")) {
@@ -341,15 +396,26 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-let last = performance.now();
+// 先把會用到的材質都準備好（畫面和水面倒影各一份），漂流時遇到新東西才不會頓住
+{
+  const samples = new THREE.Group();
+  for (const roll of [0.1, 0.4, 0.9]) samples.add(MAKERS.school(() => roll).group); // 星鯊、光魟、水母
+  samples.add(MAKERS.debris(randomFrom(1)).group);
+  scene.add(samples);
+  const jobs = [];
+  for (const target of [water.getRenderTarget(), null]) {
+    renderer.setRenderTarget(target);
+    jobs.push(renderer.compileAsync(scene, camera));
+  }
+  await Promise.all(jobs);
+  scene.remove(samples);
+}
+
 let frame = 0;
-renderer.setAnimationLoop((now) => {
-  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
-  last = now;
+function advance(dt) {
   time.value += dt;
   const t = time.value;
   setSeaTime(t);
-
   drift(dt, t);
   raft.update(t);
   if (++frame % 4 === 0) buildNext();
@@ -358,6 +424,14 @@ renderer.setAnimationLoop((now) => {
     nextPopulate = t + 1;
   }
   for (const thing of things.values()) thing.update(t);
+}
+
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
+  last = now;
+  if (ray.on) return traceFrame(dt);
+  if (!ray.busy) advance(dt); // 準備光線追蹤時先定格
   look(dt);
 
   // 影子只算鏡頭附近

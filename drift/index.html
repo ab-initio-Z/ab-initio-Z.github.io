@@ -9,7 +9,8 @@
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.0/build/index.module.js"
       }
     }
   </script>
@@ -21,8 +22,13 @@
 
   <nav id="bar">
     <a class="button quiet" href="../">草稿列表</a>
-    <button class="button" id="observe" type="button" aria-keyshortcuts="O">觀察者模式</button>
+    <div id="modes">
+      <button class="button quiet" id="ray" type="button" aria-keyshortcuts="R" aria-pressed="false">光線追蹤</button>
+      <button class="button" id="observe" type="button" aria-keyshortcuts="O">觀察者模式</button>
+    </div>
   </nav>
+
+  <p id="rayInfo" hidden></p>
 
   <div id="dock">
     <section id="panel" aria-label="觀察者模式" hidden>

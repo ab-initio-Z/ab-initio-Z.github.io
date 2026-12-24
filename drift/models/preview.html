@@ -48,6 +48,7 @@
     document.body.append(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x3f93a8);
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(scene).texture; // 金屬要有東西可以反射
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
     const controls = new OrbitControls(camera, renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xbfe6ff, 0x3f8f9a, 2.4));
