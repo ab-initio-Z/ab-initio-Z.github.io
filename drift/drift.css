@@ -1,0 +1,52 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05060f;
+  color: #dfe6ff;
+  font-family: system-ui, sans-serif;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#view:active { cursor: grabbing; }
+
+#veil {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  transition: opacity 4s ease-in-out;
+}
+
+#message {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: 12%;
+  margin: 0;
+  text-align: center;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px #000;
+  pointer-events: none;
+  transition: opacity 1.2s;
+}
+
+#back {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  color: #dfe6ff;
+  opacity: 0.6;
+  font-size: 0.9rem;
+}
+
+#back:hover, #back:focus { opacity: 1; }

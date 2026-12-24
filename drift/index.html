@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星海漂流</title>
+  <link rel="stylesheet" href="drift.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="veil"></div>
+  <p id="message">載入中…</p>
+  <a id="back" href="../">草稿列表</a>
+  <script>
+    // 3D 函式庫載入失敗，或瀏覽器不支援 WebGL 時，不要停在「載入中」
+    window.addEventListener("error", () => {
+      document.getElementById("message").textContent = "場景無法載入，請檢查網路，或換一個瀏覽器試試。";
+    }, true);
+  </script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
