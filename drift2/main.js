@@ -75,7 +75,7 @@ finale.group.position.copy(TREE);
 home.group.add(finale.group);
 if (game.state.done.finale) finale.set(mist.away = true);
 scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group, weather.group, kun.group);
-const onDeck = deckFloor(home);
+const onDeck = deckFloor(home, (x, z) => garden.covers(x, z));
 
 // 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
 const sunLight = new THREE.DirectionalLight(0xc6d4ff, 2.5);
@@ -571,7 +571,8 @@ ui.quiet.addEventListener("click", toggleQuiet);
 for (const type of ["pointerup", "keydown"]) addEventListener(type, () => sound.start(), { once: true }); // 玩家第一次操作後，瀏覽器才准出聲
 let heat = 0; // 剛交易完，煉金台轉得更快
 const hud = createHud(game, {
-  onBuild: (item) => (hand = item),
+  onBuild: hold,
+  onKind: pickKind,
   onPick: (name) => { sound.play(name); heat = 1; },
   how: weak ? [["拖曳", "看四周"], ["按住「前進」", "往看的方向走"], ["「跳」", "跳一下"]] : [["W A S D", "走動"], ["滑鼠", "看四周。先點一下畫面，按 Esc 放開"], ["Space", "跳"], ["其他", "按鈕上寫著對應的按鍵"]],
   onPet: (kind, out) => (out ? letOut(kind) : putBack(kind)),
@@ -680,25 +681,42 @@ function throwHook() {
   } });
 }
 
-let hand = null, cell = null; // 建造時手上的東西、瞄準的格子
+// 建造時手上的東西：物品的名字；undo 是要拆東西；none 是這一組沒有東西可以放；null 是沒在建造。cell 是瞄準的格子、邊，或要拆的那一樣
+let hand = null, cell = null, kind = "house"; // kind：面板上選了哪一組
 let tilt = 0; // 剛開始建造時，視線往下帶，才看得到要放在哪一格
 const itemsToPlace = () => {
   // 有配方的：有現成的寫數量，沒有就寫材料夠不夠
   const made = (item, name = ITEMS[item].name) => ({ item, name, note: game.count(item) ? `×${game.count(item)}` : Object.entries(RECIPES[item].needs).map(([need, n]) => `${need === "iron" ? "鐵鎳" : ITEMS[need].name} ${game.count(need)}/${n}`).join(" "), ok: game.canPlace(item) });
   const list = [made("plate", "地基")];
-  if (game.state.plates.length) list.push(made("lamppost"), made("fence"));
+  if (game.state.plates.length) list.push(...["wall", "door", "window", "roof", "fence", "lamppost"].map((item) => made(item)));
   for (const item of Object.keys(game.state.bag)) if (!RECIPES[item] && (item === "sapling" || item === "seed" || ITEMS[item].deco)) list.push({ item, name: ITEMS[item].name, note: `×${game.count(item)}`, ok: true });
-  for (const one of list) one.ok &&= garden.roomFor(one.item).length > 0;
+  for (const one of list) {
+    one.kind = one.item === "sapling" || one.item === "seed" ? "plant" : ITEMS[one.item].deco ? "deco" : "house";
+    if (one.ok && !(one.ok = garden.roomFor(one.item).length > 0)) one.note += one.item === "roof" && !game.state.walls.length ? "，先裝牆" : "，沒有空位"; // 只差地方
+  }
   return list;
 };
+const KINDS = [["house", "蓋"], ["plant", "種"], ["deco", "擺"], ["undo", "拆"]];
+const NOTHING = { plant: "還沒有樹苗和種子。到煉金台用琥珀換。", deco: "還沒有裝飾。到煉金台用琥珀換，或先鋪一格地基。", undo: "看著要拆的東西。拆下來會收回背包，地基不能拆。" };
+function pickKind(next) { // 換一組：先拿放得下去的，沒有就拿第一樣
+  kind = next;
+  const list = itemsToPlace().filter((i) => i.kind === kind);
+  hand = kind === "undo" ? "undo" : (list.find((i) => i.ok) ?? list[0])?.item ?? "none";
+}
+function hold(item) { // 拿起一樣，null 是結束建造
+  hand = item;
+  if (item) kind = item === "undo" ? "undo" : itemsToPlace().find((i) => i.item === item)?.kind ?? kind;
+}
 const firstToPlace = () => { const list = itemsToPlace().filter((i) => i.ok); return (list.find((i) => i.item === "sapling") ?? list[0])?.item ?? null; };
 function putDown() {
   if (!hand || !cell || hud.busy) return;
-  const item = hand, done = item === "plate" ? game.lay(cell) : item === "sapling" ? game.plant(cell) : item === "seed" ? game.sow(cell) : ITEMS[item].edge ? game.fence(cell) : game.decorate(cell, item);
+  if (hand === "undo") return takeDown();
+  const item = hand, done = item === "plate" ? game.lay(cell) : item === "sapling" ? game.plant(cell) : item === "seed" ? game.sow(cell) : item === "roof" ? game.roof(cell) : ITEMS[item].wall ? game.wall(cell, item) : ITEMS[item].edge ? game.fence(cell) : game.decorate(cell, item);
   if (!done) return say(RECIPES[item] && !game.canPlace(item) ? "材料不夠，再勾幾塊回來。" : "這一格放不下。", 0, 3500);
   if (item === "plate") garden.laid();
   else garden.planted(cell, item);
-  sound.play(item === "sapling" || item === "seed" ? "plant" : "build");
+  sound.play(item === "sapling" || item === "seed" ? "plant" : ITEMS[item].wall || item === "roof" ? "wall" : "build");
+  if (ITEMS[item].wall && !game.state.roofs.length && game.state.walls.length === 1) tip = "旁邊有牆的地基，上面就能蓋屋頂。";
   if (item === "seed") say("種好了。站到旁邊用一塊冰澆水，就會開始長。", 0, 6000);
   if (item === "sapling") {
     const { x, z } = home.group.localToWorld(here.copy(TREE));
@@ -706,11 +724,21 @@ function putDown() {
     mist.push();
     say("樹苗連上了主樹，氧氣的範圍變大了。", 0, 6000);
   }
-  if (!itemsToPlace().find((i) => i.item === hand)?.ok) hand = firstToPlace();
+  // 用完了：同一組還有別的就換過去，都沒有就收工。材料不夠的留在手上，看得到還差多少
+  const left = itemsToPlace().filter((i) => i.kind === kind);
+  if (!left.some((i) => i.item === hand)) hand = (left.find((i) => i.ok) ?? left[0])?.item ?? null;
+}
+function takeDown() {
+  const { what, where } = cell, done = game.takeDown(what, where);
+  if (!done) return;
+  garden.removed();
+  sound.play("undo");
+  dirty = true;
+  if (done.fell) tip = "屋頂沒有牆撐著，也收回來了。";
 }
 function nextToPlace() {
-  const list = itemsToPlace(), at = list.findIndex((i) => i.item === hand);
-  hand = list[(at + 1) % list.length].item;
+  const list = itemsToPlace().filter((i) => i.kind === kind), at = list.findIndex((i) => i.item === hand);
+  if (list.length) hand = list[(at + 1) % list.length].item;
 }
 
 // 旅人旁邊的作物。走近時說一句現在怎麼樣
@@ -738,7 +766,8 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
   const y = top(onIsle.x, onIsle.z);
   return y === null ? null : group.localToWorld(onIsle.setY(y)).y;
 }
-let wet = false; // 正在下光雨
+let tip = ""; // 要跟「拿到什麼」一起說的話
+let wet = false, hinted = true; // wet：正在下光雨。hinted：還可以提醒玩家能蓋屋子了，只說一次
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
   const away = outside(), got = [], today = weatherAt(s);
@@ -755,9 +784,12 @@ function live(dt) {
   }
   const raining = today.rain >= RULES.rainWets;
   if (watered) say("光雨落下來，幫作物澆了水。", 0, 5500);
+  else if (hinted && !hand && player.place === home && !message.textContent && !game.state.done.wall && game.state.plates.length && game.canPlace("wall") && game.state.done.plant) { hinted = false; say("枝條和石塊夠了，可以在地基的邊上裝牆，蓋自己的屋子。", 0, 6500); }
   else if (raining && !wet) say("下起光雨了，樹會長得快一點。", 0, 5500);
   wet = raining;
-  if (got.length && !hud.busy) say(found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}`, 0, found ? 6000 : 3500);
+  if (got.length && !hud.busy) say(found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}${tip && `。${tip}`}`, 0, found || tip ? 6000 : 3500);
+  else if (tip) say(tip, 0, 6000);
+  tip = "";
   player.haste = game.state.meal > 0 ? RULES.mealPace : 1;
   finale.update(dt, clock);
   if (finale.on) mist.away = finale.opened; // 光推開時，黑霧才開始退
@@ -854,9 +886,10 @@ const ACTS = {
   poor: { key: "Z", calm: true, get text() { return `帶牠回家要 ${game.catchPrice} 顆琥珀`; }, run: () => say(`你有 ${game.count("amber")} 顆琥珀，還差 ${game.catchPrice - game.count("amber")} 顆。樹會慢慢結出來。`, 0, 5000) },
   pet: { key: "Z", text: "摸摸牠", calm: true, run: () => { if (beast && pets.pat(beast.order)) sound.play("pet"); } },
   release: { key: "X", get text() { return `放出${ANIMALS[game.petsAt("bag")[0]?.kind]?.name ?? "動物"}`; }, run: () => letOut() },
-  build: { key: "B", text: "建造", calm: true, run: () => { hand = firstToPlace(); tilt = 1; } },
+  build: { key: "B", text: "建造", calm: true, run: () => { const item = firstToPlace(); if (item) hold(item); else pickKind("house"); tilt = 1; } },
   put: { key: "E", text: "放在這一格", run: putDown },
   rail: { key: "E", text: "裝在這一邊", run: putDown },
+  undo: { key: "E", get text() { return `拆下${ITEMS[cell?.item]?.name ?? ""}`; }, run: putDown },
   swap: { key: "Q", text: "換一種", run: nextToPlace },
   stop: { key: "B", text: "結束建造", run: () => { hand = null; } },
   depart: { key: "G", text: "啟程", calm: true, run: depart },
@@ -900,7 +933,12 @@ function choose() {
   const rune = runeHere(), list = [], { place } = player, { spots } = place;
   if (free.on || player.back) list.length = 0;
   else if (player.lost) list.push(ACTS.back);
-  else if (hand) list.push(...(cell && itemsToPlace().find((i) => i.item === hand)?.ok ? [ITEMS[hand].edge ? ACTS.rail : ACTS.put] : []), ...(itemsToPlace().length > 1 ? [ACTS.swap] : []), ACTS.stop);
+  else if (hand) {
+    const mine = itemsToPlace().filter((i) => i.kind === kind);
+    if (hand === "undo" ? cell?.what : typeof cell === "string" && mine.find((i) => i.item === hand)?.ok) list.push(hand === "undo" ? ACTS.undo : ITEMS[hand].edge ? ACTS.rail : ACTS.put);
+    if (mine.length > 1) list.push(ACTS.swap);
+    list.push(ACTS.stop);
+  }
   else {
     if (place === home && rune) {
       if (game.state.amber.ripe) list.push(ACTS.pick);
@@ -917,13 +955,13 @@ function choose() {
     if (place === home && player.grounded && game.petsAt("bag").length) list.push(ACTS.release);
     if (prey) list.push(ACTS.hook);
     if (game.canEat() && (docked || place !== home)) list.push(ACTS.eat); // 要出門時才問
-    if (place === home && player.grounded && firstToPlace()) list.push(ACTS.build);
+    if (place === home && player.grounded && (firstToPlace() || game.state.plates.length)) list.push(ACTS.build);
     if (place !== home) list.push(ACTS.back);
     else if (docked && !onPlank()) list.push(ACTS.depart);
     else if (player.grounded && ruinNear()) list.push(ACTS.visit);
   }
   hud.acts(list);
-  hud.build(hand ? itemsToPlace() : null, hand);
+  hud.build(hand && { kinds: KINDS, kind, items: itemsToPlace().filter((i) => i.kind === kind), held: hand, empty: NOTHING[kind] });
   if (free.on) return;
   if (player.lost && !wasLost) say("腳下什麼都沒有，正慢慢往下掉。", 0, 6000);
   wasLost = player.lost;
@@ -1090,6 +1128,7 @@ function draw(dt) {
   lookForPrey();
   showWay();
   cell = garden.aim(hand, camera.position, ahead);
+  garden.see(dt, { from: camera.position, at: player.place === home && !player.back ? player.at : null, clear: !firstPerson && !free.on && !show, hand, cell, others: pets.deck, knock: () => sound.play("door") });
   ui.aim.hidden = free.on || hud.busy || !(document.pointerLockElement || firstPerson || hand);
   paint(camera, free.on ? camera.position : player.world, dt);
 }

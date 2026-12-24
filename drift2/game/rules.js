@@ -1,6 +1,7 @@
 // 遊戲規則：背包、樹和琥珀、氧氣、交易、合成、存檔。不碰畫面，用 node 就能測（tools/test-game.mjs）
 // 所有時間的單位是秒，長度是公尺
 import { ANIMALS, animalOn } from "./animals.js";
+import { ACROSS, SIDES, held, mirror, nextTo, wallAt } from "./house.js";
 import { DRIFTING, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
 import { RECORDS } from "./story.js";
 
@@ -8,6 +9,7 @@ export const RULES = {
   amberEvery: 80,   // 樹多久結一顆琥珀
   amberMost: 3,     // 樹上最多同時掛幾顆，滿了就先不長
   amberStart: 1,    // 醒來時樹上已經有幾顆
+  twigMost: 5,      // 採一顆琥珀，最多一起拿到幾根枝條。主樹一根，每多一棵樹多一根
   iceBoost: 40,     // 餵一塊冰，少等幾秒
   airRadius: 15,    // 主樹的氧氣範圍
   airPerSapling: 5, // 每多一棵樹，範圍大多少
@@ -27,10 +29,7 @@ export const RULES = {
   rainAmber: 2,     // 下光雨時，琥珀長得是平常的幾倍快
   rainWets: 0.5,    // 光雨下到幾成時，作物會自己澆到水
 };
-// 格子寫成 "欄,列"，一欄差 2、一列差 1。圍欄寫成 "欄,列/邊"
-export const SIDES = { l: [-2, 0], r: [2, 0], f: [0, 1], b: [0, -1] };
-const ACROSS = { l: "r", r: "l", f: "b", b: "f" };
-export const nextTo = (cell, side) => { const [i, j] = cell.split(",").map(Number); return `${i + SIDES[side][0]},${j + SIDES[side][1]}`; };
+export { SIDES, nextTo };
 
 const VERSION = 1;
 
@@ -44,6 +43,8 @@ const fresh = () => ({
   plates: [],            // 鋪在哪一格
   deco: [],              // { item, cell }
   fences: [],            // 裝在哪一格的哪一邊
+  walls: [],             // { edge, item }：裝在哪一邊、是牆還是窗還是門
+  roofs: [],             // 蓋在哪一格
   crops: [],             // { cell, wait }：wait 是還要幾秒才能收成，null 是還沒澆水
   meal: 0,               // 走路變快還剩幾秒
   opened: {},            // 開過的資源箱，用島的 key 記
@@ -98,7 +99,7 @@ export function createGame(saved) {
     tick(dt, breathing, rain = 0) {
       const { amber } = state;
       if (rain >= RULES.rainWets) {
-        const dry = state.crops.filter((crop) => crop.wait === null);
+        const dry = state.crops.filter((crop) => crop.wait === null && !state.roofs.includes(crop.cell)); // 屋頂下淋不到雨
         for (const crop of dry) crop.wait = RULES.cropTime;
         if (dry.length) tell("rained", { n: dry.length });
       }
@@ -129,6 +130,7 @@ export function createGame(saved) {
       if (!n) return 0;
       state.amber.ripe = 0;
       give("amber", n);
+      give("twig", n * Math.min(1 + state.saplings.length, RULES.twigMost));
       first("amber");
       return n;
     },
@@ -234,13 +236,13 @@ export function createGame(saved) {
     return true;
   };
   game.plant = (cell) => {
-    if (!bare(cell) || !take({ sapling: 1 })) return false;
+    if (!bare(cell) || at(state.roofs, cell) || !take({ sapling: 1 })) return false; // 屋頂下長不高
     state.saplings.push(cell);
     first("plant");
     return true;
   };
   game.decorate = (cell, item) => {
-    if (!ITEMS[item]?.deco || !bare(cell) || !spend(item)) return false;
+    if (!ITEMS[item]?.deco || !bare(cell) || (ITEMS[item].tall && at(state.roofs, cell)) || !spend(item)) return false;
     state.deco.push({ item, cell });
     return true;
   };
@@ -303,11 +305,48 @@ export function createGame(saved) {
     return true;
   };
   // 圍欄只裝在外圍的邊
-  game.canFence = (edge) => { const [cell, side] = edge.split("/"); return !!SIDES[side] && at(state.plates, cell) && !at(state.plates, nextTo(cell, side)) && !at(state.fences, edge); };
+  game.canFence = (edge) => { const [cell, side] = edge.split("/"); return !!SIDES[side] && at(state.plates, cell) && !at(state.plates, nextTo(cell, side)) && !at(state.fences, edge) && !wallAt(state.walls, edge); };
   game.fence = (edge) => {
     if (!game.canFence(edge) || !spend("fence")) return false;
     state.fences.push(edge);
     return true;
+  };
+
+  // 牆、窗、門：裝在任何一邊，兩格中間也可以。原本有圍欄就拆下來還給玩家
+  game.canWall = (edge) => { const [cell, side] = edge.split("/"); return !!SIDES[side] && at(state.plates, cell) && !wallAt(state.walls, edge); };
+  game.wall = (edge, item) => {
+    if (!ITEMS[item]?.wall || !game.canWall(edge) || !spend(item)) return false;
+    state.walls.push({ edge, item });
+    for (const one of [edge, mirror(edge)]) if (at(state.fences, one)) { state.fences.splice(state.fences.indexOf(one), 1); give("fence"); }
+    first("wall");
+    return true;
+  };
+  // 屋頂：旁邊要有牆撐著，樹苗和燈柱上面不能蓋
+  game.canRoof = (cell) => at(state.plates, cell) && !at(state.roofs, cell) && !at(state.saplings, cell) && !state.deco.some((d) => d.cell === cell && ITEMS[d.item].tall) && held(state.walls, [...state.roofs, cell]).includes(cell);
+  game.roof = (cell) => {
+    if (!game.canRoof(cell) || !spend("roof")) return false;
+    state.roofs.push(cell);
+    first("roof");
+    return true;
+  };
+  // 拆掉：整個收回背包，馬上可以再裝。what 是 wall、fence、roof、thing（格子上的裝飾、作物、樹苗），where 是哪一邊或哪一格
+  // 回傳 { item, fell }：拆下什麼、跟著收回幾片沒有牆撐著的屋頂。那裡沒有東西就是 null
+  game.takeDown = (what, where) => {
+    const drop = (list, test) => { const n = list.findIndex(test); return n < 0 ? null : list.splice(n, 1)[0]; };
+    let item = null;
+    if (what === "wall") item = drop(state.walls, (w) => w === wallAt(state.walls, where))?.item;
+    else if (what === "fence") item = drop(state.fences, (edge) => edge === where) && "fence";
+    else if (what === "roof") item = drop(state.roofs, (cell) => cell === where) && "roof";
+    else if (what === "thing") {
+      if (crop(where)?.wait === 0) game.harvest(where); // 長好的先收成
+      item = drop(state.deco, (d) => d.cell === where)?.item ?? (drop(state.crops, (c) => c.cell === where) && "seed") ?? (drop(state.saplings, (cell) => cell === where) && "sapling");
+    }
+    if (!item) return null;
+    give(item);
+    const still = held(state.walls, state.roofs), fell = state.roofs.length - still.length;
+    state.roofs = still;
+    give("roof", fell);
+    return { item, fell };
   };
   return game;
 }
@@ -376,6 +415,12 @@ function load(saved) {
   }
   if (number(old.meal)) state.meal = Math.min(old.meal, RULES.mealTime);
   if (Array.isArray(old.fences)) state.fences = [...new Set(old.fences.filter((e) => typeof e === "string"))].filter((e) => { const [cell, side] = e.split("/"); return Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !state.plates.includes(nextTo(cell, side)); });
+  for (const w of Array.isArray(old.walls) ? old.walls : []) if (w && typeof w.edge === "string" && Object.hasOwn(ITEMS, w.item) && ITEMS[w.item].wall) {
+    const [cell, side] = w.edge.split("/");
+    if (Object.hasOwn(SIDES, side) && state.plates.includes(cell) && !wallAt(state.walls, w.edge)) state.walls.push({ edge: w.edge, item: w.item });
+  }
+  state.fences = state.fences.filter((edge) => !wallAt(state.walls, edge));
+  state.roofs = held(state.walls, cells(old.roofs).filter((c) => state.plates.includes(c) && !state.saplings.includes(c) && !state.deco.some((d) => d.cell === c && ITEMS[d.item].tall)));
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
   if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];

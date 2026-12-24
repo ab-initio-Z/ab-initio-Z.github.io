@@ -6,6 +6,8 @@
 //   calm（減少動態）：光點停在空中，慢慢變亮變暗，也沒有落地的光
 import * as THREE from "three";
 import { TAU, randomFrom } from "../drift/models/kit.js";
+import { SHELTER } from "./garden.js";
+import { DECK } from "./home.js";
 import { CLEAR, RAIN, scaleOf } from "./sky.js";
 
 const ROOM = [46, 26, 46];   // 光點圍著鏡頭的範圍，公尺
@@ -17,8 +19,9 @@ const TEAL = new THREE.Color(0.30, 0.95, 0.86), GOLD = new THREE.Color(1.0, 0.70
 const ROOF = { x: -1.87, z: 4.96, wide: 1.9, deep: 2.6, top: 5.2, slope: 0.585 };
 const spot = new THREE.Vector3();
 // 漂浮物上淋得到雨的地面。給 update 的 floor 用
-export const deckFloor = (home) => (x, z) => {
+export const deckFloor = (home, covers = () => false) => (x, z) => { // covers：自己蓋的屋頂有沒有蓋住
   home.group.worldToLocal(spot.set(x, 0, z));
+  if (covers(spot.x, spot.z)) return null;
   if (Math.abs(spot.x - ROOF.x) < ROOF.wide && Math.abs(spot.z - ROOF.z) < ROOF.deep) return null;
   const y = home.groundAt(spot.x, spot.z, 1);
   return y === null ? null : home.group.localToWorld(spot.setY(y)).y;
@@ -35,7 +38,7 @@ export function createWeather({ weak = false, calm = false } = {}) {
   }
   const uniforms = {
     uRain: RAIN, uClear: CLEAR, uFall: { value: 0 }, uTime: { value: 0 }, uScale: scaleOf, uStill: { value: calm ? 1 : 0 },
-    uHome: { value: new THREE.Vector3() }, uInside: { value: new THREE.Matrix4() },
+    uRoofs: SHELTER, uHome: { value: new THREE.Vector3() }, uInside: { value: new THREE.Matrix4() },
   };
   const drops = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("aLook", new THREE.BufferAttribute(look, 2)), new THREE.ShaderMaterial({
     uniforms,
@@ -43,6 +46,7 @@ export function createWeather({ weak = false, calm = false } = {}) {
       attribute vec2 aLook; // 快慢、出現的順序
       uniform float uRain, uClear, uFall, uTime, uScale, uStill;
       uniform vec3 uHome;
+      uniform float uRoofs[${SHELTER.rows}]; // 自己蓋的屋頂
       uniform mat4 uInside;
       varying vec3 vColor;
       varying float vTall;
@@ -56,6 +60,9 @@ export function createWeather({ weak = false, calm = false } = {}) {
         float d = length(seen.xyz);
         vec3 q = (uInside * vec4(p, 1.0)).xyz - vec3(${ROOF.x}, 0.0, ${ROOF.z});
         float covered = step(abs(q.x), ${ROOF.wide.toFixed(2)}) * step(abs(q.z), ${ROOF.deep.toFixed(2)}) * step(0.0, q.y) * step(q.y, ${ROOF.top.toFixed(2)} - ${ROOF.slope} * abs(q.x));
+        vec3 at = (uInside * vec4(p, 1.0)).xyz;
+        vec2 cell = floor(vec2(at.x - (${SHELTER.left.toFixed(1)}), ${SHELTER.bow.toFixed(1)} - at.z) / ${SHELTER.cell.toFixed(1)}) - vec2(0.0, ${SHELTER.back.toFixed(1)});
+        if (cell.x >= 0.0 && cell.x < 5.0 && cell.y >= 0.0 && cell.y < ${SHELTER.rows.toFixed(1)} && at.y > 0.0 && at.y < ${(DECK + 2.9).toFixed(2)}) covered = max(covered, mod(floor(uRoofs[int(cell.y)] / exp2(cell.x)), 2.0));
         float here = smoothstep(aLook.y, aLook.y + 0.12, uRain * 1.12); // 雨變大時，一滴一滴多起來
         float fade = smoothstep(${(ROOM[0] / 2).toFixed(1)}, 11.0, d) * smoothstep(0.9, 2.6, d) * (1.0 - covered);
         float pulse = mix(1.0, 0.35 + 0.65 * sin(uTime * 0.8 + aLook.x * 60.0), uStill);

@@ -304,7 +304,9 @@ export function createHome() {
   const treeLight = new THREE.PointLight(0xffb060, TREE_LIGHT, 40, 1.5);
   treeLight.position.set(TREE.x + 0.9, 3.1, TREE.z + 1.1);
   const lantern = new THREE.PointLight(0xffc070, 13, 14, 1.8);
-  lantern.position.set(-2.61, 1.93, RAFT_Z - 2.04);
+  const LAMP = new THREE.Vector3(-2.61, 1.93, RAFT_Z - 2.04); // 平常掛在小屋裡
+  lantern.position.copy(LAMP);
+  let lamp = 1; // 這盞燈多亮
   group.add(treeLight, lantern);
 
   // 從葉子間飄起來的光點
@@ -318,15 +320,19 @@ export function createHome() {
   let shown = 0;
   return {
     group, walls, decks, groundAt, ceilingAt, room, lights: [treeLight, lantern],
+    inside: null, // 旅人在自己蓋的屋子裡時，是屋子的中間（house.js 設定）。小屋的燈會暗下來，換到那裡亮起來，所以不用多一盞燈
     // near：旅人離樹多近，1 是就在旁邊。dim：放出全息影像時是 1，樹光暗下來，影像才看得清楚
     update(t, dt, near, dim) {
+      const there = this.inside ?? LAMP, moved = lantern.position.distanceToSquared(there) > 0.01;
+      lamp = Math.min(1, Math.max(0, lamp + dt * (moved ? -4 : 2)));
+      if (moved && !lamp) lantern.position.copy(there);
       wind.value = t;
       shown += (near - shown) * (1 - Math.exp(-dt * 3));
       runes.material.color.setScalar(shown * (1.5 + 0.4 * Math.sin(t * 2.2)));
       runes.visible = shown > 0.01;
       treeLight.intensity = TREE_LIGHT * (1 + 0.05 * Math.sin(t * 0.8)) * (1 - 0.8 * dim);
       leafGlow.value = 0.42 * (1 - 0.86 * dim);
-      lantern.intensity = 13 * (1 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 2.1));
+      lantern.intensity = (moved === !this.inside ? 7 : 13) * lamp * (1 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 2.1));
       seeds.forEach(([a, r, k, w], i) => {
         const life = (k + t * (0.025 + 0.03 * w)) % 1, turn = a * TAU + life * 2.4;
         const wide = 0.6 + r * 2.3 + life * 1.6;

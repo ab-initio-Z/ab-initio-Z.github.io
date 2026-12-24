@@ -5,6 +5,7 @@ import { Build, PALETTE as P, roughen } from "../drift/models/kit.js";
 import { dry } from "./dry.js";
 import { ITEMS } from "./game/items.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
+import { createHouse } from "./house.js";
 import { amber } from "./props/amber.js";
 import { cherry } from "./props/cherry.js";
 import { chime } from "./props/chime.js";
@@ -27,6 +28,14 @@ for (let j = BACK; j < ROWS; j++) for (const i of j < 0 ? LEFT : FRONT) ALL.push
 export function middleOf(cell, out = new THREE.Vector3()) {
   const [i, j] = cell.split(",").map(Number);
   return out.set(i, DECK, BOW - CELL / 2 - j * CELL);
+}
+// 這個位置在哪一格，漂浮物的座標。上面沒有地基也會回答
+export const cellAt = (x, z) => `${Math.round((x + 1) / CELL) * CELL - 1},${Math.round((BOW - z) / CELL - 0.5)}`;
+// 屋頂蓋住哪些格子，給光雨的著色器用：一列一個數字，第 n 欄有屋頂就加上 2 的 n 次方
+export const SHELTER = { left: FRONT[0] - 1, bow: BOW, cell: CELL, back: BACK, rows: ROWS - BACK, value: new Float32Array(ROWS - BACK) };
+function shelter(roofs) {
+  SHELTER.value.fill(0);
+  for (const cell of roofs) { const [i, j] = cell.split(",").map(Number); SHELTER.value[j - BACK] += 2 ** ((i - FRONT[0]) / CELL); }
 }
 // 圍欄的位置：edge 是 "欄,列/邊"。turned：沿著 z 還是沿著 x
 function edgeOf(edge, out = new THREE.Vector3()) {
@@ -96,8 +105,9 @@ export function createGarden(home, game) {
     if (item === "seed") thing.plot = state.crops.find((c) => c.cell === cell);
     thing.group.position.copy(at);
     group.add(thing.group);
-    things.set(cell, { ...thing, item, size: born ? 0 : 1 });
-    if (item !== "rug" && item !== "seed") home.walls.push({ x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 });
+    const block = item !== "rug" && item !== "seed" ? { x0: at.x, z0: at.z, x1: at.x, z1: at.z, y0: DECK, y1: DECK + 1.6, r: 0.3 } : null;
+    if (block) home.walls.push(block);
+    things.set(cell, { ...thing, item, block, size: born ? 0 : 1 });
   }
   // 圍欄：照規則那邊的清單，多的裝上、少的拆掉
   const rails = new Map();
@@ -117,9 +127,12 @@ export function createGarden(home, game) {
       rails.set(edge, rail);
     }
   }
+  const house = createHouse(home, game, group, { middleOf, cellAt });
   function restore() {
     layAll();
     railAll();
+    house.sync();
+    shelter(state.roofs);
     for (const cell of state.saplings) put(cell, "sapling");
     for (const { cell, item } of state.deco) put(cell, item);
     for (const { cell } of state.crops) put(cell, "seed");
@@ -135,14 +148,28 @@ export function createGarden(home, game) {
     group.add(line);
     return { cell, line };
   });
-  const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 1.9), new THREE.MeshBasicMaterial({ color: 0xffd48a, transparent: true, opacity: 0.5, depthWrite: false }));
+  const PUT = new THREE.Color(0xffd48a), TAKE = new THREE.Color(0xff8f7a);
+  const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: PUT.clone(), transparent: true, opacity: 0.5, depthWrite: false }));
   ghost.visible = false;
   group.add(ghost);
-  const roomFor = (item) => (ITEMS[item].edge
+  const mine = () => state.plates.filter((c) => ALL.includes(c));
+  const roomFor = (item) => (!ITEMS[item] ? []
+    : ITEMS[item].wall ? mine().flatMap((c) => Object.keys(SIDES).map((side) => `${c}/${side}`).filter(game.canWall))
+    : item === "roof" ? mine().filter(game.canRoof)
+    : ITEMS[item].edge
     ? state.plates.filter((c) => ALL.includes(c)).flatMap((c) => Object.keys(SIDES).filter((side) => !atShip(c, side) && game.canFence(`${c}/${side}`)).map((side) => `${c}/${side}`))
     : item === "plate"
     ? ALL.filter((c) => !state.plates.includes(c) && (ROOTS.includes(c) || beside(c).some((n) => state.plates.includes(n))))
-    : state.plates.filter((c) => ALL.includes(c) && !things.has(c)));
+    : state.plates.filter((c) => ALL.includes(c) && !things.has(c) && !((item === "sapling" || ITEMS[item].tall) && state.roofs.includes(c))));
+  // 拆得掉的東西：{ what, where, item, at, size }，前三個交給 game.takeDown
+  function taken() {
+    const list = [];
+    for (const { edge, item, mid, along } of house.walls.values()) list.push({ what: "wall", where: edge, item, at: [mid.x, DECK + 1.2, mid.z], size: along === "x" ? [2.05, 2.5, 0.4] : [0.4, 2.5, 2.05] });
+    for (const edge of rails.keys()) { const { at, turned } = edgeOf(edge, spot); list.push({ what: "fence", where: edge, item: "fence", at: [at.x, DECK + 0.45, at.z], size: turned ? [0.25, 1, 2] : [2, 1, 0.25] }); }
+    for (const cell of house.roofs.keys()) { const { x, z } = middleOf(cell, spot); list.push({ what: "roof", where: cell, item: "roof", at: [x, DECK + 2.8, z], size: [2.1, 1, 2.1] }); }
+    for (const [cell, { item }] of things) { const { x, z } = middleOf(cell, spot); list.push({ what: "thing", where: cell, item, at: [x, DECK + 0.5, z], size: item === "rug" ? [1.9, 0.15, 1.9] : [1.2, 1.2, 1.2] }); }
+    return list;
+  }
 
   // 種下樹苗時，一道光從樹苗連到主樹
   const link = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -150,35 +177,70 @@ export function createGarden(home, game) {
   group.add(link);
   let linked = 9;
 
+  function aimAtBuilt(eye, way) { // 要拆的是離畫面中央最近的那一樣
+    const from = home.group.worldToLocal(eye.clone()), to = home.group.worldToLocal(eye.clone().add(way)).sub(from);
+    let best = null, least = 0.6;
+    for (const one of taken()) {
+      const away = spot.set(...one.at).sub(from), far = away.length(), off = away.angleTo(to);
+      if (far < 14 && off + far * 0.004 < least) { least = off + far * 0.004; best = one; }
+    }
+    for (const { line } of frames) line.visible = false;
+    ghost.visible = !!best;
+    if (best) {
+      ghost.position.set(...best.at);
+      ghost.scale.set(...best.size);
+      ghost.material.color.copy(TAKE);
+    }
+    return best;
+  }
+
   return {
     // item 現在可以放在哪些格子
-    roomFor,
+    roomFor, taken, covers: house.covers,
+    see: house.see,
+    // 拆掉一樣東西以後，照規則那邊的清單重新擺
+    removed() {
+      const used = new Set([...state.saplings, ...[...state.deco, ...state.crops].map((d) => d.cell)]);
+      for (const [cell, thing] of things) if (!used.has(cell)) {
+        group.remove(thing.group);
+        thing.group.traverse((o) => { o.geometry?.dispose(); });
+        if (thing.block) home.walls.splice(home.walls.indexOf(thing.block), 1);
+        things.delete(cell);
+      }
+      railAll();
+      house.sync();
+      shelter(state.roofs);
+    },
     // 建造模式：item 是手上的東西，沒有就關掉。eye、way 是鏡頭的位置和方向（世界座標）。回傳瞄準的格子
     aim(item, eye, way) {
-      const cells = item ? roomFor(item) : [], edges = item && ITEMS[item].edge, whole = edges ? cells.map((e) => e.split("/")[0]) : cells;
+      if (item === "undo") return aimAtBuilt(eye, way);
+      const cells = item ? roomFor(item) : [], edges = ITEMS[item]?.edge, whole = edges ? cells.map((e) => e.split("/")[0]) : cells;
       for (const { cell, line } of frames) line.visible = whole.includes(cell);
       let best = null, least = Infinity;
       if (cells.length) {
         const from = home.group.worldToLocal(eye.clone()), to = home.group.worldToLocal(eye.clone().add(way)).sub(from);
-        const far = to.y < -0.02 ? Math.min((DECK - from.y) / to.y, 30) : 12;
+        const high = item === "roof" && to.y > 0.05 ? DECK + 2.5 : DECK, far = Math.abs(to.y) > 0.02 && (high - from.y) / to.y > 0 ? Math.min((high - from.y) / to.y, 30) : 12; // 抬頭時，看著的是屋頂的高度
         from.addScaledVector(to, Math.max(far, 0));
         for (const cell of cells) {
-          const { x, z } = edges ? edgeOf(cell, spot).at : middleOf(cell, spot), d = Math.hypot(x - from.x, z - from.z);
+          const { x, z } = edges ? edgeOf(cell, spot).at : middleOf(cell, spot), d = Math.hypot(x - from.x, z - from.z); // 兩格中間的牆，算在看著的那一格
           if (d < least) { least = d; best = cell; }
         }
       }
       ghost.visible = !!best;
       if (best) {
-        const turned = edges && edgeOf(best, ghost.position).turned;
+        const turned = edges && edgeOf(best, ghost.position).turned, tall = ITEMS[item].wall ? 2.4 : edges ? 0.9 : item === "roof" ? 0.6 : 0.12;
         if (!edges) middleOf(best, ghost.position);
-        ghost.position.y += edges ? 0.45 : 0.08;
-        ghost.scale.set(edges && turned ? 0.1 : 1, edges ? 7.5 : 1, edges && !turned ? 0.1 : 1);
+        ghost.position.y += edges ? tall / 2 : item === "roof" ? 2.75 : 0.08;
+        ghost.scale.set(edges && turned ? 0.19 : 1.9, tall, edges && !turned ? 0.19 : 1.9);
+        ghost.material.color.copy(PUT);
       }
       return best;
     },
     laid() { layAll(); railAll(); },
     planted(cell, item) {
-      if (ITEMS[item].edge) return railAll(true);
+      if (ITEMS[item].wall || item === "roof") house.sync(true);
+      if (ITEMS[item].edge) return railAll(true); // 換成牆的地方，圍欄要拆掉
+      if (item === "roof") return shelter(state.roofs);
       put(cell, item, true);
       if (item !== "sapling") return;
       const a = middleOf(cell).setY(DECK + 0.5), b = TREE.clone().setY(DECK + 1.4), m = a.clone().lerp(b, 0.5).setY(DECK + 2.6);

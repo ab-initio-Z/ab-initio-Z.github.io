@@ -157,6 +157,7 @@ export function createPets(game, home, calm = false) {
       return true;
     },
     get size() { return living.size; },
+    get deck() { return [...living.values()].filter((o) => o.place === home && !o.amber).map((o) => o.body.group.position); }, // 甲板上每一隻在哪裡，門要替牠們開
     update(dt, t, player) {
       sync(player);
       clear();

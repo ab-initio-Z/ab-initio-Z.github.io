@@ -1,14 +1,16 @@
 // 測試 drift2/game/ 的遊戲規則：node --test tools/test-game.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ITEMS, SPECIAL, TRADES } from "../drift2/game/items.js";
+import { ITEMS, RECIPES, SPECIAL, TRADES } from "../drift2/game/items.js";
 import { RULES, createGame, drifting, goalOf } from "../drift2/game/rules.js";
 import { PLAN, ROUTE } from "../drift2/game/plan.js";
 import { RAIN, weatherAt } from "../drift2/game/rain.js";
 import { KUN, kunAt } from "../drift2/game/kun.js";
+import { held, mirror, nearRoofs, wallAt } from "../drift2/game/house.js";
 import { RECORDS } from "../drift2/game/story.js";
 import { STARTS, startAt } from "../drift2/game/starts.js";
 
+const startOf = (id) => createGame(startAt(id));
 const types = (events) => events.map((e) => e.type);
 const run = (game, seconds, breathing = true, dt = 1 / 30) => { const all = []; for (let t = 0; t < seconds; t += dt) all.push(...game.tick(dt, breathing)); return all; };
 
@@ -507,4 +509,107 @@ test("鯤：每一輪游過一次，第一輪離得遠，不會撞到漂浮物�
     if (round >= KUN.near) assert.ok(high > 10 && least > 25 + 22 && least < 70, `靠近的那次：最近 ${least.toFixed(0)} 公尺`); // 身體半高 22 公尺，表面離甲板還有 25
     else assert.ok(high > 5 && high < 20 && least > 120 && least < 170, `遠遠經過的那次：最近 ${least.toFixed(0)} 公尺`);
   }
+});
+
+const lot = (...cells) => { const g = createGame(); g.state.bag = { plate: cells.length }; for (const cell of cells) g.lay(cell); return g; };
+test("枝條：採琥珀時一起拿到，樹越多拿到越多，有上限", () => {
+  const g = lot("-1,0", "1,0");
+  g.pick();
+  assert.equal(g.count("twig"), 1);
+  Object.assign(g.state.bag, { sapling: 1 });
+  g.plant("1,0");
+  g.state.amber.ripe = 2;
+  g.pick();
+  assert.equal(g.count("twig"), 5);
+  g.state.saplings = Array(20).fill("9,9");
+  g.state.amber.ripe = 1;
+  g.pick();
+  assert.equal(g.count("twig"), 5 + RULES.twigMost);
+});
+test("牆：任何一邊都能裝，兩格中間從哪一格看都是同一道", () => {
+  const g = lot("-1,0", "1,0");
+  assert.equal(mirror("-1,0/r"), "1,0/l");
+  assert.equal(mirror(mirror("-1,0/f")), "-1,0/f");
+  assert.equal(g.wall("-1,0/r", "wall"), false, "沒有材料");
+  Object.assign(g.state.bag, { ...RECIPES.wall.needs, wall: 1 });
+  assert.ok(g.wall("-1,0/r", "wall"));
+  assert.deepEqual([g.count("wall"), g.count("stone")], [0, RECIPES.wall.needs.stone], "有現成的先用現成的");
+  assert.equal(g.canWall("1,0/l"), false, "另一邊看也是同一道");
+  assert.ok(g.wall("1,0/r", "wall"));
+  assert.deepEqual([g.count("stone"), g.count("twig")], [0, 0]);
+  assert.equal(g.canWall("3,0/l"), false, "沒有地基的格子不行");
+  assert.equal(g.wall("1,0/f", "fence"), false);
+});
+test("牆換掉圍欄：圍欄還給玩家，有牆的地方不能再裝圍欄", () => {
+  const g = lot("-1,0");
+  Object.assign(g.state.bag, { fence: 1, door: 1 });
+  g.fence("-1,0/f");
+  assert.ok(g.wall("-1,0/f", "door"));
+  assert.deepEqual([g.state.fences, g.count("fence"), g.canFence("-1,0/f")], [[], 1, false]);
+});
+test("屋頂：旁邊要有牆撐著，最多再接一格，樹苗上面不能蓋，屋頂下不能種樹", () => {
+  const g = lot("-1,0", "1,0", "-1,1", "1,1", "-1,2", "-3,0");
+  Object.assign(g.state.bag, { roof: 9, wall: 9, sapling: 2 });
+  assert.equal(g.canRoof("-1,0"), false);
+  g.wall("-1,0/b", "wall");
+  assert.ok(g.roof("-1,0"));
+  assert.equal(g.roof("-1,0"), false, "同一格只蓋一片");
+  assert.ok(g.roof("-1,1"), "接著有牆的那一片");
+  assert.equal(g.canRoof("-1,2"), false, "離牆太遠");
+  assert.equal(g.plant("-1,0"), false);
+  assert.ok(g.plant("1,0"));
+  assert.equal(g.canRoof("1,0"), false);
+  g.state.bag.lamppost = 2;
+  assert.equal(g.decorate("-1,0", "lamppost"), false, "燈柱比屋頂高");
+  g.wall("-3,0/l", "wall");
+  assert.ok(g.decorate("-3,0", "lamppost"));
+  assert.equal(g.canRoof("-3,0"), false);
+  assert.deepEqual(nearRoofs(g.state.roofs, "-1,0"), { n: true, e: false, s: false, w: false, ne: false, se: false, sw: false, nw: false });
+});
+test("拆掉：整個收回來，沒有牆撐著的屋頂也一起收回來", () => {
+  const g = lot("-1,0", "-1,1", "-1,2");
+  Object.assign(g.state.bag, { roof: 2, wall: 1, window: 1, fence: 1, rug: 1, sapling: 1, seed: 1 });
+  g.wall("-1,0/l", "window");
+  g.roof("-1,0");
+  g.roof("-1,1");
+  assert.deepEqual(g.takeDown("wall", "-3,0/r"), { item: "window", fell: 2 }, "從另一邊看也拆得到");
+  assert.deepEqual([g.count("window"), g.count("roof"), g.state.roofs, g.state.walls], [1, 2, [], []]);
+  assert.equal(g.takeDown("wall", "-1,0/l"), null);
+  g.fence("-1,0/l");
+  assert.equal(g.takeDown("fence", "-1,0/l").item, "fence");
+  g.decorate("-1,0", "rug");
+  g.plant("-1,1");
+  g.sow("-1,2");
+  g.state.crops[0].wait = 0;
+  assert.deepEqual(["-1,0", "-1,1", "-1,2"].map((c) => g.takeDown("thing", c).item), ["rug", "sapling", "seed"]);
+  assert.deepEqual([g.count("rug"), g.count("sapling"), g.count("seed"), g.count("fruit")], [1, 1, 1, RULES.fruits], "長好的作物先收成");
+  assert.equal(g.takeDown("thing", "-1,0"), null);
+});
+test("光雨：屋頂下的作物淋不到", () => {
+  const g = lot("-1,0", "-1,1");
+  Object.assign(g.state.bag, { seed: 2, wall: 1, roof: 1 });
+  g.sow("-1,0");
+  g.sow("-1,1");
+  g.wall("-1,0/l", "wall");
+  g.roof("-1,0");
+  g.tick(0.1, true, 1);
+  assert.deepEqual(g.state.crops.map((c) => c.wait === null), [true, false]);
+});
+test("屋子存得起來，壞掉的部分會修好", () => {
+  const g = startOf("house"), again = createGame(g.save());
+  assert.ok(g.state.walls.length > 6 && g.state.roofs.length > 3);
+  assert.deepEqual(again.state, g.state);
+  const bad = JSON.parse(g.save());
+  bad.walls.push({ edge: mirror(bad.walls[0].edge), item: "wall" }, { edge: "99,9/l", item: "wall" }, { edge: "-1,0/x", item: "wall" }, { edge: "-1,0/l", item: "stone" }, null, 7);
+  bad.roofs.push("99,9", "-1,0", 5);
+  const fixed = createGame(JSON.stringify(bad));
+  assert.equal(fixed.state.walls.length, g.state.walls.length);
+  assert.deepEqual(held(fixed.state.walls, fixed.state.roofs), fixed.state.roofs);
+  bad.walls = "壞了";
+  assert.deepEqual([createGame(JSON.stringify(bad)).state.walls, createGame(JSON.stringify(bad)).state.roofs], [[], []]);
+  assert.ok(wallAt(g.state.walls, g.state.walls[0].edge));
+});
+test("模擬：第一間小屋不用等太久", () => {
+  const { events } = simulate(1800), done = events.find((e) => e.text === "第一間小屋蓋好了");
+  assert.ok(done && done.t > 300 && done.t < 1200, `${done?.t}`);
 });

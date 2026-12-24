@@ -5,6 +5,9 @@ import { KUN } from "./kun.js";
 import { RAIN, weatherAt } from "./rain.js";
 import { RULES, createGame } from "./rules.js";
 
+// 模擬的玩家會蓋的小屋：兩格大，一扇門、一扇窗、四面牆、兩片屋頂
+const HUT = [["wall", "1,1/b", "door"], ["wall", "1,1/l", "window"], ["wall", "1,1/r", "wall"], ["wall", "1,2/l", "wall"], ["wall", "1,2/r", "wall"], ["wall", "1,2/f", "wall"], ["roof", "1,1"], ["roof", "1,2"]];
+
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
 const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城", kun: "鯤游過" };
@@ -81,6 +84,8 @@ export function simulate(seconds, habits = HABITS) {
     if (spare && game.count("sapling")) { game.plant(spare); act(t, "plant", 3, `種下樹苗，氧氣範圍變成 ${game.airRadius} 公尺`); return true; }
     if (spare && state.saplings.length && game.count("seed")) { game.sow(spare); act(t, "sow", 3, "種下種子"); return true; }
     if (!spare && game.canPlace("plate")) { game.lay(`1,${state.plates.length}`); act(t, "build", 3, `用 ${RECIPES.plate.needs.stone} 塊石頭鋪地基`); return true; }
+    const part = HUT[state.walls.length + state.roofs.length];
+    if (part && state.plates.includes("1,2") && game[part[0]](...part.slice(1))) { act(t, "build", 3, state.roofs.length === 2 ? "第一間小屋蓋好了" : `小屋：裝上${ITEMS[part[2] ?? "roof"].name}`); return true; }
     return false;
   }
   return { events, samples, hooked, state };

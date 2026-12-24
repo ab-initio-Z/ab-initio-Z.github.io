@@ -99,6 +99,7 @@ html, body {
   pointer-events: none;
 }
 #top { display: contents; }
+#notes, #build .items, #build p, #message { color-scheme: dark; scrollbar-width: thin; }
 #notes {
   grid-row: 2;
   overflow-y: auto;
@@ -168,9 +169,20 @@ svg { width: 20px; height: 20px; flex: none; }
 #air.low i { background: linear-gradient(to right, #ff9d8a calc(var(--left) * 100%), transparent 0); }
 
 #acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-#build { display: flex; gap: 8px; max-width: 100%; padding: 4px; overflow-x: auto; } /* 東西很多時左右捲動 */
-#build .button { flex: none; }
-#build .button { gap: 8px; }
+/* 建造面板：上排選哪一組，下排選東西。東西很多時左右捲動 */
+#build { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; gap: 4px; }
+#dock > #build { flex: 0 1 auto; min-height: 44px; } /* 放不下時，先縮說明文字 */
+#build[hidden] { display: none; }
+#build .kinds, #build .items { display: flex; gap: 8px; max-width: 100%; box-sizing: border-box; padding: 4px; overflow-x: auto; }
+#build .button { flex: none; gap: 8px; }
+#build .kinds .button { min-width: 56px; padding: 0 12px; justify-content: center; }
+#build p { margin: 0; padding: 8px 16px; overflow-y: auto; border-radius: 8px; background: var(--surface); }
+@media (min-width: 900px) and (min-height: 600px) { /* 畫面夠大時放在左下角，直的排，不擋住要蓋的地方 */
+  #dock > #build { position: fixed; left: 12px; bottom: 92px; justify-items: start; max-width: 24em; }
+  #dock:has(#build:not([hidden])) > #message { margin-left: 25em; } /* 面板在左邊，提示文字往右讓 */
+  #build .items { flex-direction: column; max-height: calc(100dvh - 20rem); overflow: hidden auto; }
+  #build .items .button { justify-content: flex-start; white-space: normal; text-align: left; }
+}
 #build small { color: #c3cbe6; }
 #build [aria-pressed="true"] { border: 2px solid var(--accent); }
 #build .off { border-style: dashed; }

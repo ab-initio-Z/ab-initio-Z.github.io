@@ -4,6 +4,7 @@ export const ITEMS = {
   iron:    { name: "鐵鎳合金", from: "漂流的小行星碎片" },
   ice:     { name: "冰",       from: "漂流的冰塊" },
   amber:   { name: "琥珀",     from: "樹" },
+  twig:    { name: "枝條",     from: "採琥珀時一起拿到，樹越多拿到越多" },
   plate:   { name: "石板地基", from: "用石塊拼成" },
   sapling: { name: "樹苗",     from: "煉金台" },
   tank:    { name: "氧氣瓶",   from: "煉金台、遠處的資源箱" }, // 帶在身上就有用
@@ -14,8 +15,12 @@ export const ITEMS = {
   cherry:  { name: "櫻花盆栽", from: "煉金台", deco: true },
   rug:     { name: "編織地毯", from: "煉金台", deco: true },
   chime:   { name: "風鈴",     from: "煉金台", deco: true },
-  lamppost: { name: "燈柱",    from: "用石塊和鐵鎳拼成", deco: true },
+  lamppost: { name: "燈柱",    from: "用石塊和鐵鎳拼成", deco: true, tall: true }, // tall：比屋頂高，不能放在屋頂下
   fence:   { name: "圍欄",     from: "用石塊拼成", edge: true }, // 裝在地基的邊上，不佔格子
+  wall:    { name: "牆",       from: "用石塊和枝條拼成", edge: true, wall: true }, // 裝在任何一邊，兩格中間也可以
+  window:  { name: "有窗的牆", from: "用石塊、枝條和冰拼成", edge: true, wall: true },
+  door:    { name: "門",       from: "用枝條和鐵鎳拼成", edge: true, wall: true },
+  roof:    { name: "屋頂",     from: "用枝條拼成" }, // 蓋在格子上面，不佔格子
 };
 
 // 煉金台付帳時的說法
@@ -42,6 +47,10 @@ export const RECIPES = {
   plate:    { needs: { stone: 4 }, makes: 1 },
   lamppost: { needs: { stone: 4, iron: 1 }, makes: 1 },
   fence:    { needs: { stone: 3 }, makes: 1 },
+  wall:     { needs: { stone: 3, twig: 2 }, makes: 1 },
+  window:   { needs: { stone: 2, twig: 2, ice: 1 }, makes: 1 }, // 冰當玻璃
+  door:     { needs: { twig: 3, iron: 1 }, makes: 1 },
+  roof:     { needs: { twig: 3 }, makes: 1 },
 };
 
 // 初級煉金台：基本的每座島都有，另外隨機放三種裝飾。price 是琥珀（寫了 pay 就是用那樣東西付），limit 是一座島最多換幾個，first 是第一次換的價格，after 是做過那件事才會出現

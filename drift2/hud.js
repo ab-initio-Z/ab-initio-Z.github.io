@@ -22,6 +22,12 @@ const ICONS = {
   cherry: ["M6 14.5h8L13 18H7zM9.3 14.5V9h1.4v5.5zM10 1.8a3 3 0 1 1 0 6 3 3 0 1 1 0-6zM5.8 5.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 1 1 0-5.2zM14.2 5.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 1 1 0-5.2z", "#ff9ec2"],
   rug: ["M3 5h14v10H3zM10 7l-4 3 4 3 4-3zM1 5.5h1.3V7H1zM1 9.2h1.3v1.6H1zM1 13h1.3v1.5H1zM17.7 5.5H19V7h-1.3zM17.7 9.2H19v1.6h-1.3zM17.7 13H19v1.5h-1.3z", "#6fc3c9"],
   lamppost: ["M7 2h6l1 5H6zM9.2 7h1.6v9H9.2zM6.5 16h7v2h-7z", "#ffce85"],
+  twig: ["M4 17.5L9 11 6 7.5l1.4-1.2L10 9.6l1.4-1.9L10.6 3l1.8-.3.6 3.4L16 2l1.5 1-3.4 5 3.4-.6.3 1.8-5 1L5.6 18.6z", "#c99a63"],
+  wall: ["M2 3h16v3.4H2zM2 7.4h7v3.4H2zM10 7.4h8v3.4h-8zM2 11.8h16V14H2zM2 15h5v3H2zM8 15h5v3H8zM14 15h4v3h-4z", "#c98f5a"],
+  window: ["M2 3h16v15H2zM5 6v4h4V6zM11 6v4h4V6zM5 11.5v3.5h4v-3.5zM11 11.5v3.5h4v-3.5z", "#a8e4ff"],
+  door: ["M4 2h12v16H4zM12.6 9a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4z", "#d79a6a"],
+  roof: ["M10 2l9 9h-3v1H4v-1H1zM4 13h2v5H4zM14 13h2v5h-2z", "#8fd07a"],
+  undo: ["M8 3L2 8l6 5v-3.4c4-.3 6.5 1 8 4.4C16 9 13 6.2 8 6.2z", "#ff9d8a"],
   fence: ["M3 5l1.2-1.6L5.4 5v12H3zM8.8 5L10 3.4 11.2 5v12H8.8zM14.6 5l1.2-1.6L17 5v12h-2.4zM1 7.5h18v1.7H1zM1 12.5h18v1.7H1z", "#c98f5a"],
   specimen: ["M10 1.5l7 4v9l-7 4-7-4v-9z M10 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6z", "#ffb347"],
   chime: ["M3 3h14v2H3zM5 6h1.8v7H5zM9.1 6h1.8v11H9.1zM13.2 6H15v5h-1.8z", "#e0c46a"],
@@ -31,6 +37,7 @@ export function icon(item) {
   const [d, color] = ICONS[item] ?? DECO_ICON, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
   svg.setAttribute("viewBox", "0 0 20 20");
   svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("fill-rule", "evenodd"); // 圖裡面的框是洞
   path.setAttribute("d", d);
   path.setAttribute("fill", color);
   svg.append(path);
@@ -39,7 +46,7 @@ export function icon(item) {
 
 // toNext()：離下一座島多遠 { meters, seconds }，靠岸時是 null
 // how：操作方式 [[按什麼, 做什麼]]
-export function createHud(game, { onBuild, onPick, onPet, toNext, how }) {
+export function createHud(game, { onBuild, onKind, onPick, onPet, toNext, how }) {
   const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result"), book = $("book"), notebook = $("notebook");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
@@ -131,9 +138,11 @@ export function createHud(game, { onBuild, onPick, onPet, toNext, how }) {
 
   /* ---------- 建造 ---------- */
   build.addEventListener("click", (e) => {
-    const item = e.target.closest("button")?.dataset.item;
+    const { item, kind } = e.target.closest("button")?.dataset ?? {};
     if (item) onBuild(item);
+    if (kind) onKind(kind);
   });
+  let groups = []; // 面板上的幾組，用數字鍵切換
 
   return {
     get busy() { return trade.open || notebook.open; },
@@ -156,22 +165,40 @@ export function createHud(game, { onBuild, onPick, onPet, toNext, how }) {
         return button;
       }));
     },
-    press(code) { if (code === "KeyN") return openBook(); list.find((a) => "Key" + a.key === code)?.run(); },
-    // choices：可以放的東西，held：手上的。沒有就收起來
-    build(choices, held) {
-      const text = choices ? choices.map((c) => `${c.item}${c.note}${c.ok}`).join() + held : "";
+    press(code) {
+      if (code === "KeyN") return openBook();
+      if (groups.length && /^(Digit|Numpad)[1-9]$/.test(code)) return void (groups[code.at(-1) - 1] && onKind(groups[code.at(-1) - 1][0]));
+      list.find((a) => "Key" + a.key === code)?.run(); },
+    // now：{ kinds: [[代號, 名稱]], kind: 選了哪一組, items: 這一組的東西, held: 手上的, empty: 沒有東西時的說明 }。沒有就收起來
+    build(now) {
+      const text = now ? now.items.map((c) => `${c.item}${c.note}${c.ok}`).join() + now.held + now.kind : "";
       if (text === shownBuild) return;
       shownBuild = text;
-      build.hidden = !choices;
-      const focused = build.contains(document.activeElement) && document.activeElement.dataset.item;
-      build.replaceChildren(...(choices ?? []).map(({ item, name, note, ok }) => {
-        const button = make("button", { type: "button", className: "button" }, icon(item), make("span", { textContent: name }), make("small", { textContent: note }));
-        button.dataset.item = item;
-        button.setAttribute("aria-pressed", item === held);
-        button.classList.toggle("off", !ok);
+      build.hidden = !now;
+      groups = now?.kinds ?? [];
+      const { item: on, kind: tab } = build.contains(document.activeElement) ? document.activeElement.dataset : {};
+      const at = build.lastElementChild?.scrollLeft, same = build.dataset.kind === now?.kind;
+      build.dataset.kind = now?.kind ?? "";
+      build.replaceChildren();
+      if (!now) return;
+      const tabs = make("div", { className: "kinds" }, ...groups.map(([kind, name], i) => {
+        const button = make("button", { type: "button", className: "button" }, make("span", { textContent: name }), make("span", { className: "key", textContent: i + 1 }));
+        button.dataset.kind = kind;
+        button.setAttribute("aria-pressed", kind === now.kind);
+        button.setAttribute("aria-keyshortcuts", i + 1);
         return button;
       }));
-      if (focused) build.querySelector(`[data-item="${focused}"]`)?.focus();
+      const items = now.items.map(({ item, name, note, ok }) => {
+        const button = make("button", { type: "button", className: "button" }, icon(item), make("span", { textContent: name }), make("small", { textContent: note }));
+        button.dataset.item = item;
+        button.setAttribute("aria-pressed", item === now.held);
+        button.classList.toggle("off", !ok);
+        return button;
+      });
+      build.append(tabs, items.length ? make("div", { className: "items" }, ...items) : make("p", { textContent: now.empty }));
+      if (same && at) build.lastElementChild.scrollLeft = at;
+      build.querySelector(`.items [aria-pressed="true"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // 用鍵盤換的時候，手上的那一樣要看得到
+      if (on || tab) build.querySelector(on ? `[data-item="${on}"]` : `[data-kind="${tab}"]`)?.focus();
     },
     // docked：正靠著島；order：是第幾座島
     update(outside, docked, order) {

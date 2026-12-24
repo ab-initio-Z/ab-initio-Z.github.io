@@ -31,6 +31,18 @@ function cozy(g) { // 蓋好的家：每一種東西都有
   for (const cell of g.state.plates) for (const side of Object.keys(SIDES)) if (!(side === "b" && cell.endsWith(",0")) && !g.state.plates.includes(nextTo(cell, side))) g.fence(`${cell}/${side}`);
 }
 
+function villa(g) { // 蓋了一間六格大的屋子：一扇門、四扇窗、中間一道隔牆
+  lay(g, ["-1,0", "1,0", "-3,0", "-1,1", "-3,1", "-1,2", "-3,2", "1,1", "1,2", "-1,3", "-3,3"]);
+  Object.assign(g.state.bag, { door: 2, window: 4, wall: 5, roof: 6, sapling: 2, lamppost: 1, rug: 1, radio: 1, cherry: 1, lantern: 1 });
+  for (const [edge, item] of [["-1,1/b", "door"], ["-3,1/b", "window"], ["-3,1/l", "window"], ["-3,2/l", "wall"], ["-3,3/l", "wall"], ["-3,3/f", "window"], ["-1,3/f", "wall"], ["-1,3/r", "wall"], ["-1,2/r", "window"], ["-1,1/r", "wall"], ["-3,2/f", "door"]]) g.wall(edge, item);
+  for (const cell of ["-3,1", "-1,1", "-3,2", "-1,2", "-3,3", "-1,3"]) g.roof(cell);
+  g.plant("1,2");
+  g.decorate("1,0", "lamppost");
+  g.decorate("-3,1", "radio");
+  g.decorate("-1,2", "rug");
+  g.decorate("-3,3", "cherry");
+}
+
 export const STARTS = [
   { id: "wake", name: "剛醒來", note: "和第一次玩一樣", set() {} },
   { id: "first", name: "第一座島靠岸前", note: "鋪好一格地基，手上有一顆琥珀", set(g) {
@@ -81,6 +93,13 @@ export const STARTS = [
     g.release();
     Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
     g.state.s = before(4);
+  } },
+  { id: "house", name: "自己蓋的屋子", note: "六格大，有門、窗和屋頂。材料還有很多，可以改格局", set(g) {
+    villa(g);
+    all(g);
+    for (const n of [0, 1, 2]) g.read(n);
+    Object.assign(g.state.bag, { stone: 60, iron: 12, ice: 9, amber: 8, twig: 60, seed: 2 });
+    g.state.s = islandAt(1) + 260;
   } },
   { id: "last", name: "只差一個符文", note: "第十座島靠岸前，讀完石碑就能看到結束的演出", set(g) {
     cozy(g);
