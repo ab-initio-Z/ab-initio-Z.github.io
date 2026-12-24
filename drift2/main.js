@@ -24,6 +24,7 @@ import { createPets } from "./pets.js";
 import { createSound } from "./sound.js";
 import { hookgun } from "./props/hookgun.js";
 import { createHud } from "./hud.js";
+import { SKILLS } from "./game/skills.js";
 import { kunAt } from "./game/kun.js";
 import { weatherAt } from "./game/rain.js";
 import { seeThrough } from "./leaves.js";
@@ -579,6 +580,17 @@ const hud = createHud(game, {
   onPick: (name) => { sound.play(name); heat = 1; },
   how: weak ? [["拖曳", "看四周"], ["按住「前進」", "往看的方向走"], ["「跳」", "跳一下"]] : [["W A S D", "走動"], ["滑鼠", "看四周。先點一下畫面，按 Esc 放開"], ["Space", "跳"], ["其他", "按鈕上寫著對應的按鍵"]],
   onPet: (kind, out) => (out ? letOut(kind) : putBack(kind)),
+  onLearn(id) {
+    if (!game.learn(id)) return "";
+    sound.play("plant");
+    dirty = true;
+    return `學會「${SKILLS[id].name}」了。${SKILLS[id].note}`;
+  },
+  onUnlearn() {
+    if (!game.unlearn()) return "";
+    dirty = true;
+    return `退回來了，有 ${game.points} 點可以重新選。`;
+  },
   toNext() {
     if (docked) return null;
     const next = stationsNear(s, 1, ROUTE.loop * 2).find((p) => p.kind === "island" && !left.has(p.key)); // 正要靠岸的也算，離開的不算
@@ -589,6 +601,7 @@ const hud = createHud(game, {
 
 let prey = null, lead = null; // 瞄準到的碎片；還沒瞄準時，指路指著的那一塊
 const eyes = new THREE.Vector3(), ahead = new THREE.Vector3(), spotted = new THREE.Vector3();
+const REACH = 34; // 勾得多遠，公尺
 const canHook = () => player.place === home && !free.on && !player.lost && !player.back && !hand && !hook.busy && !hud.busy && angler.state === "idle";
 function lookForPrey() {
   prey = null;
@@ -598,7 +611,7 @@ function lookForPrey() {
   if (canHook()) for (const thing of things.values()) if (thing.pieces) for (const piece of thing.pieces) {
     if (piece.gone) continue;
     piece.node.getWorldPosition(spotted);
-    if (spotted.distanceTo(player.world) > 34) continue;
+    if (spotted.distanceTo(player.world) > REACH + game.power("reach")) continue;
     const off = spotted.sub(camera.position).angleTo(ahead);
     if (off < least) { least = off; prey = piece; }
     if (piece === last) { lead = piece; kept = true; } // 還勾得到就不換，箭頭才不會跳來跳去
@@ -649,7 +662,7 @@ function swimBy(dt) { // 回傳牠有多近，0 到 1
   kun.group.rotation.set(-pitch, pose.yaw + yaw + Math.PI, 0);
   kun.update(dt, clock, swim);
   if (k > 0.1 && called !== round) { called = round; sound.play("kunCall"); }
-  if (k > (near ? 0.26 : 0.14) && told !== round) { told = round; if (!free.on) say(near ? "底下傳來很低的聲音，有什麼游上來了。" : "左邊遠處，有很大的東西慢慢游過去。", 0, 8000); }
+  if (k > (near ? 0.26 : 0.14) && told !== round) { told = round; game.meet("kun"); if (!free.on) say(near ? "底下傳來很低的聲音，有什麼游上來了。" : "左邊遠處，有很大的東西慢慢游過去。", 0, 8000); }
   const far = toKun.copy(kun.group.position).sub(camera.position).length();
   if (toKun.dot(ahead) / far > 0.82) gazed += dt;
   return glow * (1 - THREE.MathUtils.smoothstep(far, 50, 260));
@@ -671,17 +684,29 @@ function holdGun() {
 const muzzle = () => mouth.copy(gun.muzzle).multiply(gun.group.scale).applyQuaternion(gun.group.quaternion).add(gun.group.position);
 function throwHook() {
   if (!prey || !canHook()) return;
-  const piece = prey;
-  piece.gone = true;
+  const piece = prey, also = game.power("pair") ? nextTo(piece, game.power("pair")) : null;
+  for (const one of [piece, also]) if (one) one.gone = true;
   player.yaw = look.yaw - home.group.rotation.y; // 面向目標
   holdGun();
   sound.play("hook");
-  hook.fire({ from: muzzle, target: piece.node, done() {
-    piece.node.removeFromParent();
-    piece.node.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); });
-    game.hook(piece.key);
+  hook.fire({ from: muzzle, target: piece.node, also: also?.node, haul: game.power("haul"), done() {
+    for (const one of [piece, also]) if (one) {
+      one.node.removeFromParent();
+      one.node.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); });
+      game.hook(one.key);
+    }
     sound.play("got");
   } });
+}
+function nextTo(piece, near) { // 離這一塊最近、在 near 公尺內的另一塊
+  const from = piece.node.getWorldPosition(new THREE.Vector3());
+  let best = null;
+  for (const thing of things.values()) for (const one of thing.pieces ?? []) {
+    if (one === piece || one.gone) continue;
+    const far = one.node.getWorldPosition(spotted).distanceTo(from);
+    if (far < near) { near = far; best = one; }
+  }
+  return best;
 }
 
 // 建造時手上的東西：物品的名字；undo 是要拆東西；none 是這一組沒有東西可以放；null 是沒在建造。cell 是瞄準的格子、邊，或要拆的那一樣
@@ -844,26 +869,31 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
 }
 let tip = ""; // 要跟「拿到什麼」一起說的話
 let offered = true; // 還可以提醒玩家能做釣竿了，只說一次
+const news = [], NEWS = { kun: "鯤", rain: "光雨" }; // 第一次遇見、還沒跟玩家說的東西
 let wet = false, hinted = true; // wet：正在下光雨。hinted：還可以提醒玩家能蓋屋子了，只說一次
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
-  const away = outside(), got = [], today = weatherAt(s);
+  const away = outside(), sum = {}, today = weatherAt(s);
   let found = null, watered = false;
-  for (const { type, item, n, name } of game.tick(dt, !away || hud.busy || free.on, today.rain)) {
+  for (const { type, item, n, name, what } of game.tick(dt, !away || hud.busy || free.on, today.rain)) {
     dirty = true;
-    if (type === "got") got.push(`${ITEMS[item].name} ×${n}`);
+    if (type === "got") sum[item] = (sum[item] ?? 0) + n; // 同一種合成一項
     if (type === "found") found = name;
     if (type === "airLow") say("氧氣快用完了，往樹的光走回去。", 0, 6000);
     if (type === "rained") watered = true;
+    if (type === "met") news.push(what);
     if (type === "grown" && player.place === home) say("作物長好了，可以收成。", 0, 4500);
     if (type === "mealOver") say("果實的效果過了，腳步恢復平常的速度。", 0, 4000);
     if (type === "airOut") { player.goBack(); say("氧氣用完了，樹把你拉了回來。", 0, 6000); }
   }
   const raining = today.rain >= RULES.rainWets;
+  if (raining && !wet) game.meet("rain");
+  const got = Object.entries(sum).map(([item, n]) => `${ITEMS[item].name} ×${n}`);
   if (watered) say("光雨落下來，幫作物澆了水。", 0, 5500);
   else if (hinted && !hand && player.place === home && !message.textContent && !game.state.done.wall && game.state.plates.length && game.canPlace("wall") && game.state.done.plant) { hinted = false; say("枝條和石塊夠了，可以在地基的邊上裝牆，蓋自己的屋子。", 0, 6500); }
   else if (offered && !hand && player.place === home && !message.textContent && game.state.done.wall && game.canRod()) { offered = false; say("材料夠做一支釣竿了。木筏右邊的釣竿座旁，或甲板邊緣都能做。", 0, 7000); }
   else if (raining && !wet) say("下起光雨了，樹會長得快一點。", 0, 5500);
+  else if (news.length && !hand && !hud.busy && !message.textContent) say(`第一次遇見${news.splice(0).map((what) => NEWS[what] ?? ANIMALS[what]?.name ?? ITEMS[what].name).join("、")}，藍圖多了 1 點。${weak ? "打開" : "按 N 打開"}旅人筆記，可以學新的本事。`, 0, 7000);
   wet = raining;
   if (got.length && !hud.busy) say(angled ? (found ? `釣到${found}，裡面有 ${got.join("、")}` : `釣到 ${got.join("、")}${tip && `。${tip}`}`) : found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}${tip && `。${tip}`}`, 0, found || tip ? 6000 : 3500);
   else if (tip) say(tip, 0, 6000);
@@ -940,7 +970,7 @@ function touchRune({ on, kind }) {
       say(record.text, 600, 8600);
       if (record.fresh) {
         sound.play("plant");
-        sayTimers.push(setTimeout(() => say(game.ready ? "十個符文都找齊了。回到樹旁，觸碰樹上的符文。" : `找到一個符文，樹的氧氣範圍變成 ${game.airRadius} 公尺。按 N 看旅人筆記。`.replace(weak ? "按 N 看旅人筆記。" : "", ""), 0, 7000), 9400));
+        sayTimers.push(setTimeout(() => say(game.ready ? "十個符文都找齊了。回到樹旁，觸碰樹上的符文。" : `找到一個符文，樹的氧氣範圍變成 ${game.airRadius} 公尺，藍圖多了 1 點。${weak ? "" : "按 N "}打開旅人筆記，可以學新的本事。`, 0, 8000), 9400));
       }
       return;
     }
@@ -1013,6 +1043,7 @@ function choose() {
   lookAtHome();
   edge = !hand && !free.on && angler.state === "idle" && !!angler.spot(player, look.yaw, docked);
   beast = free.on || player.back || player.lost || hand ? null : pets.near(player);
+  if (beast) game.meet(beast.kind);
   if (beast?.wild && !met.has(beast.order)) {
     met.add(beast.order);
     if (!message.textContent) say(`${ANIMALS[beast.kind].name}停下來看著你。`, 0, 4500);

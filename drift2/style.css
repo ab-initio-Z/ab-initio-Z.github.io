@@ -207,14 +207,15 @@ svg { width: 20px; height: 20px; flex: none; }
 #offers .button { margin-left: auto; }
 #offers b, #offers small { display: block; }
 #offers small { color: #c3cbe6; }
-#offers .button:disabled, #beasts .button:disabled { border-style: dashed; color: #aab4d4; cursor: default; filter: none; }
+#offers .button:disabled, #beasts .button:disabled, #plan .button:disabled { border-style: dashed; color: #aab4d4; cursor: default; filter: none; }
 #result { min-height: 1.5em; margin: 12px 0; }
 #trade form, #notebook form { display: grid; }
 
 #notebook h2:focus { outline: none; } /* 只是讓筆記從頭開始看，不是可以按的東西 */
 #notebook { padding-bottom: 0; scroll-padding-bottom: 6rem; } /* 用鍵盤移動時，不會被底下的「合上筆記」蓋住 */
 #notebook form { position: sticky; bottom: 0; padding: 12px 0 24px; background: #0c1022; } /* 紀錄再長，也按得到關閉 */
-#book { justify-self: start; pointer-events: auto; }
+#book { position: relative; justify-self: start; pointer-events: auto; }
+#book.new::after { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border: 2px solid #0c1022; border-radius: 50%; background: var(--accent); } /* 藍圖上有可以學的 */
 /* 十個符文：找到的是實心而且亮，還沒的只有外框 */
 #runes { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; padding: 0 4px; list-style: none; }
 #runes li { width: 14px; height: 14px; border: 2px solid #8fa0cf; transform: rotate(45deg); }
@@ -226,11 +227,27 @@ svg { width: 20px; height: 20px; flex: none; }
 #how { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 8px; }
 #how dt { font-weight: 600; }
 #how dd { margin: 0; color: #c3cbe6; }
-#beasts { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(127 141 189 / 0.35); }
-#beasts h3 { margin: 0; font-size: 1.125rem; font-weight: 600; }
-#beasts p { margin: 4px 0; line-height: 1.7; }
-#told { color: var(--accent); }
-#told:empty { display: none; }
+#beasts, #plan { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(127 141 189 / 0.35); }
+#beasts h3, #plan h3 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+#beasts p, #plan p { margin: 4px 0; line-height: 1.7; }
+#told, #learnt { color: var(--accent); }
+#told:empty, #learnt:empty { display: none; }
+/* 藍圖：每條線由上往下學，學會的菱形是實心，中間用線連起來 */
+#plan h4 { margin: 12px 0 0; font-size: 1rem; font-weight: 600; color: #c3cbe6; }
+#plan ol { margin: 0; padding: 0; list-style: none; }
+#plan li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0 8px 32px; }
+#plan li::before { content: ""; position: absolute; left: 7px; top: 1.1rem; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid #8fa0cf; background: #0c1022; transform: rotate(45deg); }
+#plan li.on::before { border-color: #7ff0ff; background: #7ff0ff; }
+#plan li:not(:last-child)::after { content: ""; position: absolute; z-index: -1; left: 13px; top: 1.6rem; bottom: -1.1rem; width: 2px; background: rgb(127 141 189 / 0.5); }
+#plan li.on:not(:last-child)::after { background: #7ff0ff; }
+#plan ol { position: relative; z-index: 0; }
+#plan li div { flex: 1 1 9em; }
+#plan b, #plan small { display: block; }
+#plan small { line-height: 1.6; }
+#plan small, #plan li > span { font-size: 0.875rem; color: #c3cbe6; }
+#plan li > .button, #plan li > span { margin-left: auto; }
+#plan .button { max-width: 100%; white-space: normal; } /* 字放大時換行，不要超出去 */
+#unlearn { margin-top: 8px; }
 #beasts ul { margin: 0; padding: 0; list-style: none; }
 #beasts li { padding: 12px 0; }
 #beasts small { margin-left: 12px; font-size: 0.875rem; color: #c3cbe6; }

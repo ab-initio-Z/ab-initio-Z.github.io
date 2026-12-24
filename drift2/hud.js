@@ -1,6 +1,7 @@
 // 遊戲介面：引導、背包、氧氣、現在能做的事、建造列、煉金台。規則在 game/rules.js，這裡只負責顯示
 import { ITEMS, UNITS } from "./game/items.js";
 import { RULES, goalOf } from "./game/rules.js";
+import { LINES, SKILLS } from "./game/skills.js";
 import { RECORDS } from "./game/story.js";
 import { ANIMALS } from "./game/animals.js";
 
@@ -51,7 +52,8 @@ export function icon(item) {
 
 // toNext()：離下一座島多遠 { meters, seconds }，靠岸時是 null
 // how：操作方式 [[按什麼, 做什麼]]
-export function createHud(game, { onBuild, onKind, onPick, onPet, toNext, how }) {
+// onLearn(id)、onUnlearn()：在藍圖上學一項、全部退回，回傳要說的話
+export function createHud(game, { onBuild, onKind, onPick, onPet, onLearn, onUnlearn, toNext, how }) {
   const goal = $("goal"), bag = $("bag"), air = $("air"), acts = $("acts"), build = $("build"), trade = $("trade"), offers = $("offers"), wallet = $("wallet"), result = $("result"), book = $("book"), notebook = $("notebook");
   let shownGoal = "", shownBag = "", shownActs = "", shownBuild = "", list = [], island = null;
 
@@ -77,13 +79,15 @@ export function createHud(game, { onBuild, onKind, onPick, onPet, toNext, how })
   }
 
   /* ---------- 旅人筆記 ---------- */
-  let shownRead = -1;
+  let shownRead = "";
   $("how").replaceChildren(...how.flatMap(([key, what]) => [make("dt", { textContent: key }), make("dd", { textContent: what })]));
   function drawBook() {
-    const n = game.state.read.length;
-    if (n === shownRead) return;
-    shownRead = n;
+    const n = game.state.read.length, ready = Object.keys(SKILLS).some((id) => !game.whyNoSkill(id)), now = n + "|" + ready;
+    if (now === shownRead) return;
+    shownRead = now;
     book.firstElementChild.textContent = n ? `旅人筆記 ${n}/${RECORDS.length}` : "旅人筆記";
+    book.classList.toggle("new", ready); // 有本事可以學，角落亮一點
+    if (ready) book.setAttribute("aria-description", "藍圖上有可以學的本事"); else book.removeAttribute("aria-description");
   }
   function openBook() {
     document.exitPointerLock?.();
@@ -93,10 +97,44 @@ export function createHud(game, { onBuild, onKind, onPick, onPet, toNext, how })
     $("found").textContent = !n ? `還沒找到符文。每座島的石碑裡有一個，共 ${RECORDS.length} 個。` : `找到 ${n} 個符文，共 ${RECORDS.length} 個。樹的氧氣範圍是 ${game.airRadius} 公尺。`;
     $("ahead").textContent = far === null ? "現在就靠在島邊。" : `下一座島還有 ${Math.round(far.meters / 10) * 10} 公尺，大約要漂 ${far.seconds < 60 ? `${Math.max(10, Math.round(far.seconds / 10) * 10)} 秒` : `${Math.round(far.seconds / 60)} 分鐘`}。`;
     $("records").replaceChildren(...[...game.state.read].sort((a, b) => a - b).map((i) => make("li", {}, make("h3", { textContent: RECORDS[i].title }), make("p", { textContent: RECORDS[i].text }))));
-    told.textContent = "";
+    told.textContent = learnt.textContent = "";
+    drawPlan();
     drawPets();
     notebook.showModal();
   }
+  // 藍圖：兩條線，每條由上往下學。得到第一點才出現
+  const plan = $("plan"), learnt = $("learnt"), lines = $("lines"), unlearn = $("unlearn");
+  function drawPlan() {
+    const { skills } = game.state, all = skills.length === Object.keys(SKILLS).length;
+    plan.hidden = !game.points && !skills.length;
+    unlearn.hidden = !skills.length;
+    $("points").textContent = all ? "六項都學會了。" : `有 ${game.points} 點可以用。讀石碑、第一次遇見新的生物或天氣，各得到 1 點。`;
+    lines.replaceChildren(...LINES.map(({ name, skills: row }) => make("section", {}, make("h4", { textContent: name }), make("ol", {}, ...row.map(({ id, name, note, cost }) => {
+      const why = game.whyNoSkill(id), text = make("div", {}, make("b", { textContent: name }), make("small", { textContent: note }));
+      const item = make("li", { className: why === "known" ? "on" : "" }, text);
+      if (why === "known") item.append(make("span", { textContent: "學會了" }));
+      else if (why === "after") item.append(make("span", { textContent: `${cost} 點，先學上一項` }));
+      else {
+        const button = make("button", { type: "button", className: "button", disabled: !!why, textContent: why ? `要 ${cost} 點` : `用 ${cost} 點學會` });
+        button.setAttribute("aria-label", why ? `${name}要 ${cost} 點，還差 ${cost - game.points} 點` : `用 ${cost} 點學會${name}`);
+        button.dataset.skill = id;
+        item.append(button);
+      }
+      return item;
+    })))));
+  }
+  lines.addEventListener("click", (e) => {
+    const id = e.target.closest("button")?.dataset.skill;
+    if (!id) return;
+    learnt.textContent = onLearn(id);
+    drawPlan();
+    (lines.querySelector("button:not(:disabled)") ?? unlearn).focus(); // 按鈕不見後，焦點不要消失
+  });
+  unlearn.addEventListener("click", () => {
+    learnt.textContent = onUnlearn();
+    drawPlan();
+    (lines.querySelector("button:not(:disabled)") ?? $("notebook-title")).focus();
+  });
   // 遇見的動物：一種一列。抓過第一隻才出現
   const beasts = $("beasts"), kinds = beasts.querySelector("ul"), told = $("told");
   function drawPets() {

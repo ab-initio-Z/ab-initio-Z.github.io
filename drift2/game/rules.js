@@ -5,6 +5,7 @@ import { dice } from "./dice.js";
 import { catchOf } from "./fish.js";
 import { ACROSS, SIDES, held, mirror, nextTo, wallAt } from "./house.js";
 import { DRIFTING, GROW, ITEMS, RECIPES, SPECIAL, TRADES } from "./items.js";
+import { MEET, earned, mend, power, spent, whyNot } from "./skills.js";
 import { RECORDS } from "./story.js";
 
 export const RULES = {
@@ -59,13 +60,15 @@ const fresh = () => ({
   late: {},              // 第十座以後的島：第幾座 → 補上漏讀的第幾段
   pets: [],              // 抓到的動物 { order, kind, at }：第幾座島抓的、哪一種、在哪裡（bag 剛抓到、deck 甲板上、kept 收在琥珀裡）
   fished: 0,             // 釣到過幾次
+  met: [],               // 遇見過哪幾種新東西，名稱見 skills.js 的 MEET
+  skills: [],            // 學會了藍圖上的哪幾項，照學的順序
   done: {},              // 第一次做到的事
 });
 
 // 第 order 座島的石碑是第幾段紀錄。前十座照順序；之後的島補上漏讀的，都讀過了就是 -1
 const recordAt = (state, order) => (!Number.isInteger(order) || order < 0 ? -1 : order < RECORDS.length ? order : state.late[order] ?? RECORDS.findIndex((_, i) => !state.read.includes(i)));
 
-const longest = (state) => RULES.air + state.saplings.length * RULES.airPerSaplingTime + (state.bag.tank ?? 0) * RULES.airPerTank;
+const longest = (state) => RULES.air + state.saplings.length * RULES.airPerSaplingTime + (state.bag.tank ?? 0) * RULES.airPerTank + power(state, "lung");
 
 export function createGame(saved) {
   const state = load(saved);
@@ -87,6 +90,30 @@ export function createGame(saved) {
 
   const game = {
     state, count, has,
+    // 學會的本事改變的數字
+    get amberMost() { return RULES.amberMost + power(state, "bough"); },
+    power: (field) => power(state, field),
+    // 藍圖：點數從石碑和第一次遇見的東西來
+    get points() { return earned(state) - spent(state); },
+    meet(what) { // 第一次遇見才回傳 true
+      if (!MEET.includes(what) || state.met.includes(what)) return false;
+      state.met.push(what);
+      tell("met", { what });
+      return true;
+    },
+    whyNoSkill: (id) => whyNot(state, id),
+    learn(id) {
+      if (whyNot(state, id)) return false;
+      state.skills.push(id);
+      first("learn");
+      return true;
+    },
+    unlearn() { // 全部退回點數，重新選
+      if (!state.skills.length) return false;
+      state.skills = [];
+      state.air = Math.min(state.air, longest(state));
+      return true;
+    },
     get airMost() { return longest(state); },
     get airRadius() { return RULES.airRadius + state.saplings.length * RULES.airPerSapling + state.grown.length * RULES.airPerGrown + state.read.length * RULES.airPerRune; },
 
@@ -98,7 +125,7 @@ export function createGame(saved) {
         for (const crop of dry) crop.wait = RULES.cropTime;
         if (dry.length) tell("rained", { n: dry.length });
       }
-      for (let left = dt * (1 + (RULES.rainAmber - 1) * rain); amber.ripe < RULES.amberMost && left > 0;) {
+      for (let left = dt * (1 + (RULES.rainAmber - 1) * rain) * (1 + power(state, "sap")); amber.ripe < game.amberMost && left > 0;) {
         const step = Math.min(left, amber.wait);
         amber.wait -= step;
         left -= step;
@@ -129,7 +156,7 @@ export function createGame(saved) {
       first("amber");
       return n;
     },
-    canFeed: () => state.amber.ripe < RULES.amberMost && count("ice") > 0,
+    canFeed: () => state.amber.ripe < game.amberMost && count("ice") > 0,
     feed() { // 餵冰
       if (!game.canFeed() || !take({ ice: 1 })) return false;
       state.amber.wait = Math.max(0.01, state.amber.wait - RULES.iceBoost);
@@ -219,6 +246,7 @@ export function createGame(saved) {
         tell("found", { kind: what, name, fished: true });
         for (const [item, n] of Object.entries(gives)) give(item, n);
       } else give(what);
+      game.meet(what);
       first("fish");
       return what;
     },
@@ -307,6 +335,7 @@ export function createGame(saved) {
     if (!game.canCatch(order) || !take({ amber: game.catchPrice })) return null;
     const pet = { order, kind: animalOn(order), at: "bag" };
     state.pets.push(pet);
+    game.meet(pet.kind);
     first("catch");
     return pet;
   };
@@ -435,8 +464,13 @@ function load(saved) {
   const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
   if (number(old.s)) state.s = old.s;
   if (plain(old.bag)) for (const [item, n] of Object.entries(old.bag)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) state.bag[item] = n;
+  if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];
+  // 還沒有藍圖時的存檔：養過的動物、手上和缸裡的星魚，都算遇見過
+  const known = [...(Array.isArray(old.met) ? old.met : []), ...(Array.isArray(old.pets) ? old.pets : []).map((p) => p?.kind), ...Object.keys(state.bag), ...(Array.isArray(old.deco) ? old.deco : []).flatMap((d) => (Array.isArray(d?.fish) ? d.fish : []))];
+  state.met = MEET.filter((what) => known.includes(what));
+  mend(state, old.skills);
   if (plain(old.amber)) {
-    if (Number.isInteger(old.amber.ripe) && old.amber.ripe >= 0) state.amber.ripe = Math.min(old.amber.ripe, RULES.amberMost);
+    if (Number.isInteger(old.amber.ripe) && old.amber.ripe >= 0) state.amber.ripe = Math.min(old.amber.ripe, RULES.amberMost + power(state, "bough"));
     if (number(old.amber.wait)) state.amber.wait = Math.min(old.amber.wait, RULES.amberEvery);
   }
   const cells = (list) => (Array.isArray(list) ? [...new Set(list.filter((c) => typeof c === "string" && /^-?\d+,-?\d+$/.test(c)))] : []);
@@ -464,7 +498,6 @@ function load(saved) {
   state.roofs = held(state.walls, cells(old.roofs).filter((c) => state.plates.includes(c) && !Object.keys(SIDES).some((side) => state.grown.includes(nextTo(c, side))) && !state.saplings.includes(c) && !state.deco.some((d) => d.cell === c && ITEMS[d.item].tall)));
   for (const key of ["opened", "taken", "done"]) if (plain(old[key])) for (const k of Object.keys(old[key])) if (old[key][k]) state[key][k] = key === "done" ? true : 1;
   if (plain(old.bought)) for (const [island, items] of Object.entries(old.bought)) if (plain(items)) for (const [item, n] of Object.entries(items)) if (Object.hasOwn(ITEMS, item) && Number.isInteger(n) && n > 0) (state.bought[island] ??= {})[item] = n;
-  if (Array.isArray(old.read)) state.read = [...new Set(old.read.filter((n) => Number.isInteger(n) && n >= 0 && n < RECORDS.length))];
   if (plain(old.late)) for (const [order, n] of Object.entries(old.late)) if (/^\d+$/.test(order) && order >= RECORDS.length && state.read.includes(n)) state.late[order] = n;
   for (const p of Array.isArray(old.pets) ? old.pets : []) if (p && Number.isInteger(p.order) && p.order > 0 && Object.hasOwn(ANIMALS, p.kind) && !state.pets.some((o) => o.order === p.order)) {
     state.pets.push({ order: p.order, kind: p.kind, at: p.at === "bag" ? "bag" : p.at === "deck" && state.pets.filter((o) => o.at === "deck").length < RULES.petsOut ? "deck" : "kept" });

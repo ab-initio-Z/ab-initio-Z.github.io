@@ -4,6 +4,7 @@ import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
 import { KUN } from "./kun.js";
 import { RAIN, weatherAt } from "./rain.js";
 import { RULES, createGame } from "./rules.js";
+import { SKILLS } from "./skills.js";
 
 // 模擬的玩家會蓋的小屋：兩格大，一扇門、一扇窗、四面牆、兩片屋頂
 const HUT = [["wall", "1,1/b", "door"], ["wall", "1,1/l", "window"], ["wall", "1,1/r", "wall"], ["wall", "1,2/l", "wall"], ["wall", "1,2/r", "wall"], ["wall", "1,2/f", "wall"], ["roof", "1,1"], ["roof", "1,2"]];
@@ -38,6 +39,7 @@ export function simulate(seconds, habits = HABITS) {
       state.s += STEP * (gap < SLOW_FROM ? Math.max(0.16, Math.sqrt(Math.max(gap, 0) / SLOW_FROM) * ROUTE.speed) : ROUTE.speed);
       while (stops[next] && stops[next].s <= state.s + 0.05) {
         const stop = stops[next++];
+        game.meet(stop.kind); // 看到鯤和光雨，各得一點
         if (WEATHER[stop.kind]) { tell(t, stop.kind, WEATHER[stop.kind]); continue; }
         if (stop.kind !== "island") { tell(t, "sight", SIGHTS[stop.kind]); continue; }
         docked = stop.key;
@@ -49,6 +51,8 @@ export function simulate(seconds, habits = HABITS) {
       }
     }
     if (t < free) continue;
+    const skill = ["rope", "sap", "bough", "lung", "winch", "pair"].find((id) => !game.whyNoSkill(id)); // 學得了就學，先便宜的
+    if (skill) { game.learn(skill); act(t, "learn", 4, `學會「${SKILLS[skill].name}」`); continue; }
 
     if (docked) { // 在島上：開箱、讀石碑、換東西，待夠了就回去
       if (game.open(docked, isles > 1)) { act(t, "chest", 8, "打開資源箱"); continue; }

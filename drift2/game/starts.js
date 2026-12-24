@@ -104,6 +104,7 @@ export const STARTS = [
   { id: "fish", name: "有釣竿和玻璃缸的家", note: "一棵長大的樹，另一棵的養分也夠了。站在邊緣面向外面就能拋竿", set(g) {
     cozy(g);
     Object.assign(g.state.bag, { rod: 1, bowl: 1, fishA: 1, fishB: 1, plate: 1 });
+    for (const fish of ["fishA", "fishB"]) g.meet(fish);
     g.lay("-3,3");
     g.decorate("-3,3", "bowl");
     g.stock("-3,3");
