@@ -13,6 +13,7 @@ import { chest } from "../drift2/props/chest.js";
 import { chime } from "../drift2/props/chime.js";
 import { crop } from "../drift2/props/crop.js";
 import { fence } from "../drift2/props/fence.js";
+import { FISH, bobber, fishLine, fishbowl, fishingRod, starfish } from "../drift2/props/fishing.js";
 import { hookgun } from "../drift2/props/hookgun.js";
 import { fadeRoofs, roof, wall } from "../drift2/props/house.js";
 import { ice } from "../drift2/props/ice.js";
@@ -65,6 +66,11 @@ const THINGS = {
     [id, { name: `動物：${name}`, make: () => pet(id), amount: ["走多快", 0, (thing, k) => (thing.pace = k)], act: ["摸摸牠", (thing) => { thing.pat(); sound.play("pet"); }] }],
     [`${id}Amber`, { name: `琥珀標本：${name}`, make: () => amberPet(id), amount: ["化開多少", 0, (thing, k) => thing.to(k)], act: ["化開，再包起來", (thing) => thing.play()] }],
   ])),
+  fishing: { name: "釣魚：整套動作", make: fishScene, act: ["拋竿", (thing) => { $("act").textContent = ["拋竿", "咬餌", "收竿"][thing.next()]; }] },
+  rod: { name: "釣竿", make: rodAlone, lift: 0.9, amount: ["彎多少", 0, (thing, k) => thing.bend(k)], more: [["捲線器轉多快", 0, (thing, k) => (thing.turning = k * 20)]] },
+  bobber: { name: "浮標", make: bobber, lift: 0.9, amount: ["沉下去多少", 0, (thing, k) => thing.sink(k)] },
+  ...Object.fromEntries(FISH.map(({ name }, i) => [`fish${i}`, { name: `星魚：${name}`, make: (random) => fishAlone(i, random), lift: 0.9 }])),
+  fishbowl: { name: "玻璃缸", make: bowlScene, act: ["換幾隻魚", (thing) => { thing.next(); count(); }] },
   hook: { name: "勾索的動作", make: hookScene, act: ["發射", (thing) => thing.fire()] },
   ...Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, { name: `聚落：${f.name}`, make: () => village(id), big: true }])),
   planet: { name: "影像：裂開的星球", make: () => holoScene("planet"), space: true, act: ["從頭播放", (thing) => thing.again()] },
@@ -205,6 +211,66 @@ function houseScene() {
   }
   build();
   return { group, update() {}, fade(to) { k = to; fadeRoofs(roofs, k); }, next() { plan = (plan + 1) % PLANS.length; build(); } };
+}
+
+// 釣魚：按一次拋竿、再按一次咬餌、再按一次收竿
+function rodAlone() { const made = fishingRod(); made.group.rotation.x = 0.5; return made; }
+function fishAlone(kind, random) { const made = starfish(kind, random); made.group.rotation.y = -2.2; return made; } // 側著看
+function fishScene() {
+  const group = new THREE.Group(), pole = fishingRod(), float = bobber(), line = fishLine();
+  const tip = new THREE.Vector3(), at = new THREE.Vector3(), rest = new THREE.Vector3(1.2, 0.35, -4.6);
+  pole.group.position.set(-1.1, 1.05, -0.35);
+  group.add(pole.group, float.group, line.group);
+  group.rotation.y = Math.PI; // 和旅人面向同一邊
+  group.position.set(-3, 0, 0);
+  let fish = null, kind = 0, step = 0, start = 0, last = null, bend = 0, sink = 0;
+  return {
+    group,
+    next() {
+      step = (step + 1) % 3;
+      start = last;
+      sound.play(["reel", "cast", "bite"][step]);
+      if (fish) group.remove(fish.group);
+      fish = step === 0 ? starfish(kind++ % 3, randomFrom(kind)) : null;
+      if (fish) group.add(fish.group);
+      return step;
+    },
+    update(t) {
+      const dt = last === null ? 0 : Math.min(t - last, 0.1), since = t - start;
+      last = t;
+      const swing = step === 1 ? Math.max(0, 1 - since * 2.2) : step === 0 && fish ? Math.min(1, since * 1.6) : 0; // 竿子往後揚多少
+      bend += ((step === 2 ? 0.75 + Math.sin(t * 17) * 0.12 : step === 0 && fish && since < 0.9 ? 0.6 : step === 1 && since < 0.35 ? -0.35 : 0.06) - bend) * (1 - Math.exp(-dt * 9));
+      sink += ((step === 2 ? 1 : 0) - sink) * (1 - Math.exp(-dt * 10));
+      pole.group.rotation.x = 0.5 + swing * 0.55;
+      pole.bend(bend);
+      pole.turning = step === 0 && fish && since < 0.9 ? -16 : step === 1 && since < 0.6 ? 20 : 0;
+      pole.update(t);
+      pole.group.updateMatrixWorld();
+      group.worldToLocal(pole.group.localToWorld(tip.copy(pole.tip)));
+      const out = step === 0 ? 1 - Math.min(1, since * 1.1) : step === 1 ? 1 - (1 - Math.min(1, since / 0.7)) ** 2 : 1;
+      at.lerpVectors(tip, rest, step === 0 && !fish ? 0 : out);
+      at.y += Math.sin(out * Math.PI) * (step === 1 ? 1.1 : 0.4) - (out < 0.05 ? 0.45 : 0);
+      float.group.position.copy(at);
+      float.group.scale.setScalar(1);
+      float.sink(sink);
+      float.update(t);
+      if (fish) {
+        fish.group.position.copy(at).y -= 0.32;
+        fish.group.rotation.set(0.9 * (1 - out), t * 0.8, 0);
+        fish.update(t);
+      }
+      at.y += 0.05 - sink * 0.34;
+      line.set(tip, at, step === 2 ? 0.02 : 0.05 + out * 0.35);
+    },
+  };
+}
+const BOWLS = [[0, 1, 2], [], [1], [0, 2]];
+function bowlScene(random) {
+  const made = fishbowl(random);
+  let n = 0;
+  made.show(BOWLS[0]);
+  made.next = () => made.show(BOWLS[n = (n + 1) % BOWLS.length]);
+  return made;
 }
 
 // 鯤：旁邊放漂浮物，比出牠有多大
@@ -360,6 +426,9 @@ function aim() {
   } else if (THINGS[name].space) {
     controls.target.set(0, 2.1, 0);
     camera.position.set(1.4, 2.9, 6.6).multiplyScalar(narrow());
+  } else if (name === "fishing") {
+    controls.target.set(-1.4, 1, 1.6);
+    camera.position.set(-9, 3, 1.2).multiplyScalar(narrow());
   } else if (name === "hook") {
     controls.target.set(0, 1, 4);
     if (camera.aspect < 1) camera.position.set(-6, 5, -11); // 畫面窄的時候從背後看，勾子才不會飛出畫面
@@ -449,7 +518,7 @@ $("act").addEventListener("click", () => { sound.start(); THINGS[name].act[1](th
 $("person").addEventListener("change", () => { look(); aim(); });
 $("space").addEventListener("change", look);
 
-const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", wall: "蓋牆", door: "開關門", undo: "拆掉", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", kunCall: "鯤的長鳴", finale: "結尾" };
+const SOUNDS = { hook: "射出勾索", got: "收到東西", amber: "採琥珀", open: "開箱", trade: "交易", build: "鋪地基", wall: "蓋牆", door: "開關門", undo: "拆掉", plant: "種樹", harvest: "收成", catch: "抓到動物", melt: "琥珀化開", pet: "摸動物", cast: "拋竿", bite: "咬餌", reel: "收竿", kunCall: "鯤的長鳴", finale: "結尾" };
 for (const key of sound.names) {
   const b = document.createElement("button");
   b.type = "button";
