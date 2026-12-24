@@ -1,14 +1,17 @@
 import * as THREE from "three";
+import "./shadow.js";
 import { FOG, SUN, SUN_COLOR, createDome, createWater } from "./sky.js";
 import { MAKERS, createBoat } from "./things.js";
 import { randomFrom, setSeaTime } from "./models/kit.js";
+import { createPost } from "./post.js";
 import { observer, enterObserver, leaveObserver, flyObserver } from "./observer.js";
 
 const canvas = document.getElementById("view");
 const veil = document.getElementById("veil");
 const message = document.getElementById("message");
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas }); // 反鋸齒在 post.js 裡做
+const weak = matchMedia("(pointer: coarse)").matches; // 手機和平板：關掉比較重的效果
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
@@ -29,22 +32,44 @@ const boat = raft.group;
 scene.add(dome, water, boat);
 
 // 環境光：整體的底光、天空與水面的上下光，再加上天空本身的反射（金屬和濕木頭看得出來）
-const ambient = new THREE.AmbientLight(0x9fd0e0, 0.45);
-const skyLight = new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 1.3); // 水下的銀河由下往上照亮東西
+const ambient = new THREE.AmbientLight(0x9fd0e0, 0.25);
+const skyLight = new THREE.HemisphereLight(0xb4dcff, 0x3f9aa8, 0.8); // 水下的銀河由下往上照亮東西
 scene.add(ambient, skyLight);
 {
   const skyOnly = new THREE.Scene().add(createDome(time));
   const maker = new THREE.PMREMGenerator(renderer);
   scene.environment = maker.fromScene(skyOnly, 0, 0.1, 2000).texture;
-  scene.environmentIntensity = 1.4;
+  scene.environmentIntensity = 0.9;
   maker.dispose();
 }
-const sunLight = new THREE.DirectionalLight(SUN_COLOR, 1);
+const sunLight = new THREE.DirectionalLight(SUN_COLOR, 1.35);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
+sunLight.shadow.radius = 0.2; // 見 shadow.js
 sunLight.shadow.normalBias = 0.06;
 Object.assign(sunLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
 scene.add(sunLight, sunLight.target);
+// 影子的中心一次移動一整格，漂流時邊緣才不會閃
+const sunSide = new THREE.Vector3(0, 1, 0).cross(SUN).normalize();
+const sunTop = new THREE.Vector3().crossVectors(SUN, sunSide);
+function aimSun(middle) {
+  const cell = 90 / sunLight.shadow.mapSize.x;
+  const at = sunLight.target.position.set(middle.x, 0, middle.z);
+  for (const way of [sunSide, sunTop]) {
+    const d = at.dot(way);
+    at.addScaledVector(way, Math.round(d / cell) * cell - d);
+  }
+  sunLight.position.copy(at).addScaledVector(SUN, 140);
+}
+
+// 掛燈會投出影子
+if (!weak) {
+  raft.light.castShadow = true;
+  raft.light.shadow.mapSize.set(512, 512);
+  raft.light.shadow.camera.near = 0.35; // 燈罩自己不要擋光
+  raft.light.shadow.normalBias = 0.05;
+  raft.light.shadow.radius = 2.5;
+}
 
 /* ---------- 世界：把星海切成格子，靠近時才生成，離開就移除 ---------- */
 
@@ -215,7 +240,7 @@ function sayLater(text, from, until) {
 
 /* ---------- 觀察者模式與介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "ray", "rayInfo"]
+const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "ray", "rayInfo", "save"]
   .map((id) => [id, document.getElementById(id)]));
 
 function showPanel(visible) {
@@ -223,7 +248,7 @@ function showPanel(visible) {
   ui.panel.hidden = !visible;
   ui.bar.hidden = !visible;
   ui.pads.hidden = !visible;
-  ui.rayInfo.hidden = !visible || !ray.on;
+  ui.rayInfo.hidden = ui.save.hidden = !visible || !ray.on;
   if (visible) {
     say("");
   } else {
@@ -263,7 +288,7 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 setSpeed(observer.speed);
 
-/* ---------- 光線追蹤：畫面定格，慢慢算出真實的光 ---------- */
+/* ---------- 拍照模式：畫面定格，用光線追蹤慢慢算出真實的光 ---------- */
 
 const ray = { on: false, busy: false, tracer: null };
 async function toggleRay() {
@@ -271,17 +296,17 @@ async function toggleRay() {
   if (ray.on) {
     ray.on = false;
     ui.ray.setAttribute("aria-pressed", "false");
-    ui.rayInfo.hidden = true;
+    ui.rayInfo.hidden = ui.save.hidden = true;
     return;
   }
   ray.busy = true;
   waking = false;
   ui.rayInfo.hidden = false;
-  ui.rayInfo.textContent = "正在準備光線追蹤，約 10 秒…";
+  ui.rayInfo.textContent = "正在準備拍照，約 10 秒…";
   try {
     if (!ray.tracer) {
       const { createTracer } = await import("./raytrace.js");
-      const tracer = createTracer(renderer, { time, ambient, skyLight, lantern: raft.light });
+      const tracer = createTracer(renderer, { time, ambient, skyLight, lantern: raft.light, show: post.show });
       await tracer.prepare();
       ray.tracer = tracer;
     }
@@ -289,20 +314,31 @@ async function toggleRay() {
     ray.tracer.build(objects, camera.position, matchMedia("(pointer: coarse)").matches ? 150000 : 400000);
     ray.on = true;
     ui.ray.setAttribute("aria-pressed", "true");
+    ui.rayInfo.hidden = ui.save.hidden = ui.bar.hidden; // 介面隱藏時不要蓋在照片上
     if (ui.panel.hidden) say("畫面已定格，停住不動會越來越清楚", 0, 5000); // 窄螢幕上會和面板重疊
   } catch (e) {
     console.error(e);
-    ui.rayInfo.textContent = "這個裝置無法使用光線追蹤";
+    ui.rayInfo.textContent = "這個裝置無法使用拍照模式";
     setTimeout(() => (ui.rayInfo.hidden = !ray.on), 5000);
   }
   ray.busy = false;
 }
 ui.ray.addEventListener("click", toggleRay);
+ui.save.addEventListener("click", () => {
+  traceFrame(0); // 畫完要馬上讀，不然畫布會被清空
+  canvas.toBlob((blob) => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "星海漂流.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  });
+});
 
 function traceFrame(dt) {
   look(dt);
   ray.tracer.render(camera, dt);
-  const text = ray.tracer.samples >= ray.tracer.goal ? "光線追蹤完成" : `光線追蹤 ${Math.floor((ray.tracer.samples / ray.tracer.goal) * 100)}%`;
+  const text = ray.tracer.samples >= ray.tracer.goal ? "照片完成" : `照片 ${Math.floor((ray.tracer.samples / ray.tracer.goal) * 100)}%`;
   if (ui.rayInfo.textContent !== text) ui.rayInfo.textContent = text;
 }
 
@@ -382,12 +418,32 @@ function look(dt) {
   camera.position.y = Math.max(camera.position.y + 4.5, 1.3); // 抬頭時鏡頭不會跑到水裡
 }
 
+const post = createPost(renderer, time);
+
+// 跑不動時自動關掉比較重的效果，還是慢就降低解析度
+const quality = { full: !weak, ratio: 1.5, slow: 0, total: 0, count: 0 };
+function watchSpeed(dt) {
+  if (time.value < 8 || dt >= 0.1) return; // 開場和切換分頁時不算
+  quality.total += dt;
+  if (++quality.count < 90) return;
+  quality.slow = quality.total / quality.count > 0.027 ? quality.slow + 1 : 0;
+  quality.total = quality.count = 0;
+  if (quality.slow < 3) return;
+  quality.slow = 0;
+  if (quality.full) quality.full = false;
+  else if (quality.ratio > 1) {
+    quality.ratio = 1;
+    resize();
+  }
+}
+
 function resize() {
   const w = Math.max(window.innerWidth, 1); // 分頁還沒顯示時可能是 0
   const h = Math.max(window.innerHeight, 1);
-  const ratio = Math.min(window.devicePixelRatio, 1.5);
+  const ratio = Math.min(window.devicePixelRatio, quality.ratio);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
+  post.setSize(canvas.width, canvas.height);
   water.getRenderTarget().setSize(Math.ceil(w * ratio * 0.5), Math.ceil(h * ratio * 0.5));
   camera.aspect = w / h;
   camera.fov = w < h ? 76 : 62;
@@ -403,11 +459,15 @@ resize();
   samples.add(MAKERS.debris(randomFrom(1)).group);
   scene.add(samples);
   const jobs = [];
-  for (const target of [water.getRenderTarget(), null]) {
+  for (const target of [water.getRenderTarget(), post.target]) {
     renderer.setRenderTarget(target);
     jobs.push(renderer.compileAsync(scene, camera));
   }
+  renderer.setRenderTarget(null);
   await Promise.all(jobs);
+  look(0);
+  aimSun(boat.position);
+  post.render(scene, camera, quality.full); // 影子和後製的部分要真的畫一次才會準備好
   scene.remove(samples);
 }
 
@@ -436,14 +496,14 @@ renderer.setAnimationLoop((now) => {
 
   // 影子只算鏡頭附近
   const middle = observer.active ? camera.position : boat.position;
-  sunLight.target.position.set(middle.x, 0, middle.z);
-  sunLight.position.copy(sunLight.target.position).addScaledVector(SUN, 140);
+  aimSun(middle);
 
   dome.position.copy(camera.position);
   dome.material.uniforms.uUnder.value = camera.position.y < 0 ? 1 : 0;
   water.position.set(camera.position.x, 0, camera.position.z);
   water.material.uniforms.uBoat.value.set(boat.position.x, boat.position.z);
-  renderer.render(scene, camera);
+  post.render(scene, camera, quality.full);
+  watchSpeed(dt);
 });
 
 /* ---------- 開場 ---------- */

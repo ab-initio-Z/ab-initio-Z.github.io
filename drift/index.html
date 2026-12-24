@@ -23,12 +23,15 @@
   <nav id="bar">
     <a class="button quiet" href="../">草稿列表</a>
     <div id="modes">
-      <button class="button quiet" id="ray" type="button" aria-keyshortcuts="R" aria-pressed="false">光線追蹤</button>
+      <button class="button quiet" id="ray" type="button" aria-keyshortcuts="R" aria-pressed="false">拍照模式</button>
       <button class="button" id="observe" type="button" aria-keyshortcuts="O">觀察者模式</button>
     </div>
   </nav>
 
-  <p id="rayInfo" hidden></p>
+  <div id="photo">
+    <p id="rayInfo" hidden></p>
+    <button class="button quiet" id="save" type="button" hidden>儲存圖片</button>
+  </div>
 
   <div id="dock">
     <section id="panel" aria-label="觀察者模式" hidden>

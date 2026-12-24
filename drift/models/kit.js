@@ -68,6 +68,7 @@ function withSea(material) {
 
 const SOLID = withSea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
 const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
+GLOW.color.setScalar(2.2); // 夠亮才會有光暈
 GLOW.userData.shared = true;
 
 // 從顏色和形狀看出是什麼材質，所以各個模型不用改

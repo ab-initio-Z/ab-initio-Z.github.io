@@ -219,7 +219,7 @@ const TRACE = /* glsl */ `
         if (under) n = -n;
         if (dot(n, rd) > -0.01) n = vec3(0.0, under ? -1.0 : 1.0, 0.0);
         if (!under) {
-          vec2 fine = ripple(p.xz) * 1.6 / (1.0 + gone * 0.012) + glint(p.xz) * close; // 高光用更細的波紋
+          vec2 fine = ripple(p.xz) / (1.0 + gone * 0.012) + glint(p.xz) * close; // 高光用更細的波紋
           float shine = min(waterSpecular(normalize(vec3(-fine.x, 1.0, -fine.y)), -rd, uSun, mix(0.24, 0.085, close)), 3.0);
           if (shine > 0.01 && !blocked(vec3(p.x, 0.02, p.z), uSun, 1e5)) light += power * uSunColor * GLOW * shine;
         }
@@ -355,7 +355,7 @@ const TRACE = /* glsl */ `
 
 const FLAT_VERTEX = "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
-export function createTracer(renderer, { time, ambient, skyLight, lantern }) {
+export function createTracer(renderer, { time, ambient, skyLight, lantern, show }) {
   if (!renderer.extensions.has("EXT_color_buffer_float")) throw new Error("這個裝置不支援光線追蹤需要的功能");
   const type = renderer.extensions.has("EXT_float_blend") ? THREE.FloatType : THREE.HalfFloatType;
   const options = { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
@@ -366,7 +366,7 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern }) {
   const normals = new FloatVertexAttributeTexture();
   const colors = new FloatVertexAttributeTexture();
   const grains = new FloatVertexAttributeTexture();
-  const total = (light, color) => color.copy(light).multiplyScalar(1 / Math.PI);
+  const total = (light, color) => color.copy(light).multiplyScalar(1.65 / Math.PI);
   const fill = ambient.color.clone().multiplyScalar(ambient.intensity);
 
   const tracing = new THREE.ShaderMaterial({
@@ -390,19 +390,6 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern }) {
   });
   const u = tracing.uniforms;
   const tracingQuad = new FullScreenQuad(tracing);
-  const showing = new THREE.ShaderMaterial({
-    uniforms: { uImage: { value: null } },
-    vertexShader: FLAT_VERTEX,
-    fragmentShader: `uniform sampler2D uImage; varying vec2 vUv;
-      void main() {
-        gl_FragColor = vec4(texture2D(uImage, vUv).rgb, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const showingQuad = new FullScreenQuad(showing);
 
   const size = new THREE.Vector2();
   const lastCamera = new THREE.Matrix4();
@@ -481,10 +468,8 @@ export function createTracer(renderer, { time, ambient, skyLight, lantern }) {
           state.samples++;
         }
       }
-      showing.uniforms.uImage.value = (state.samples ? sharp : rough).texture;
-      renderer.setRenderTarget(null);
-      showingQuad.render(renderer);
       renderer.autoClear = auto;
+      show(state.samples ? sharp : rough, camera);
     },
   });
 }

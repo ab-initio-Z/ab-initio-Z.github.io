@@ -45,17 +45,16 @@ export const COMMON = /* glsl */ `
     return s * 0.022;
   }
   // 更細的小波紋，讓高光碎成一片閃光
+  vec2 slopeOf(vec2 p) { // 雜訊的傾斜程度
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f);
+    float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), e = hash(i + vec2(1, 1));
+    return d * vec2(mix(b - a, e - c, u.y), mix(c - a, e - b, u.x));
+  }
   vec2 glint(vec2 p) {
-    vec2 s = vec2(0.0);
-    p += 0.9 * vec2(noise(p * 0.9 + uTime * 0.12), noise(p * 0.9 + 19.0 - uTime * 0.1));
-    float k = 3.1, a = 1.1;
-    for (int i = 0; i < 5; i++) {
-      vec2 d = vec2(cos(a), sin(a));
-      s += d * cos(dot(d, p) * k + uTime * sqrt(k) * 1.2 + float(i) * 2.3);
-      k *= 1.71;
-      a += 2.17;
-    }
-    return s * 0.034;
+    vec2 s = slopeOf(p * 1.3 + uTime * vec2(0.35, 0.2));
+    s += slopeOf(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.9 - uTime * vec2(0.3, 0.55)) * 0.9;
+    s += slopeOf(mat2(0.3, 0.95, -0.95, 0.3) * p * 6.7 + uTime * vec2(0.7, -0.5)) * 0.7;
+    return s * 0.11;
   }
   // 水面高光（GGX）：n 水面法線、v 往眼睛、l 往光源、a 粗糙度
   const vec3 GLOW = vec3(0.62, 0.36, 0.20); // 赤日的反光偏橘
@@ -277,10 +276,10 @@ export function createWater(time) {
           col = mix(col, uFog, haze * 0.75);
           // 赤日在水面的高光。遠處看不清小波紋，改用比較粗糙的反光代替
           float near = 1.0 - smoothstep(25.0, 160.0, dist);
-          vec2 fineS = s * 1.6 + glint(vWorld.xz) * near;
+          vec2 fineS = s + glint(vWorld.xz) * near;
           vec3 fineN = normalize(vec3(-fineS.x, 1.0, -fineS.y));
-          float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.085, near));
-          vec3 light = uSunColor * GLOW * 2.2 * min(shine, 3.0) * (1.0 - haze * 0.8);
+          float shine = waterSpecular(fineN, toEye / dist, uSun, mix(0.24, 0.07, near));
+          vec3 light = uSunColor * GLOW * 0.9 * min(shine, 5.0) * (1.0 - haze * 0.8);
 
           float alpha = max(mirror, haze);
           float solid = max(alpha, min(dot(light, vec3(0.33)), 1.0));
