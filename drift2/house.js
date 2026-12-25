@@ -42,7 +42,8 @@ export function createHouse(home, game, parent, { middleOf, cellAt }) {
         made.group.position.copy(at);
         made.group.rotation.y = turn;
         parent.add(made.group);
-        const blocks = made.walls.map(({ x0, z0, x1, z1, r }) => ({ x0: at.x + x0 * c + z0 * s, z0: at.z - x0 * s + z0 * c, x1: at.x + x1 * c + z1 * s, z1: at.z - x1 * s + z1 * c, y0: DECK, y1: DECK + WALL_HIGH, r }));
+        const lines = item === "door" ? [...made.walls, { ...made.walls[0], x0: made.walls[0].x1, x1: made.walls[1].x0, up: 1.95 }] : made.walls; // 門的上面也擋住，人走得過去，跳高時過不去
+        const blocks = lines.map(({ x0, z0, x1, z1, r, up = 0 }) => ({ x0: at.x + x0 * c + z0 * s, z0: at.z - x0 * s + z0 * c, x1: at.x + x1 * c + z1 * s, z1: at.z - x1 * s + z1 * c, y0: DECK + up, y1: DECK + 9, r })); // 比牆高很多：亂流時跳得比牆高，才不會從屋頂掉進屋裡
         home.walls.push(...blocks);
         walls.set(key, { ...made, blocks, edge, item, mid, along, size: born ? 0 : 1, low: 0, ajar: 0, wide: false });
       }

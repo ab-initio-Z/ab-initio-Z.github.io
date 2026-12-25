@@ -3,6 +3,7 @@
 import { PLAN, ROUTE } from "./plan.js";
 import { KUN } from "./kun.js";
 import { RAIN } from "./rain.js";
+import { STIR } from "./turbulence.js";
 import { GOALS, SIDES, createGame, nextTo } from "./rules.js";
 import { RECORDS } from "./story.js";
 
@@ -83,6 +84,13 @@ export const STARTS = [
     for (const n of [0, 1, 2]) g.read(n);
     Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
     g.state.s = ROUTE.loop * KUN.near + KUN.from - 68;
+  } },
+  { id: "stir", name: "空間亂流開始前", note: "約 10 秒後看得到，再 15 秒進到亂流裡", set(g) {
+    cozy(g);
+    all(g);
+    for (const n of [0, 1, 2]) g.read(n);
+    Object.assign(g.state.bag, { stone: 30, iron: 6, ice: 5, amber: 8, seed: 2, fruit: 2 });
+    g.state.s = STIR.loops * ROUTE.loop + STIR.warn - 45;
   } },
   { id: "pets", name: "養了動物的家", note: "甲板上兩隻動物，背包裡還有一隻。下一座島也有一隻可以帶回家", set(g) {
     cozy(g);

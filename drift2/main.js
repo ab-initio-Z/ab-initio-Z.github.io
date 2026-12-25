@@ -27,6 +27,7 @@ import { createHud } from "./hud.js";
 import { SKILLS } from "./game/skills.js";
 import { kunAt } from "./game/kun.js";
 import { weatherAt } from "./game/rain.js";
+import { STIR, stirAt } from "./game/turbulence.js";
 import { seeThrough } from "./leaves.js";
 import { createAngler } from "./fishing.js";
 import { createWeather, deckFloor } from "./weather.js";
@@ -599,13 +600,14 @@ const hud = createHud(game, {
   },
 });
 
+let stir = stirAt(s); // 空間亂流，見 game/turbulence.js
 let prey = null, lead = null; // 瞄準到的碎片；還沒瞄準時，指路指著的那一塊
 const eyes = new THREE.Vector3(), ahead = new THREE.Vector3(), spotted = new THREE.Vector3();
 const REACH = 34; // 勾得多遠，公尺
 const canHook = () => player.place === home && !free.on && !player.lost && !player.back && !hand && !hook.busy && !hud.busy && angler.state === "idle";
 function lookForPrey() {
   prey = null;
-  let least = 0.34, aside = Infinity, kept = false; // least：離畫面中央多近才算瞄準到，弧度
+  let least = 0.34 + STIR.aim * stir.power, aside = Infinity, kept = false; // least：離畫面中央多近才算瞄準到，弧度
   const last = lead;
   lead = null;
   if (canHook()) for (const thing of things.values()) if (thing.pieces) for (const piece of thing.pieces) {
@@ -869,7 +871,8 @@ function floorHere(x, z) { // 島上的地面高度，世界座標；島外是 n
 }
 let tip = ""; // 要跟「拿到什麼」一起說的話
 let offered = true; // 還可以提醒玩家能做釣竿了，只說一次
-const news = [], NEWS = { kun: "鯤", rain: "光雨" }; // 第一次遇見、還沒跟玩家說的東西
+const news = [], NEWS = { kun: "鯤", rain: "光雨", stir: "空間亂流" }; // 第一次遇見、還沒跟玩家說的東西
+let warned = false, stirred = false; // 說過亂流快來了、已經到了
 let wet = false, hinted = true; // wet：正在下光雨。hinted：還可以提醒玩家能蓋屋子了，只說一次
 function live(dt) {
   if (hand && (player.place !== home || free.on || player.lost || player.back)) hand = null;
@@ -888,6 +891,9 @@ function live(dt) {
   }
   const raining = today.rain >= RULES.rainWets;
   if (raining && !wet) game.meet("rain");
+  if (stir.coming > 0.1 && !warned) { warned = true; if (!free.on && !player.lost) say("前面的空間像水面一樣折起來了，有亂流。", 0, 6000); }
+  if (stir.power > 0.4 && !stirred) { stirred = true; game.meet("stir"); if (!free.on && !player.lost) say("進到亂流裡了。碎片變多，跳起來也飄得比較高。", 0, 6500); }
+  if (stir.ahead === null && !stir.power) warned = stirred = false;
   const got = Object.entries(sum).map(([item, n]) => `${ITEMS[item].name} ×${n}`);
   if (watered) say("光雨落下來，幫作物澆了水。", 0, 5500);
   else if (hinted && !hand && player.place === home && !message.textContent && !game.state.done.wall && game.state.plates.length && game.canPlace("wall") && game.state.done.plant) { hinted = false; say("枝條和石塊夠了，可以在地基的邊上裝牆，蓋自己的屋子。", 0, 6500); }
@@ -1225,7 +1231,9 @@ function advance(dt) {
   clock += dt;
   setTime(clock);
   drift(dt);
-  for (const thing of things.values()) thing.update(clock);
+  stir = stirAt(s);
+  for (const thing of things.values()) if (thing.pieces) thing.update(clock, calm ? 0 : stir.power); else thing.update(clock); // 減少動態時，碎片變多但不轉彎
+  player.light = stir.power * STIR.light;
   steer().applyAxisAngle(aim.set(0, 1, 0), look.yaw);
   if (!free.on) player.update(dt, clock, move, jump, grounds(), calm);
   if (player.place !== shaded) {

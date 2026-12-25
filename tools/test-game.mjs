@@ -10,6 +10,7 @@ import { KUN, kunAt } from "../drift2/game/kun.js";
 import { held, mirror, nearRoofs, wallAt } from "../drift2/game/house.js";
 import { RECORDS } from "../drift2/game/story.js";
 import { SKILLS, mostPoints } from "../drift2/game/skills.js";
+import { STIR, piecesIn, stirAt } from "../drift2/game/turbulence.js";
 import { STARTS, startAt } from "../drift2/game/starts.js";
 
 const startOf = (id) => createGame(startAt(id));
@@ -818,4 +819,43 @@ test("藍圖：六格全部學完，用得到的點數比找得到的少，漏�
   assert.ok(mostPoints >= all + 5);
   const learnt = simulate(3600).state.skills;
   assert.equal(learnt.length, Object.keys(SKILLS).length, "模擬的玩家一小時內學得完");
+});
+test("空間亂流：第三座島之後，每一輪一次；提早 15 秒左右看得到", () => {
+  for (let s = 0; s < STIR.loops * ROUTE.loop; s += 5) assert.deepEqual(stirAt(s), { power: 0, coming: 0, ahead: null });
+  for (const loop of [STIR.loops, STIR.loops + 1, STIR.loops + 5]) {
+    const at = (x) => stirAt(loop * ROUTE.loop + x);
+    assert.equal(at(STIR.warn - 1).coming, 0);
+    assert.equal(at(STIR.from).power, 0);
+    assert.ok(at(STIR.from).coming > 0.99, "到的時候提示最明顯");
+    assert.equal(at((STIR.full + STIR.ease) / 2).power, 1);
+    assert.equal(at(STIR.to + 1).power, 0);
+  }
+  const early = (STIR.from - STIR.warn) / ROUTE.speed, long = (STIR.to - STIR.from) / ROUTE.speed;
+  assert.ok(early > 12 && early < 18, `提早 ${early} 秒`);
+  assert.ok(long > 20 && long < 30, `持續 ${long} 秒`);
+});
+test("空間亂流：慢慢變強、慢慢平靜，不會突然跳", () => {
+  let last = stirAt(0);
+  for (let s = 0; s < ROUTE.loop * 2.5; s += 0.1) {
+    const now = stirAt(s);
+    assert.ok(Math.abs(now.power - last.power) < 0.02 && Math.abs(now.coming - last.coming) < 0.02, `在 ${s}`);
+    last = now;
+  }
+});
+test("空間亂流：不和光雨、鯤、靠岸、巨環重疊", () => {
+  for (let s = ROUTE.loop * STIR.loops; s < ROUTE.loop * (STIR.loops + 2); s += 1) {
+    const { power, coming } = stirAt(s);
+    if (!power && !coming) continue;
+    const { rain, clear } = weatherAt(s);
+    assert.equal(rain + clear, 0);
+    assert.equal(kunAt(s), null);
+    const x = s % ROUTE.loop;
+    for (const p of PLAN) if (p.kind === "island" || p.kind === "ring" || p.kind === "ruin") assert.ok(Math.abs(x - p.at) > 60, `${p.kind} 太近`);
+  }
+});
+test("空間亂流：只有亂流那一段的碎片變多", () => {
+  const more = [];
+  for (let n = 0; n < (ROUTE.loop * 3) / ROUTE.flotsamEvery; n++) if (piecesIn(n) !== ROUTE.flotsamEach) more.push(n * ROUTE.flotsamEvery);
+  assert.ok(more.length >= 4, "兩輪各至少兩群");
+  for (const s of more) assert.ok(s >= STIR.loops * ROUTE.loop && s % ROUTE.loop >= STIR.from && s % ROUTE.loop <= STIR.to, `在 ${s}`);
 });

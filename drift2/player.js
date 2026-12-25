@@ -26,12 +26,14 @@ export function createPlayer(home) {
     world: new THREE.Vector3(),  // 腳的位置，世界座標
     lost: false,                 // 腳下什麼都沒有，正在往下掉
     haste: 1,                    // 走路是平常的幾倍快
+    light: 0,                    // 身體變輕幾成，0 是平常。亂流時會變大，跳得高、落得慢
   };
   const from = new THREE.Vector3(), before = new THREE.Vector3(), safe = new THREE.Vector3();
   let stride = 0;
   let goal = null, trip = 1;     // 要飄去哪裡（地方和座標）、花幾秒
   let left = 0;                  // 離開地面時的高度
   let wedged = 0;                // 卡在石縫裡多久
+  let leapt = false;             // 是跳起來的，不是走出邊緣
 
   function moveTo(place) { // 換到另一個地方的座標
     player.place.group.localToWorld(player.at);
@@ -179,6 +181,7 @@ export function createPlayer(home) {
       wedged = 0;
       player.speed.y = JUMP;
       player.grounded = false;
+      leapt = true;
     }
     const was = player.at.y;
     local.copy(player.at).addScaledVector(player.speed, dt);
@@ -204,15 +207,21 @@ export function createPlayer(home) {
         // 走出邊緣：旁邊如果有另一塊地方就直接踩過去
         player.at.copy(local);
         const next = stepOnto(places, 0.55);
-        if (!next) { player.grounded = false; player.speed.y = 0; }
+        if (!next) { player.grounded = leapt = false; player.speed.y = 0; }
       } else {
         player.at.copy(local);
         player.at.y = was + (y - was) * (1 - Math.exp(-dt * (high > 0.6 ? 9 : 16)));
         player.speed.y = 0;
       }
     } else {
-      player.speed.y = Math.max(player.speed.y - GRAVITY * dt, -SLOWEST);
+      before.copy(player.at);
+      player.speed.y = Math.max(player.speed.y - GRAVITY * (1 - player.light) * dt, -SLOWEST * (1 - player.light / 2));
       player.at.copy(local);
+      if (leapt && player.light > 0 && player.place === home && home.groundAt(player.at.x, player.at.z, was) === null) { // 亂流時跳太高太遠：在甲板邊停住，不會因此掉下去。自己走出去的不擋
+        player.at.x = before.x;
+        player.at.z = before.z;
+        player.speed.x = player.speed.z = 0;
+      }
       player.at.y = was + player.speed.y * dt;
       if (push) wedged = shove(player.at, 0.45) ? wedged + dt : 0;
       const top = (player.place.ceilingAt?.(player.at.x, player.at.z, was) ?? Infinity) - TALL;

@@ -21,7 +21,7 @@ export const LINES = [
 export const SKILLS = Object.fromEntries(LINES.flatMap(({ id: line, skills }) => skills.map((skill, i) => [skill.id, { ...skill, line, after: skills[i - 1]?.id ?? null }])));
 
 // 第一次遇見就得到一點的東西
-export const MEET = [...Object.keys(ANIMALS), ...FISH, "kun", "rain"];
+export const MEET = [...Object.keys(ANIMALS), ...FISH, "kun", "rain", "stir"];
 
 export const earned = (state) => state.read.length + state.met.length;
 export const spent = (state) => state.skills.reduce((n, id) => n + SKILLS[id].cost, 0);

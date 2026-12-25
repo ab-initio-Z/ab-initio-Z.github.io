@@ -3,6 +3,7 @@ import { ITEMS, RECIPES, SPECIAL, UNITS } from "./items.js";
 import { PLAN, ROUTE, SLOW_FROM, STAY } from "./plan.js";
 import { KUN } from "./kun.js";
 import { RAIN, weatherAt } from "./rain.js";
+import { STIR, piecesIn } from "./turbulence.js";
 import { RULES, createGame } from "./rules.js";
 import { SKILLS } from "./skills.js";
 
@@ -11,7 +12,7 @@ const HUT = [["wall", "1,1/b", "door"], ["wall", "1,1/l", "window"], ["wall", "1
 
 // 假設的玩家：這幾個是猜的，不是遊戲裡的數值
 export const HABITS = { hookEvery: 10, visit: 60 }; // 幾秒勾到一塊、在一座島上待多久
-const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城", kun: "鯤游過" };
+const SIGHTS = { manta: "發光生物飛過", river: "星帶", ring: "巨環", dark: "極暗區域", jelly: "水母群", ruin: "哥德城", kun: "鯤游過", stir: "空間亂流" };
 const WEATHER = { rain: "下起光雨", clear: "雨停，放晴" };
 export const REPEAT = ["hook", "feed", "amber", "water", "harvest", "eat"];
 const STEP = 0.1, EVERY = 5; // 每步幾秒、每幾秒記一次數量
@@ -23,8 +24,9 @@ export function simulate(seconds, habits = HABITS) {
   for (let loop = 0; loop * ROUTE.loop < seconds * ROUTE.speed + ROUTE.loop; loop++) PLAN.forEach(({ kind, at, first }, n) => stops.push({ kind, s: loop * ROUTE.loop + (!loop && first ? first : at), key: `${loop}:${n}` }));
   for (let s = RAIN.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "rain", s }, { kind: "clear", s: s + RAIN.to - RAIN.from });
   for (let s = KUN.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "kun", s });
+  for (let s = STIR.loops * ROUTE.loop + STIR.from; s < seconds * ROUTE.speed + ROUTE.loop; s += ROUTE.loop) stops.push({ kind: "stir", s });
   stops.sort((a, b) => a.s - b.s);
-  let next = 0, isles = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, piece = 0; // free：手上的事做到什麼時候
+  let next = 0, isles = 0, docked = null, since = 0, free = 8, hooked = 0, lastHook = 0, group = 0, nth = 0; // free：手上的事做到什麼時候
   const act = (t, kind, takes, text) => { free = t + takes; tell(t, kind, text); };
 
   for (let i = 0; i * STEP <= seconds; i++) {
@@ -73,10 +75,10 @@ export function simulate(seconds, habits = HABITS) {
     if (plot) { act(t, plot.wait === 0 ? "harvest" : "water", 3, plot.wait === 0 ? `收成 ${RULES.fruits} 個果實` : "用一塊冰澆水"); game.harvest(plot.cell) || game.water(plot.cell); continue; }
     if (game.canFeed()) { game.feed(); act(t, "feed", 2, "餵樹一塊冰"); continue; }
     // 勾索：一次一塊，只勾得到已經漂到身邊的
-    piece = Math.max(piece, Math.floor(state.s / ROUTE.flotsamEvery) * ROUTE.flotsamEach); // 錯過的就漂走了
-    if (t - lastHook < habits.hookEvery || piece >= (Math.floor(state.s / ROUTE.flotsamEvery) + 1) * ROUTE.flotsamEach) continue;
-    const { kind } = game.hook(`${Math.floor(piece / ROUTE.flotsamEach)}:${piece % ROUTE.flotsamEach}`);
-    piece++;
+    const here = Math.floor(state.s / ROUTE.flotsamEvery);
+    if (here !== group) { group = here; nth = 0; } // 錯過的就漂走了
+    if (t - lastHook < habits.hookEvery || nth >= piecesIn(group)) continue;
+    const { kind } = game.hook(`${group}:${nth++}`);
     hooked++;
     lastHook = t;
     act(t, SPECIAL.kinds[kind] ? "find" : "hook", 2, `勾到${(SPECIAL.kinds[kind] ?? ITEMS[kind]).name}`);

@@ -4,6 +4,7 @@ import { TAU, randomFrom } from "../drift/models/kit.js";
 import { stonesV6 } from "../drift/models/asteroid-v6.js";
 import { dry } from "./dry.js";
 import { ROUTE } from "./game/plan.js";
+import { piecesIn } from "./game/turbulence.js";
 import { drifting } from "./game/rules.js";
 import { ice } from "./props/ice.js";
 import { bottle } from "./props/bottle.js";
@@ -26,7 +27,7 @@ const NEAR = 9.5, WIDE = 8;      // 離航線多近、往外散多寬。左邊�
 // taken(key)：已經勾走的。avoid：島和遺跡的位置
 export function* flotsam({ seed: n, avoid, taken }) {
   const random = randomFrom(n * 53 + 11), group = new THREE.Group(), pieces = [], shapes = stonesV6().filter((s) => s.small);
-  for (let i = 0; i < ROUTE.flotsamEach; i++) {
+  for (let i = 0; i < piecesIn(n); i++) {
     const key = `${n}:${i}`, { kind } = drifting(key), side = (n + i) % 2 ? 1 : -1;
     const at = new THREE.Vector3(side * (NEAR + random() * WIDE), 0.7 + random() * 2.6, (random() - 0.5) * ROUTE.flotsamEvery * 0.8);
     const start = random() * TAU, shape = shapes[Math.floor(random() * shapes.length)], size = 0.42 + random() * 0.18;
@@ -52,9 +53,10 @@ export function* flotsam({ seed: n, avoid, taken }) {
     group.add(node);
     pieces.push({ key, kind, node, at, start, special });
   }
-  const update = (t) => {
+  // stir：亂流有多強，0 到 1。碎片會繞著自己原本的位置打轉
+  const update = (t, stir = 0) => {
     for (const { node, at, start, gone, special } of pieces) if (!gone) { // 被勾住的由 hook.js 移動
-      node.position.y = at.y + Math.sin(t * 0.5 + start) * 0.18;
+      node.position.set(at.x + Math.sin(t * 0.9 + start) * 1.6 * stir, at.y + Math.sin(t * 0.5 + start) * 0.18 + Math.sin(t * 1.3 + start * 2) * 0.7 * stir, at.z + Math.cos(t * 0.9 + start) * 1.6 * stir);
       if (special) special.update(t); // 自己會慢慢翻
       else node.rotation.set(t * 0.13 + start, t * 0.21 + start, 0);
     }
