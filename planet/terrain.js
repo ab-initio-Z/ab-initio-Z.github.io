@@ -2,6 +2,7 @@
 // 高低用「半徑的幾倍」表示，所以改變星球大小時，形狀不變。單位是公尺，球心在原點。
 import * as THREE from "three";
 import { randomFrom } from "../drift/models/kit.js";
+import { carveTrail } from "./trail.js";
 
 const N = 32;                 // 二十面體的每條邊切成幾段
 const RATIO = (1 + Math.sqrt(5)) / 2;
@@ -51,6 +52,12 @@ const near = points.map(() => new Set());
 for (const [a, b, c] of faces) { near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
 const neighbours = near.map((s) => [...s]);
 
+const coarse = new Set(patches.flatMap(({ ids }) => {      // 每隔一個頂點取一個，找步道時用
+  const list = [];
+  for (let i = 0; i <= N; i += 2) for (let j = 0; i + j <= N; j += 2) list.push(ids[slot(i, j)]);
+  return list;
+}));
+
 export const POINTS = points.length;
 export const FACES = faces.length;
 export const heights = new Float32Array(POINTS);
@@ -59,7 +66,8 @@ export const ground = new Uint8Array(FACES); // 每個面的地面，0 是自動
 export const setHeights = (list) => { for (let k = 0; k < POINTS; k++) heights[k] = clamp(list[k], LOW, HIGH); };
 
 // 某個方向的地面半徑，和畫出來的三角形完全一致。d 是長度 1 的方向
-export function radiusAt(d) {
+export const radiusAt = (d) => shape.radius * (1 + sample(heights, d));
+function sample(heights, d) { // 用哪一份高低，單位是半徑的幾倍
   let patch = patches[0], best = -2;
   for (const p of patches) {
     const dot = p.middle.dot(d);
@@ -76,7 +84,7 @@ export function radiusAt(d) {
   const ax = pa.x * ha, ay = pa.y * ha, az = pa.z * ha;
   const ux = pb.x * hb - ax, uy = pb.y * hb - ay, uz = pb.z * hb - az, vx = pc.x * hc - ax, vy = pc.y * hc - ay, vz = pc.z * hc - az;
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-  return shape.radius * (nx * ax + ny * ay + nz * az) / (nx * d.x + ny * d.y + nz * d.z);
+  return (nx * ax + ny * ay + nz * az) / (nx * d.x + ny * d.y + nz * d.z) - 1;
 }
 
 export const hasSea = () => shape.sea > NO_SEA;
@@ -157,6 +165,9 @@ function noiseFrom(random) {
   };
 }
 
+let trail = []; // 步道中線上的點
+export const onPath = (d) => trail.some((p) => p.distanceTo(d) < 0.07);
+
 // rough：地形起伏，0 到 1；craters：隕石坑數量
 export function generate(seed, rough, craters) {
   const random = randomFrom(seed), noise = noiseFrom(random);
@@ -171,13 +182,19 @@ export function generate(seed, rough, craters) {
       const step = 0.07, level = Math.floor(hill / step), part = hill / step - level;
       h = Math.min(land * 0.2, 0.035) + 0.3 * hill + 0.7 * (level + smooth(part, 0.5, 0.95)) * step; // 一階一階的平台
     }
-    heights[k] = clamp(h + (at(11, 5) - 0.5) * 0.02, LOW, HIGH);
+    h += (at(11, 5) - 0.5) * 0.02;
+    if (h > 0.4) h = 0.4 + 0.1 * Math.tanh((h - 0.4) / 0.1); // 快到上限時慢慢變緩，才不會削出好幾個一樣高的平頂
+    heights[k] = clamp(h, LOW, HIGH);
   }
   for (let n = 0; n < craters; n++) {
     const size = shape.radius * (0.1 + 0.24 * random() ** 2);
     crater(new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), size, size * 0.28);
   }
   ground.fill(0);
+  // 走不到最高的地方就開一條步道，路面用低地的顏色。海面調高過也從原本的岸邊開始，之後調低才接得上
+  const path = carveTrail({ points, faces, neighbours, coarse, heights, sample }, hasSea() ? Math.min(shape.sea, 0) : null);
+  trail = path?.line ?? [];
+  for (const f of path?.faces ?? []) ground[f] = GROUND.shore;
 }
 
 // ---------- 畫出來 ----------

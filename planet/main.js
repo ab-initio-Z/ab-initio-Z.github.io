@@ -295,7 +295,7 @@ function randomPlanet(seed) {
     const y = r() * 2 - 1, a = r() * TAU, w = Math.sqrt(1 - y * y);
     d.set(w * Math.sin(a), y, w * Math.cos(a));
     const h = land.radiusAt(d) / R - 1 - sea;
-    if (land.hasSea() && h * R < 0.3) continue;
+    if (land.hasSea() && h * R < 0.3 || land.onPath(d)) continue; // 不擋住步道
     next.set(d.x + 0.5 / R, d.y + 0.5 / R, d.z - 0.5 / R).normalize();
     if (Math.abs(land.radiusAt(next) - land.radiusAt(d)) > 0.45) continue; // 太陡
     if (r() < 0.35 && h < 0.03) continue; // 低地空曠一點
@@ -819,7 +819,7 @@ globalThis.checkScene = {
   },
   land() {
     refresh();
-    const wet = land.hasSea(), level = wet ? land.seaRadius() : land.shape.radius;
+    const wet = land.hasSea() && land.heights.some((h) => h < land.shape.sea), level = wet ? land.seaRadius() : land.shape.radius;
     const wetNear = (p) => { // 往四個方向各走 1.5 公尺，有沒有碰到海
       const d = p.clone().normalize();
       lay(d);

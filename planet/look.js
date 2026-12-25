@@ -21,7 +21,7 @@ export const STYLES = {
     plants: { shore: ["rock"], plain: ["pine", "pine", "crystal", "rock"], peak: ["crystal", "crag"] } },
   lava: { name: "熔岩", colors: { plain: "#4a3a3c", shore: "#7a3f2e", rock: "#2f2a30", peak: "#6b5a58" }, sea: -0.02,
     look: { seaColor: "#ff6a1f", seaGlow: true, airColor: "#ff7a4a" }, craters: 5,
-    plants: { shore: ["rock"], plain: ["crag", "rock", "rock"], peak: ["crag"] } },
+    plants: { shore: ["rock"], plain: ["crag", "rock", "rock", "crystal"], peak: ["crag", "crystal"] } },
   alien: { name: "異星", colors: { plain: "#8a5cc4", shore: "#e58fb4", rock: "#3f5f86", peak: "#7fe6d8" }, sea: 0,
     look: { seaColor: "#1fb5a4", seaGlow: false, airColor: "#c08bff" }, craters: 2,
     plants: { shore: ["mushroom", "crystal"], plain: ["alientree", "mushroom", "crystal", "alientree"], peak: ["crystal"] } },

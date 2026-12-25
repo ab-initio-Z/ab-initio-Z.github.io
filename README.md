@@ -57,6 +57,7 @@ node tools/version.mjs
 ## 星球設計（`planet/`）
 
 - `terrain.js`：球面地形、筆刷、隨機產生
+- `trail.js`：產生星球後，如果從岸邊走不到最高處，就自動開一條緩坡步道。找路的共用部分在 `block/trail.js`，改那裡時這一頁也要看過
 - `kinds.js`、`models.js`：可以擺的東西。要新增一種，在任一個檔案加一筆，大陸板塊設計也會一起有
 - `props.js`：把東西擺到星球上
 - `look.js`：海、大氣、雲、星環、衛星，以及現成的風格

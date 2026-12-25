@@ -9,12 +9,12 @@ const PACE = 3;                      // 找路時一步幾格。兩段路之間�
 const TURN = 9;                      // 急轉彎等於多走幾格，路才不會原地繞來繞去
 
 const { abs, ceil, floor, hypot, max, min } = Math;
-const smooth = (t) => { t = min(1, max(0, t)); return t * t * (3 - 2 * t); };
+export const smooth = (t) => { t = min(1, max(0, t)); return t * t * (3 - 2 * t); };
 
 // 找路的方式，一組一組試，走得通就不再往下。rise 是步道的坡度；care 是多在意坡度，越大繞得越遠、挖得越少；
 // ease 是坡度到 rise 的幾成就開始繞，越小路越長，又高又陡的山才爬得上去
 const slope = (degrees) => Math.tan(degrees * Math.PI / 180);
-const TRIES = [
+export const TRIES = [
   [{ rise: slope(30), care: 30, ease: 0.8 }, { rise: slope(30), care: 150, ease: 0.8 }, { rise: slope(33), care: 40, ease: 0.6 }, { rise: slope(33), care: 150, ease: 0.45 }],
   [{ rise: slope(36), care: 40, ease: 0.6 }, { rise: slope(36), care: 150, ease: 0.45 }, { rise: slope(36), care: 400, ease: 0.3 }],
 ];
@@ -209,7 +209,7 @@ const round = (points) => [points[0], ...points.slice(1).flatMap(([x, z], n) => 
   return [[a * 0.75 + x * 0.25, b * 0.75 + z * 0.25], [a * 0.25 + x * 0.75, b * 0.25 + z * 0.75]];
 }), points.at(-1)];
 
-function createHeap(cost) {
+export function createHeap(cost) {
   const list = [], key = [];
   return {
     push(k) {
