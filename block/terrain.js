@@ -2,12 +2,13 @@
 // 高低和位置都用「邊長的幾倍」表示，所以改變邊長時形狀不變。中心在原點，y = 0 是平地的高度。
 import * as THREE from "three";
 import { PALETTE, TAU, randomFrom } from "../drift/models/kit.js";
+import { carveTrail } from "./trail.js";
 
 export const CELLS = 80;          // 每邊幾格
 export const SIDE = CELLS + 1;    // 每邊幾個頂點
 export const LOW = -0.2;
 export const HIGH = 0.6;
-export const GROUND = { auto: 0, plain: 1, shore: 2, rock: 3, peak: 4 };
+export const GROUND = { auto: 0, plain: 1, shore: 2, rock: 3, peak: 4, path: 5 }; // path 是步道，用低地的顏色
 
 export const shape = { side: 60, thick: 0.16, water: true, sea: 0 }; // side 是公尺；thick 是底座厚度
 export const PLANT = "#" + new THREE.Color(PALETTE.leaf).getHexString(); // 植物原本的綠色
@@ -35,6 +36,7 @@ export function zoneOf(h) {
   if (h < (shape.water ? shape.sea + 0.014 : -0.025)) return "shore";
   return h - (shape.water ? shape.sea : 0) > 0.22 ? "peak" : "plain";
 }
+export const onPath = (x, z) => ground[Math.min(CELLS - 1, Math.floor((z + 0.5) * CELLS)) * CELLS + Math.min(CELLS - 1, Math.floor((x + 0.5) * CELLS))] === GROUND.path;
 export const surfaceAt = (x, z) => (shape.water ? Math.max(heightAt(x, z), shape.sea) : heightAt(x, z));
 
 // 視線碰到地面或水面的位置，沒碰到是 null。ray 用公尺，結果用邊長的幾倍
@@ -132,8 +134,8 @@ function shore(t, u, v, tall, fbm) {
   return 0.008 + Math.min(t * 0.12, 0.012) + steps(smooth(t, 0.04, 0.38) * 0.24 * tall * (0.35 + fbm(u * 6 + 8, v * 6)), 0.65);
 }
 
-// rough：起伏，0 到 1
-export function generate(kind, seed, rough) {
+// rough：起伏，0 到 1。trail：走不到最高處時要不要開步道，比較花時間，拖曳滑桿時先不開
+export function generate(kind, seed, rough, trail = true) {
   const random = randomFrom(seed), noise = noiseFrom(random), turn = random() * TAU, off = random() * 40;
   const n = (x, y) => noise(x + 20 + off, y + 20);
   const tools = { tall: 0.25 + 1.5 * rough, turn, fbm: (x, y) => 0.55 * n(x, y) + 0.3 * n(x * 2.1 + 9, y * 2.1) + 0.15 * n(x * 4.3, y * 4.3 + 9), ridge: (x, y) => 1 - Math.abs(2 * n(x, y) - 1) };
@@ -143,6 +145,9 @@ export function generate(kind, seed, rough) {
     heights[k] = clamp(LANDS[kind].at(at) + (n(u * 40, v * 40) - 0.5) * 0.005, LOW, HIGH);
   }
   ground.fill(0);
+  if (!trail) return;
+  const sea = Math.min(shape.sea, 0); // 水面調高時也從原本的岸邊開始，步道經過每一個高度，淹到哪裡都接得上
+  carveTrail(heights, SIDE, shape.water && heights.some((h) => h < sea) ? sea : null)?.forEach((on, k) => { if (on) ground[k] = GROUND.path; });
 }
 
 // ---------- 材質 ----------
@@ -192,7 +197,7 @@ export const bottom = () => Math.min(-shape.thick, heights.reduce((a, b) => Math
 
 export function rebuild() {
   const p = mesh.geometry.attributes.position.array, n = mesh.geometry.attributes.normal.array, c = mesh.geometry.attributes.color.array;
-  const S = shape.side, tone = Object.fromEntries(Object.entries(colors).map(([k, hex]) => [k, new THREE.Color(hex)])), kinds = [null, tone.plain, tone.shore, tone.rock, tone.peak];
+  const S = shape.side, tone = Object.fromEntries(Object.entries(colors).map(([k, hex]) => [k, new THREE.Color(hex)])), kinds = [null, tone.plain, tone.shore, tone.rock, tone.peak, tone.shore];
   let q = 0;
   for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
     const k = j * SIDE + i, a = [i, j, heights[k]], b = [i + 1, j, heights[k + 1]], e = [i, j + 1, heights[k + SIDE]], d = [i + 1, j + 1, heights[k + SIDE + 1]];

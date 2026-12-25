@@ -227,7 +227,7 @@ function fromFile(data) {
     && l && isColor(l.sea) && isColor(l.back) && between(l.seaAlpha, 0, 100) && isBool(l.seaGlow)
     && c && Object.keys(land.colors).every((k) => isColor(c[k]))
     && Array.isArray(data.heights) && data.heights.length === land.heights.length && data.heights.every(Number.isFinite)
-    && typeof data.ground === "string" && data.ground.length === land.ground.length && /^[0-4]*$/.test(data.ground)
+    && typeof data.ground === "string" && data.ground.length === land.ground.length && /^[0-5]*$/.test(data.ground)
     && Array.isArray(data.items) && data.items.length <= props.MAX
     && data.items.every((i) => i && Object.hasOwn(KINDS, i.kind) && between(i.x, -0.5, 0.5) && between(i.z, -0.5, 0.5) && Number.isFinite(i.turn)
       && between(i.size, 0.4, 2.5) && Number.isInteger(i.look) && between(i.look, 0, props.LOOKS - 1));
@@ -289,6 +289,7 @@ function plant() {
   for (let n = 0; n < wanted * 6 && list.length - own < wanted; n++) {
     const x = r() - 0.5, z = r() - 0.5, far = 0.5 / S;
     const h = land.heightAt(x, z), zone = land.zoneOf(h);
+    if (land.onPath(x, z)) continue; // 不要擋住步道
     if (land.shape.water && (h - land.shape.sea) * S < 0.25) continue;
     if (Math.abs(land.heightAt(x + far, z + far) - land.heightAt(x - far, z - far)) * S > 0.9) continue; // 太陡
     if (r() < 0.35 && zone === "shore") continue; // 低地空曠一點
@@ -657,7 +658,7 @@ choice($("lands"), Object.entries(land.LANDS).map(([k, v]) => [k, v.name]), (nam
 $("rough").addEventListener("input", () => {
   if (make.rough === Number($("rough").value)) return;
   make.rough = Number($("rough").value);
-  land.generate(make.land, make.seed, make.rough / 100);
+  land.generate(make.land, make.seed, make.rough / 100, false); // 放開後才開步道
   dirtyLand = true;
 });
 $("rough").onchange = () => {
@@ -862,9 +863,12 @@ globalThis.checkScene = {
     refresh();
     const { side: S, sea } = land.shape, water = land.shape.water && land.heights.some((h) => h < sea), level = water ? sea * S : 0, far = 1.5 / S;
     const around = (p) => [[far, 0], [-far, 0], [0, far], [0, -far]].map(([x, z]) => [p.x / S + x, p.z / S + z]);
+    // 沒有水時從邊緣出發，但只算低的那幾段。山脊碰到邊緣的地方本來就很高，不能算
+    const { SIDE, CELLS, heights } = land, rim = heights.reduce((low, h, k) => (k % SIDE % CELLS && k >= SIDE && k < SIDE * CELLS ? low : Math.min(low, h)), 9) * S;
+    const low = water ? level + 1.5 : rim + Math.max(1.5, (heights.reduce((a, b) => Math.max(a, b), -9) * S - rim) * 0.25);
     return {
-      mesh: land.mesh, out: false, base: level, floor: level - 0.2, sea: water ? level : -Infinity, size: S, from: water ? "岸邊" : "邊緣",
-      shore: (p) => p.y < level + (water ? 1.5 : Infinity) && around(p).some(([x, z]) => (water ? land.heightAt(x, z) < sea : !land.inside(x, z))), // 旁邊是水，或是地塊的邊緣
+      mesh: land.mesh, out: false, base: level, floor: level - 0.2, sea: water ? level : -Infinity, size: S, from: water ? "岸邊" : "低處的邊緣",
+      shore: (p) => p.y < low && around(p).some(([x, z]) => (water ? land.heightAt(x, z) < sea : !land.inside(x, z))), // 旁邊是水，或是地塊的邊緣
       items: props.items.map((i) => ({ kind: i.kind, at: props.place(i).position.clone(), radius: KINDS[i.kind].radius * i.size })),
     };
   },
