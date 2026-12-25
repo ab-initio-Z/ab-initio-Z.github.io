@@ -30,6 +30,7 @@ import { createHologram } from "../drift2/hologram.js";
 import { createHook } from "../drift2/hook.js";
 import { createKun } from "../drift2/kun.js";
 import { createMist } from "../drift2/mist.js";
+import { loadStyle } from "../drift2/light.js";
 import { createSound } from "../drift2/sound.js";
 import { createSky, setSkyScale, setTime } from "../drift2/sky.js";
 import { createWeather, deckFloor } from "../drift2/weather.js";
@@ -108,6 +109,7 @@ const traveler = createTraveler();
 dry(traveler.group);
 traveler.group.rotation.y = Math.PI; // 和道具一樣面向 +z
 scene.add(fill, sun, floor, stars, traveler.group);
+loadStyle(); // 材質和遊戲相同；光是這一頁自己的
 
 /* ---------- 需要場景的東西 ---------- */
 

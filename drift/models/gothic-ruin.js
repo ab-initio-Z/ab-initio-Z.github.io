@@ -39,7 +39,7 @@ async function load() {
     geometry.setAttribute("normal", attribute((a, i) => rest[k][a][i] / 127));
     geometry.setAttribute("color", attribute((a, i) => ((rest[k][a + 3][i] & 255) / 255) ** 2 * MOST * light));
     const grain = new Uint8Array(vertices * 4);
-    for (let i = 3; i < grain.length; i += 4) grain[i] = KIND.painted;
+    for (let i = 3; i < grain.length; i += 4) grain[i] = KIND.ruin;
     geometry.setAttribute("aGrain", new THREE.BufferAttribute(grain, 4));
     geometry.setIndex(new THREE.BufferAttribute(indices[k], 1));
     // 每一塊以自己的中心為原點，才能由近到遠畫，被擋住的地方不用算

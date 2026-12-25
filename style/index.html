@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>風格編輯器</title>
+  <script src="../fresh.js?v=297c204a" async></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=297c204a">
+  <link rel="stylesheet" href="style.css?v=297c204a">
+  <script type="importmap" data-with="check drift drift2 shard culture planet">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.0/build/index.module.js",
+        "../check/check.js": "../check/check.js?v=297c204a",
+        "../check/picture.js": "../check/picture.js?v=297c204a",
+        "../check/rules.js": "../check/rules.js?v=297c204a",
+        "../check/scene.js": "../check/scene.js?v=297c204a",
+        "../culture/cultures.js": "../culture/cultures.js?v=297c204a",
+        "../culture/kit.js": "../culture/kit.js?v=297c204a",
+        "../culture/main.js": "../culture/main.js?v=297c204a",
+        "../culture/material.js": "../culture/material.js?v=297c204a",
+        "../culture/mix.js": "../culture/mix.js?v=297c204a",
+        "../culture/models/agartha.js": "../culture/models/agartha.js?v=297c204a",
+        "../culture/models/alchemy.js": "../culture/models/alchemy.js?v=297c204a",
+        "../culture/models/alpine.js": "../culture/models/alpine.js?v=297c204a",
+        "../culture/models/arcane.js": "../culture/models/arcane.js?v=297c204a",
+        "../culture/models/astral.js": "../culture/models/astral.js?v=297c204a",
+        "../culture/models/atlantis.js": "../culture/models/atlantis.js?v=297c204a",
+        "../culture/models/aztec.js": "../culture/models/aztec.js?v=297c204a",
+        "../culture/models/babylon.js": "../culture/models/babylon.js?v=297c204a",
+        "../culture/models/bavaria.js": "../culture/models/bavaria.js?v=297c204a",
+        "../culture/models/bohemia.js": "../culture/models/bohemia.js?v=297c204a",
+        "../culture/models/brickgothic.js": "../culture/models/brickgothic.js?v=297c204a",
+        "../culture/models/celtic.js": "../culture/models/celtic.js?v=297c204a",
+        "../culture/models/clockpunk.js": "../culture/models/clockpunk.js?v=297c204a",
+        "../culture/models/cozy.js": "../culture/models/cozy.js?v=297c204a",
+        "../culture/models/darkfantasy.js": "../culture/models/darkfantasy.js?v=297c204a",
+        "../culture/models/egypt.js": "../culture/models/egypt.js?v=297c204a",
+        "../culture/models/empire.js": "../culture/models/empire.js?v=297c204a",
+        "../culture/models/fachwerk.js": "../culture/models/fachwerk.js?v=297c204a",
+        "../culture/models/gothic.js": "../culture/models/gothic.js?v=297c204a",
+        "../culture/models/gothicfantasy.js": "../culture/models/gothicfantasy.js?v=297c204a",
+        "../culture/models/greece.js": "../culture/models/greece.js?v=297c204a",
+        "../culture/models/hansa.js": "../culture/models/hansa.js?v=297c204a",
+        "../culture/models/highfantasy.js": "../culture/models/highfantasy.js?v=297c204a",
+        "../culture/models/hyperborea.js": "../culture/models/hyperborea.js?v=297c204a",
+        "../culture/models/inca.js": "../culture/models/inca.js?v=297c204a",
+        "../culture/models/india.js": "../culture/models/india.js?v=297c204a",
+        "../culture/models/industrial.js": "../culture/models/industrial.js?v=297c204a",
+        "../culture/models/khmer.js": "../culture/models/khmer.js?v=297c204a",
+        "../culture/models/lemuria.js": "../culture/models/lemuria.js?v=297c204a",
+        "../culture/models/lowfantasy.js": "../culture/models/lowfantasy.js?v=297c204a",
+        "../culture/models/maya.js": "../culture/models/maya.js?v=297c204a",
+        "../culture/models/medpunk.js": "../culture/models/medpunk.js?v=297c204a",
+        "../culture/models/mu.js": "../culture/models/mu.js?v=297c204a",
+        "../culture/models/persia.js": "../culture/models/persia.js?v=297c204a",
+        "../culture/models/romanesque.js": "../culture/models/romanesque.js?v=297c204a",
+        "../culture/models/rome.js": "../culture/models/rome.js?v=297c204a",
+        "../culture/models/shang.js": "../culture/models/shang.js?v=297c204a",
+        "../culture/models/sumer.js": "../culture/models/sumer.js?v=297c204a",
+        "../culture/models/teutonic.js": "../culture/models/teutonic.js?v=297c204a",
+        "../culture/models/viking.js": "../culture/models/viking.js?v=297c204a",
+        "../culture/parts.js": "../culture/parts.js?v=297c204a",
+        "../culture/scene.js": "../culture/scene.js?v=297c204a",
+        "../culture/studio.js": "../culture/studio.js?v=297c204a",
+        "../drift/blackhole.js": "../drift/blackhole.js?v=297c204a",
+        "../drift/footing.js": "../drift/footing.js?v=297c204a",
+        "../drift/galaxy-paint.js": "../drift/galaxy-paint.js?v=297c204a",
+        "../drift/galaxy.js": "../drift/galaxy.js?v=297c204a",
+        "../drift/lift.js": "../drift/lift.js?v=297c204a",
+        "../drift/main.js": "../drift/main.js?v=297c204a",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=297c204a",
+        "../drift/models/asteroid-v6-data.js": "../drift/models/asteroid-v6-data.js?v=297c204a",
+        "../drift/models/asteroid-v6.js": "../drift/models/asteroid-v6.js?v=297c204a",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=297c204a",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=297c204a",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=297c204a",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=297c204a",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=297c204a",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=297c204a",
+        "../drift/models/island.js": "../drift/models/island.js?v=297c204a",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=297c204a",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=297c204a",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=297c204a",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=297c204a",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=297c204a",
+        "../drift/models/style.js": "../drift/models/style.js?v=297c204a",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=297c204a",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=297c204a",
+        "../drift/observer.js": "../drift/observer.js?v=297c204a",
+        "../drift/post.js": "../drift/post.js?v=297c204a",
+        "../drift/raytrace.js": "../drift/raytrace.js?v=297c204a",
+        "../drift/shadow.js": "../drift/shadow.js?v=297c204a",
+        "../drift/sky.js": "../drift/sky.js?v=297c204a",
+        "../drift/things.js": "../drift/things.js?v=297c204a",
+        "../drift/walker.js": "../drift/walker.js?v=297c204a",
+        "../drift/zones.js": "../drift/zones.js?v=297c204a",
+        "../drift2/animals.js": "../drift2/animals.js?v=297c204a",
+        "../drift2/dry.js": "../drift2/dry.js?v=297c204a",
+        "../drift2/far.js": "../drift2/far.js?v=297c204a",
+        "../drift2/finale.js": "../drift2/finale.js?v=297c204a",
+        "../drift2/fishing.js": "../drift2/fishing.js?v=297c204a",
+        "../drift2/flotsam.js": "../drift2/flotsam.js?v=297c204a",
+        "../drift2/game/animals.js": "../drift2/game/animals.js?v=297c204a",
+        "../drift2/game/dice.js": "../drift2/game/dice.js?v=297c204a",
+        "../drift2/game/fish.js": "../drift2/game/fish.js?v=297c204a",
+        "../drift2/game/house.js": "../drift2/game/house.js?v=297c204a",
+        "../drift2/game/items.js": "../drift2/game/items.js?v=297c204a",
+        "../drift2/game/knobs.js": "../drift2/game/knobs.js?v=297c204a",
+        "../drift2/game/kun.js": "../drift2/game/kun.js?v=297c204a",
+        "../drift2/game/plan.js": "../drift2/game/plan.js?v=297c204a",
+        "../drift2/game/rain.js": "../drift2/game/rain.js?v=297c204a",
+        "../drift2/game/rules.js": "../drift2/game/rules.js?v=297c204a",
+        "../drift2/game/simulate.js": "../drift2/game/simulate.js?v=297c204a",
+        "../drift2/game/skills.js": "../drift2/game/skills.js?v=297c204a",
+        "../drift2/game/starts.js": "../drift2/game/starts.js?v=297c204a",
+        "../drift2/game/story.js": "../drift2/game/story.js?v=297c204a",
+        "../drift2/garden.js": "../drift2/garden.js?v=297c204a",
+        "../drift2/ground.js": "../drift2/ground.js?v=297c204a",
+        "../drift2/guide.js": "../drift2/guide.js?v=297c204a",
+        "../drift2/hologram.js": "../drift2/hologram.js?v=297c204a",
+        "../drift2/home.js": "../drift2/home.js?v=297c204a",
+        "../drift2/hook.js": "../drift2/hook.js?v=297c204a",
+        "../drift2/house.js": "../drift2/house.js?v=297c204a",
+        "../drift2/hud.js": "../drift2/hud.js?v=297c204a",
+        "../drift2/islands.js": "../drift2/islands.js?v=297c204a",
+        "../drift2/kun.js": "../drift2/kun.js?v=297c204a",
+        "../drift2/leaves.js": "../drift2/leaves.js?v=297c204a",
+        "../drift2/life.js": "../drift2/life.js?v=297c204a",
+        "../drift2/light.js": "../drift2/light.js?v=297c204a",
+        "../drift2/main.js": "../drift2/main.js?v=297c204a",
+        "../drift2/mist.js": "../drift2/mist.js?v=297c204a",
+        "../drift2/pets.js": "../drift2/pets.js?v=297c204a",
+        "../drift2/player.js": "../drift2/player.js?v=297c204a",
+        "../drift2/post.js": "../drift2/post.js?v=297c204a",
+        "../drift2/props/alchemy.js": "../drift2/props/alchemy.js?v=297c204a",
+        "../drift2/props/amber.js": "../drift2/props/amber.js?v=297c204a",
+        "../drift2/props/bigtree.js": "../drift2/props/bigtree.js?v=297c204a",
+        "../drift2/props/bottle.js": "../drift2/props/bottle.js?v=297c204a",
+        "../drift2/props/cherry.js": "../drift2/props/cherry.js?v=297c204a",
+        "../drift2/props/chest.js": "../drift2/props/chest.js?v=297c204a",
+        "../drift2/props/chime.js": "../drift2/props/chime.js?v=297c204a",
+        "../drift2/props/common.js": "../drift2/props/common.js?v=297c204a",
+        "../drift2/props/crop.js": "../drift2/props/crop.js?v=297c204a",
+        "../drift2/props/fence.js": "../drift2/props/fence.js?v=297c204a",
+        "../drift2/props/fishing.js": "../drift2/props/fishing.js?v=297c204a",
+        "../drift2/props/hookgun.js": "../drift2/props/hookgun.js?v=297c204a",
+        "../drift2/props/house.js": "../drift2/props/house.js?v=297c204a",
+        "../drift2/props/ice.js": "../drift2/props/ice.js?v=297c204a",
+        "../drift2/props/lamppost.js": "../drift2/props/lamppost.js?v=297c204a",
+        "../drift2/props/lantern.js": "../drift2/props/lantern.js?v=297c204a",
+        "../drift2/props/radio.js": "../drift2/props/radio.js?v=297c204a",
+        "../drift2/props/rug.js": "../drift2/props/rug.js?v=297c204a",
+        "../drift2/props/sapling.js": "../drift2/props/sapling.js?v=297c204a",
+        "../drift2/props/toolbox.js": "../drift2/props/toolbox.js?v=297c204a",
+        "../drift2/route.js": "../drift2/route.js?v=297c204a",
+        "../drift2/ruins.js": "../drift2/ruins.js?v=297c204a",
+        "../drift2/settlement.js": "../drift2/settlement.js?v=297c204a",
+        "../drift2/sky.js": "../drift2/sky.js?v=297c204a",
+        "../drift2/sound.js": "../drift2/sound.js?v=297c204a",
+        "../drift2/weather.js": "../drift2/weather.js?v=297c204a",
+        "../planet/color.js": "../planet/color.js?v=297c204a",
+        "../planet/kinds.js": "../planet/kinds.js?v=297c204a",
+        "../planet/look.js": "../planet/look.js?v=297c204a",
+        "../planet/main.js": "../planet/main.js?v=297c204a",
+        "../planet/models.js": "../planet/models.js?v=297c204a",
+        "../planet/picker.js": "../planet/picker.js?v=297c204a",
+        "../planet/props.js": "../planet/props.js?v=297c204a",
+        "../planet/terrain.js": "../planet/terrain.js?v=297c204a",
+        "../shard/kinds.js": "../shard/kinds.js?v=297c204a",
+        "../shard/main.js": "../shard/main.js?v=297c204a",
+        "../shard/placing.js": "../shard/placing.js?v=297c204a",
+        "../shard/props.js": "../shard/props.js?v=297c204a",
+        "../shard/styles.js": "../shard/styles.js?v=297c204a",
+        "../shard/terrain.js": "../shard/terrain.js?v=297c204a",
+        "./main.js": "./main.js?v=297c204a",
+        "./photo.js": "./photo.js?v=297c204a",
+        "./presets.js": "./presets.js?v=297c204a",
+        "./scenes.js": "./scenes.js?v=297c204a"
+      }
+    }
+  </script>
+  <script type="module" src="../check/check.js?v=297c204a"></script>
+</head>
+<body>
+  <main id="stage">
+    <div id="scenes" role="group" aria-label="看哪裡"></div>
+    <div id="views">
+      <figure id="ref" hidden>
+        <canvas id="photo" tabindex="0" aria-label="參考圖。點一下吸顏色；用鍵盤時，方向鍵移動準星，Enter 吸顏色。"></canvas>
+        <figcaption><button id="other" type="button">換一張</button><button id="drop" type="button">收起</button></figcaption>
+      </figure>
+      <div id="scene">
+        <canvas id="view" tabindex="0" aria-label="3D 畫面。方向鍵轉動，加減鍵縮放。點東西就能選它的材質。"></canvas>
+        <div id="split" role="slider" tabindex="0" aria-label="前後對照的分界" aria-valuemin="0" aria-valuemax="100" hidden></div>
+        <span id="was" class="mark" hidden></span><span id="is" class="mark" hidden>調過的</span>
+        <i id="spot" hidden></i>
+      </div>
+    </div>
+    <div id="foot">
+      <p id="hint" role="status">載入中…</p>
+      <button id="more" type="button" hidden></button>
+      <button id="compare" type="button" role="switch" aria-checked="false" class="switch"><span>前後對照</span></button>
+      <select id="against" aria-label="和哪一個比" hidden></select>
+    </div>
+  </main>
+
+  <aside id="panel" aria-label="調整">
+    <div id="top">
+      <header>
+        <h1>風格編輯器</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div class="row">
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+        <button type="button" data-check="scene" hidden>場景檢測</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="調整的分類">
+        <button id="tab-style" type="button" role="tab" aria-controls="page-style" aria-selected="true">風格</button>
+        <button id="tab-look" type="button" role="tab" aria-controls="page-look" aria-selected="false" tabindex="-1">材質</button>
+        <button id="tab-light" type="button" role="tab" aria-controls="page-light" aria-selected="false" tabindex="-1">光</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">帶走</button>
+      </div>
+    </div>
+
+    <div id="page-style" class="page" role="tabpanel" aria-labelledby="tab-style">
+      <section aria-labelledby="presetTitle">
+        <h2 id="presetTitle">從哪一種風格開始</h2>
+        <div id="presets"></div>
+        <p class="note">選了會換掉目前調的，可以按「復原」拿回來。選好後，到「材質」和「光」微調。</p>
+      </section>
+      <section aria-labelledby="memoTitle">
+        <h2 id="memoTitle">先記下來，等一下再比</h2>
+        <button id="memo" type="button">記下現在的樣子</button>
+        <button id="recall" type="button" hidden>換回記下的樣子</button>
+      </section>
+    </div>
+
+    <div id="page-look" class="page" role="tabpanel" aria-labelledby="tab-look" hidden>
+      <section aria-labelledby="whichTitle">
+        <h2 id="whichTitle"><label for="which">調哪一種材質</label></h2>
+        <select id="which"></select>
+        <p class="note">也可以直接點畫面上的東西。</p>
+      </section>
+      <section aria-labelledby="refTitle">
+        <h2 id="refTitle">照參考圖調</h2>
+        <button id="pickFile" type="button">放一張參考圖</button>
+        <input id="photoFile" type="file" accept="image/*" hidden>
+        <p id="refNote" class="note">也可以拖進來或直接貼上。圖片只留在這個瀏覽器，不會上傳。</p>
+        <div id="aim" hidden>
+          <p class="pair"><i id="goal"></i><span id="goalText"></span></p>
+          <button id="match" type="button" class="main">調成這個顏色</button>
+        </div>
+        <p id="matched" role="status" hidden></p>
+      </section>
+      <div id="knobs"></div>
+      <button id="resetLook" type="button">還原這種材質</button>
+    </div>
+
+    <div id="page-light" class="page" role="tabpanel" aria-labelledby="tab-light" hidden>
+      <div id="lights"></div>
+      <button id="resetLight" type="button">還原所有的光</button>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-labelledby="playTitle">
+        <h2 id="playTitle">在遊戲裡看</h2>
+        <label for="from">從哪裡開始</label>
+        <select id="from"></select>
+        <a id="play" class="button" href="../drift2/" target="_blank" rel="noopener">開新分頁試玩</a>
+      </section>
+      <section aria-labelledby="shareTitle">
+        <h2 id="shareTitle">給對方看</h2>
+        <button id="link" type="button">複製連結</button>
+        <p class="note">對方打開就是這個樣子，可以接著調。參考圖不會跟著連結走。</p>
+      </section>
+      <section aria-labelledby="fileTitle">
+        <h2 id="fileTitle">檔案</h2>
+        <label for="name">這個風格的名字</label>
+        <input id="name" type="text" maxlength="40" autocomplete="off">
+        <div class="row">
+          <button id="save" type="button">存成檔案</button>
+          <button id="open" type="button">讀取檔案</button>
+        </div>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <p class="note">要讓遊戲永遠變成這樣，用存下來的檔案蓋掉 <code>drift2/style.json</code>。</p>
+      </section>
+      <section aria-labelledby="doneTitle">
+        <h2 id="doneTitle">和遊戲現在不同的地方</h2>
+        <p id="none" class="note">還沒有改動。</p>
+        <ul id="changes"></ul>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=297c204a"></script>
+</body>
+</html>

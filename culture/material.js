@@ -1,10 +1,13 @@
 // 素材共用的材質：磚縫、石塊、木紋、瓦片等紋路全部用算的，不需要貼圖。也負責把色盤塗到模型上。
 import * as THREE from "three";
+import { STEPPED, TOWN_GLSL, lightOf, onStyle, townUniforms } from "../drift/models/style.js";
 import { DEFAULTS, ROLES, ROLE_SURF, SURFS } from "./kit.js";
 
 export const glowPower = { value: 1.6 };
+onStyle(() => (glowPower.value = 1.6 * lightOf("glow") / 100));
 
 const PATTERN = /* glsl */ `
+  ${TOWN_GLSL}
   varying vec4 vMap;
   flat varying int vSurf;
   uniform float uGlow;
@@ -86,6 +89,7 @@ const PATTERN = /* glsl */ `
       metal = 0.85; rough = 0.3 + 0.22 * wear;
     } else if (s == 11) { // 長銅綠的青銅
       float green = smoothstep(0.42, 0.66, grainy(p * 1.7 + 8.0) * 0.6 + grainy(p * 6.0) * 0.4);
+      green = min(green * uTone[s * 3 + 1].w, 1.0);
       color = mix(color, vec3(0.16, 0.36, 0.29), green * 0.75);
       metal = 0.8 * (1.0 - green); rough = mix(0.36, 0.85, green);
     } else if (s == 12) { // 布
@@ -110,6 +114,7 @@ const PATTERN = /* glsl */ `
 export const MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true });
 MATERIAL.onBeforeCompile = (shader) => {
   shader.uniforms.uGlow = glowPower;
+  Object.assign(shader.uniforms, townUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nattribute vec4 aMap;\nattribute float aSurf;\nattribute float aOrder;\nvarying vec4 vMap;\nflat varying int vSurf;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMap = aMap;\nvSurf = int(aSurf + 0.5);")
@@ -117,7 +122,8 @@ MATERIAL.onBeforeCompile = (shader) => {
     .replace("#include <project_vertex>", "#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.000024 * (aOrder + 0.5 * float(gl_InstanceID % 2))), 1.0);");
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\n" + PATTERN)
-    .replace("#include <color_fragment>", "#include <color_fragment>\nfloat lookRough, lookMetal, lookLight;\nlook(vSurf, vMap, diffuseColor.rgb, lookRough, lookMetal, lookLight);")
+    .replace("#include <color_fragment>", "#include <color_fragment>\nfloat lookRough, lookMetal, lookLight;\nvec3 cleanColor = diffuseColor.rgb;\nlook(vSurf, vMap * uTone[vSurf * 3 + 2].z, diffuseColor.rgb, lookRough, lookMetal, lookLight);\ndiffuseColor.rgb = toned(vSurf, mix(cleanColor, diffuseColor.rgb, uTone[vSurf * 3 + 2].x));\npolished(vSurf, lookRough, lookMetal);")
+    .replace("#include <aomap_fragment>", STEPPED)
     .replace("#include <roughnessmap_fragment>", "float roughnessFactor = lookRough;")
     .replace("#include <metalnessmap_fragment>", "float metalnessFactor = lookMetal;")
     .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * lookLight;");

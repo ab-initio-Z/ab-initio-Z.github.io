@@ -12,6 +12,7 @@ import { settlementReady } from "./settlement.js";
 import { ring, ruin, ruinReady } from "./ruins.js";
 import { STONES_EVERY, jelly, manta, stones } from "./life.js";
 import { createHologram } from "./hologram.js";
+import { createLight, loadStyle } from "./light.js";
 import { createPost } from "./post.js";
 import { flotsam } from "./flotsam.js";
 import { createGarden, middleOf } from "./garden.js";
@@ -48,7 +49,6 @@ const ease = (k, dt) => 1 - Math.exp(-dt * k);
 
 const renderer = new THREE.WebGLRenderer({ canvas }); // 反鋸齒在 post.js 裡做
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -65,7 +65,7 @@ const query = new URLSearchParams(location.search), trial = query.get("tune") ??
 if (trial !== null) apply(unpack(trial));
 const SAVE = trial === null ? "drift2-save" : "drift2-trial-save"; // 進度記在瀏覽器裡
 const begin = startAt(query.get("from"));
-if (begin) history.replaceState(null, "", `?tune=${encodeURIComponent(trial)}`); // 重新整理時接著玩，不要再跳回開始點
+if (begin) history.replaceState(null, "", `?tune=${encodeURIComponent(trial)}${query.has("style") ? `&style=${encodeURIComponent(query.get("style"))}` : ""}`); // 重新整理時接著玩，不要再跳回開始點
 const saved = begin ?? (() => { try { return localStorage.getItem(SAVE); } catch { return null; } })(); // 有些瀏覽器不讓網頁記東西
 const game = createGame(saved);
 const home = createHome(), garden = createGarden(home, game), pets = createPets(game, home, calm);
@@ -81,36 +81,28 @@ if (game.state.done.finale) finale.set(mist.away = true);
 scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun.group, angler.group, weather.group, kun.group);
 const onDeck = deckFloor(home, (x, z) => garden.covers(x, z));
 
-// 光：赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
-const sunLight = new THREE.DirectionalLight(0xc6d4ff, 2.5);
-const starLight = new THREE.HemisphereLight(0x6f8fd0, 0x2a3560, 0.75);
-const fill = new THREE.DirectionalLight(0xffdcc0, 0.42);
-fill.position.set(-0.5, 0.35, 0.8);
-sunLight.castShadow = true;
+const light = createLight(renderer, scene), sunLight = light.sun;
+loadStyle();
 sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
 sunLight.shadow.radius = 0.2; // 見 drift/shadow.js
-sunLight.shadow.normalBias = 0.05;
 Object.assign(sunLight.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });
-scene.add(sunLight, sunLight.target, starLight, fill);
+scene.add(sunLight, sunLight.target, light.stars, light.fill);
 {
   const maker = new THREE.PMREMGenerator(renderer);
   scene.environment = maker.fromScene(new THREE.Scene().add(sky.group.children[0].clone()), 0, 0.1, 10).texture;
   maker.dispose();
 }
 if (!weak) { // 樹的光會投出影子
-  const light = home.lights[0];
-  light.castShadow = true;
-  light.shadow.mapSize.set(512, 512);
-  light.shadow.camera.near = 0.6;
-  light.shadow.camera.far = 16;
-  light.shadow.normalBias = 0.05;
-  light.shadow.radius = 2.5;
+  const { shadow } = Object.assign(home.lights[0], { castShadow: true });
+  shadow.mapSize.set(512, 512);
+  shadow.camera.near = 0.6;
+  shadow.camera.far = 16;
+  shadow.normalBias = 0.05;
+  shadow.radius = 2.5;
 }
-const usual = [sunLight, starLight, fill].map((light) => light.intensity), least = [0.12, 0.10, 0.06]; // 極暗區域裡剩下幾成
 function setDark(k) {
   DARK.value = k;
-  [sunLight, starLight, fill].forEach((light, i) => (light.intensity = usual[i] * (1 + (least[i] - 1) * k)));
-  scene.environmentIntensity = 1 - 0.85 * k;
+  light.dim(k);
   scene.fog.color.copy(SPACE).multiplyScalar(1 - 0.8 * k);
 }
 

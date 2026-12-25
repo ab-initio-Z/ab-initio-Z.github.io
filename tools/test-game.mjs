@@ -11,6 +11,9 @@ import { held, mirror, nearRoofs, wallAt } from "../drift2/game/house.js";
 import { RECORDS } from "../drift2/game/story.js";
 import { SKILLS, mostPoints } from "../drift2/game/skills.js";
 import { STARTS, startAt } from "../drift2/game/starts.js";
+import * as STYLE from "../drift/models/style.js";
+import { PRESETS } from "../style/presets.js";
+import { readFileSync } from "node:fs";
 
 const startOf = (id) => createGame(startAt(id));
 const types = (events) => events.map((e) => e.type);
@@ -818,4 +821,30 @@ test("藍圖：六格全部學完，用得到的點數比找得到的少，漏�
   assert.ok(mostPoints >= all + 5);
   const learnt = simulate(3600).state.skills;
   assert.equal(learnt.length, Object.keys(SKILLS).length, "模擬的玩家一小時內學得完");
+});
+
+/* ---------- 風格（drift/models/style.js、drift2/style.json、style/presets.js） ---------- */
+
+test("風格：沒調過的時候，數值就是遊戲原本的樣子", () => {
+  STYLE.applyStyle();
+  const kit = STYLE.kitUniforms.uTone.value, of = (slot) => [...kit.slice(slot * 12, slot * 12 + 12)];
+  for (let slot = 0; slot < kit.length / 12; slot++) assert.deepEqual(of(slot).slice(0, 4), [0, 1, 1, 0], `第 ${slot} 種材質的顏色被動過`);
+  for (const [slot, detail] of [[0, 0.32], [1, 0.45], [5, 0.14], [6, 0.14], [7, 0.14], [10, 0.32], [13, 0]]) assert.deepEqual(of(slot).slice(8), [Math.fround(detail), Math.fround(detail), 1, 0]);
+  assert.deepEqual(Object.values(STYLE.finish).map((u) => u.value), [0.11, 0.42, 0.45, 0.004]);
+});
+test("風格：放進網址再拿出來一樣，壞的數值不會混進去", () => {
+  for (const { name, values } of PRESETS) {
+    const same = STYLE.clean(values);
+    assert.deepEqual(STYLE.unpack(STYLE.pack(values)), same, name);
+    for (const id of Object.keys(values)) assert.ok(STYLE.KNOBS.has(id), `${name} 的 ${id} 不存在`);
+    assert.ok(encodeURIComponent(STYLE.pack(values)).length < 6000, `${name} 的網址太長`);
+  }
+  assert.deepEqual(STYLE.clean({ "wood.light": 1e9, "wood.hue": "abc", "wood.sat": null, "light.sunColor": "red", "nobody.hue": 3, "rope.hue": "-20" }), { "wood.light": 500, "rope.hue": -20 });
+  assert.deepEqual(STYLE.unpack(null), {});
+  assert.deepEqual(STYLE.unpack("wood,::,a:b:c"), {});
+});
+test("風格：每種材質的編號不重複，遊戲讀的檔案是好的", () => {
+  assert.equal(new Set(STYLE.LOOKS.map((l) => `${l.set}${l.slot}`)).size, STYLE.LOOKS.length);
+  const { values } = JSON.parse(readFileSync(new URL("../drift2/style.json", import.meta.url), "utf8"));
+  assert.deepEqual(STYLE.clean(values), values);
 });

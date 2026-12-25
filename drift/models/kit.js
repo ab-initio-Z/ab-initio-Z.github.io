@@ -1,7 +1,8 @@
 // 所有模型共用的色票與工具。改這個檔會影響每個模型，改之前先說一聲。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { KIND, SURFACE_GLSL, surfaceUniforms } from "./surface.js";
+import { STEPPED, lightOf, onStyle } from "./style.js";
+import { KIND, SURFACE_GLSL, bump, surfaceUniforms } from "./surface.js";
 
 export const TAU = Math.PI * 2;
 
@@ -49,18 +50,13 @@ function withSea(material) {
         vec3 cleanColor = diffuseColor.rgb;
         surfaceLook(kind, vGrain.xyz, grainWidth, diffuseColor.rgb, kindRough, kindMetal);
         diffuseColor.rgb = mix(cleanColor, diffuseColor.rgb, surfaceDetail(kind)); // 乾淨的塊面，只留一點紋路
+        diffuseColor.rgb = toned(kind, diffuseColor.rgb); // 風格編輯器調的顏色和反光，見 style.js
+        polished(kind, kindRough, kindMetal);
         surfaceWet(vSea.y, diffuseColor.rgb, kindRough);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = kindRough;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = kindMetal;")
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { // bump mapping：比較旁邊像素的高度，把法線推斜
-          float h = surfaceHeight(kind, vGrain.xyz, grainWidth);
-          float hx = dFdx(h), hy = dFdy(h);
-          vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
-          vec3 r1 = cross(py, normal), r2 = cross(normal, px);
-          float det = dot(px, r1) * faceDirection;
-          normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
-        }`)
+      .replace("#include <normal_fragment_maps>", bump("kind", "vGrain.xyz", "grainWidth"))
+      .replace("#include <aomap_fragment>", STEPPED)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>
         float deep = smoothstep(-6.0, -120.0, vSea.y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.002, 0.016, 0.044) * uSeaDim, deep);
@@ -74,7 +70,7 @@ function withSea(material) {
 
 export const SOLID = withSea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
 export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
-GLOW.color.setScalar(2.2); // 夠亮才會有光暈
+onStyle(() => GLOW.color.setScalar(2.2 * lightOf("glow") / 100)); // 夠亮才會有光暈
 GLOW.userData.shared = true;
 
 // 從顏色和形狀看出是什麼材質，所以各個模型不用改

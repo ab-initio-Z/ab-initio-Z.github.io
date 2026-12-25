@@ -3,6 +3,7 @@
 import { HOLE, HOLE_GLSL } from "../drift/blackhole.js";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { finish } from "../drift/models/style.js";
 import { DARK, SUN } from "./sky.js";
 
 const VERTEX = "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -24,6 +25,7 @@ const DEPTH = /* glsl */ `
 const CONTACT = /* glsl */ `
   ${DEPTH}
   uniform vec2 uStep;
+  uniform float uContactPower; // 這幾個強度可以用風格編輯器調，平常的值在 drift/models/style.js
   varying vec2 vUv;
   const float FAR = 180.0;
   void main() {
@@ -47,7 +49,7 @@ const CONTACT = /* glsl */ `
       float rise = dot(v, n) / radius - 0.025 - away * 0.0004;
       sum += max(rise, 0.0) / (vv + 0.02) * max(1.0 - vv, 0.0) * k;
     }
-    float open = max(1.0 - sum * 0.42, 0.0);
+    float open = max(1.0 - sum * uContactPower, 0.0);
     gl_FragColor = vec4(mix(open, 1.0, smoothstep(90.0, FAR, away)), away, 0.0, 1.0);
   }
 `;
@@ -105,6 +107,7 @@ const GROW = /* glsl */ `
 const BEAMS = /* glsl */ `
   ${DEPTH}
   uniform sampler2D uBright;
+  uniform float uBeamPower;
   uniform vec3 uSunAt; // 赤日在畫面上的位置，z 是強度
   varying vec2 vUv;
   void main() {
@@ -118,7 +121,7 @@ const BEAMS = /* glsl */ `
         float off = length((uv - uSunAt.xy) * vec2(wide, 1.0));
         col += textureLod(uBright, uv, 0.0).rgb * smoothstep(0.42, 0.1, off) * k;
       }
-      col *= vec3(0.62, 0.74, 1.0) * uSunAt.z * 0.004;
+      col *= vec3(0.62, 0.74, 1.0) * uSunAt.z * uBeamPower;
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -133,6 +136,7 @@ const FINISH = /* glsl */ `
   uniform vec2 uContactSize;
   uniform vec2 uBeamStep;
   uniform vec3 uSun;
+  uniform float uBloomPower, uRidgePower;
   ${HOLE_GLSL}
   uniform float uFull; // 1 = 有接觸陰影和光束
   uniform mat4 uCamera;
@@ -162,7 +166,7 @@ const FINISH = /* glsl */ `
   }
 
   void main() {
-    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * 0.11;
+    vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * uBloomPower;
     if (uFull > 0.5) {
       float away = awayAt(vUv);
       if (away < 180.0) {
@@ -173,7 +177,7 @@ const FINISH = /* glsl */ `
           vec2 way = texel * clamp(0.022 / (away * uLens.y * 2.0 * texel.y), 1.0, 3.0);
           float line = max(ridge(away, vec2(way.x, 0.0)), ridge(away, vec2(0.0, way.y)));
           line = smoothstep(0.45, 1.1, line) * smoothstep(70.0, 25.0, away);
-          col *= 1.0 + 0.45 * line;
+          col *= 1.0 + uRidgePower * line;
         }
         vec3 tint = min(col, 1.0); // 有顏色的東西，陰影也會帶一點自己的顏色
         col *= mix(vec3(open), vec3(1.0), (1.0 - open) * tint * 0.45);
@@ -210,15 +214,15 @@ export function createPost(renderer) {
     vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...options,
   }));
   const image = () => ({ uImage: { value: null }, uStep: { value: new THREE.Vector2() } });
-  const contactPass = pass(CONTACT, { ...lens, uStep: { value: new THREE.Vector2() } });
+  const contactPass = pass(CONTACT, { ...lens, ...finish, uStep: { value: new THREE.Vector2() } });
   const smoothPass = pass(SMOOTH, image());
   const shrinkPass = pass(SHRINK, { ...image(), uFirst: { value: 0 } });
   const growPass = pass(GROW, image(), { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   const beamPass = pass(BEAMS, {
-    ...lens, uSunAt: { value: new THREE.Vector3() }, uBright: { value: bloom[1].texture },
+    ...lens, ...finish, uSunAt: { value: new THREE.Vector3() }, uBright: { value: bloom[1].texture },
   });
   const finishPass = pass(FINISH, {
-    ...lens, uImage: { value: null }, uContact: { value: contact[0].texture }, uBloom: { value: bloom[0].texture }, uBeams: { value: beams.texture },
+    ...lens, ...finish, uImage: { value: null }, uContact: { value: contact[0].texture }, uBloom: { value: bloom[0].texture }, uBeams: { value: beams.texture },
     uContactSize: { value: new THREE.Vector2() }, uBeamStep: { value: new THREE.Vector2() }, uSun: { value: SUN }, uHole: HOLE, uFull: { value: 1 },
   }, { toneMapped: true });
 

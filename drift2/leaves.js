@@ -1,12 +1,15 @@
 // 金黃色的葉子：主樹和長大的樹苗共用。會發光、會搖，擋在鏡頭和旅人中間的會縮起來
 import * as THREE from "three";
+import { KIT_GLSL, STEPPED, kitUniforms } from "../drift/models/style.js";
+import { KIND } from "../drift/models/surface.js";
 
 const TAU = Math.PI * 2;
 export const LEAF = new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide });
+LEAF.userData.look = "tree"; // 在風格編輯器裡是哪一種材質
 export const wind = { value: 0 }, leafGlow = { value: 0.42 };
 const eye = { value: new THREE.Vector3() }, man = { value: new THREE.Vector3() }, clear = { value: 0 };
 LEAF.onBeforeCompile = (shader) => {
-  Object.assign(shader.uniforms, { uTime: wind, uGlow: leafGlow, uEye: eye, uMan: man, uClear: clear });
+  Object.assign(shader.uniforms, { uTime: wind, uGlow: leafGlow, uEye: eye, uMan: man, uClear: clear }, kitUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nuniform float uTime, uClear;\nuniform vec3 uEye, uMan;")
     .replace("#include <project_vertex>", `
@@ -19,7 +22,11 @@ LEAF.onBeforeCompile = (shader) => {
         transformed *= smoothstep(uClear * 0.6, uClear, distance(leafAt, uEye + sight * along));
       }
       #include <project_vertex>`);
-  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vColor * vColor * uGlow;");
+  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uGlow;\n${KIT_GLSL}`)
+    .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb = toned(${KIND.tree}, diffuseColor.rgb);`)
+    .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\npolished(${KIND.tree}, roughnessFactor, metalnessFactor);`)
+    .replace("#include <aomap_fragment>", STEPPED)
+    .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * uGlow;");
 };
 
 // 鏡頭在 from、旅人的頭在 to（世界座標）。wide 是中間空出多寬，0 是不用讓開

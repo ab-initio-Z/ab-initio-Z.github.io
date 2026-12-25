@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Build, TAU, randomFrom } from "../drift/models/kit.js";
+import { STEPPED, lightOf, onStyle } from "../drift/models/style.js";
+import { KIND, SURFACE_GLSL, bump, surfaceUniforms } from "../drift/models/surface.js";
 import * as land from "../shard/terrain.js";
 import { KINDS } from "../shard/kinds.js";
 import { STYLES } from "../shard/styles.js";
@@ -23,9 +25,32 @@ const SETTLERS = ["heavy", "light", "mixed"];
 export const settlerOf = (order) => (order > 0 ? SETTLERS[(order - 1) % SETTLERS.length] : null);
 const GAP = 0.45; // 島和漂浮物之間留多寬
 
-const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+export const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
 const SHINE = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(1.5) });
 SOLID.userData.shared = SHINE.userData.shared = true;
+SOLID.userData.look = "land"; // 在風格編輯器裡是哪一種材質
+onStyle(() => SHINE.color.setScalar(1.5 * lightOf("glow") / 100));
+// 平常是素面。風格編輯器把紋路或凹凸調高時，才長出岩石的紋路
+SOLID.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, surfaceUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", `#include <common>\nvarying vec3 vPlace;\n${SURFACE_GLSL}`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+      float placeWidth = max(length(dFdx(vPlace)), length(dFdy(vPlace)));
+      if (surfaceDetail(${KIND.land}) > 0.0) {
+        vec3 veined = diffuseColor.rgb;
+        float unusedRough, unusedMetal;
+        surfaceLook(${KIND.land}, vPlace, placeWidth, veined, unusedRough, unusedMetal);
+        diffuseColor.rgb = mix(diffuseColor.rgb, veined, surfaceDetail(${KIND.land}));
+      }
+      diffuseColor.rgb = toned(${KIND.land}, diffuseColor.rgb);`)
+    .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\npolished(${KIND.land}, roughnessFactor, metalnessFactor);`)
+    .replace("#include <normal_fragment_maps>", bump(KIND.land, "vPlace", "placeWidth"))
+    .replace("#include <aomap_fragment>", STEPPED);
+};
 
 const { CELLS, SIDE } = land;
 const sampler = (list) => (x, z) => { // 和畫出來的三角形一致，x、z 是邊長的幾倍

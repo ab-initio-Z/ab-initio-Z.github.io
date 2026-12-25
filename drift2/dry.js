@@ -20,7 +20,7 @@ function dryOf(wet, glow = 0) { // glow：自己發光的程度，用在發光�
       if (after === shader.fragmentShader) console.warn("kit.js 的水線程式改過了，dry.js 要跟著改：", String(from));
       shader.fragmentShader = after;
     }
-    if (glow) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor * ${glow.toFixed(2)};`);
+    if (glow) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n  totalEmissiveRadiance += toned(kind, vColor) * ${glow.toFixed(2)};`);
   };
   dry.customProgramCacheKey = () => `dry-${glow}-${wet.customProgramCacheKey()}`;
   dry.userData = { shared: true, dry: true };

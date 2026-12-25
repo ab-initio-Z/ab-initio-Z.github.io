@@ -1,0 +1,66 @@
+/* 版面和元件沿用星球設計的 planet.css，這裡只放風格編輯器多出來的部分 */
+#stage { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+#scenes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+#scenes button { width: auto; min-width: 4.5rem; padding: 4px 12px; }
+#views { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 0; }
+#ref { display: grid; grid-template-rows: minmax(0, 1fr) auto; margin: 0; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+#photo { display: block; width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: crosshair; }
+#photo:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+#ref figcaption { display: flex; gap: 8px; padding: 8px; }
+#ref figcaption button { width: auto; padding: 4px 12px; }
+#scene { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+#scene.wait { cursor: progress; }
+
+/* 前後對照的分界：線細、可以抓的範圍寬 */
+#split { position: absolute; inset: 0 auto 0 50%; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
+#split::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #14182c; }
+#split::after { content: "◂ ▸"; position: absolute; top: 50%; left: 50%; padding: 4px 6px; border-radius: 16px; background: #fff; color: #14182c; font-size: 0.875rem; line-height: 1.5; white-space: nowrap; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px #14182c; }
+#split:focus-visible { outline: 0; }
+#split:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mark { position: absolute; top: 8px; padding: 2px 10px; border-radius: 8px; background: rgb(12 16 34 / 0.9); font-size: 0.875rem; pointer-events: none; }
+/* 上下錯開，畫面窄或字放大時才不會疊在一起 */
+#was { left: 8px; }
+#is { top: auto; right: 8px; bottom: 8px; }
+/* 對準時量的是哪裡 */
+#spot { position: absolute; width: 22px; height: 22px; margin: -11px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000; pointer-events: none; }
+
+#foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 68px; padding: 12px 16px; }
+#hint { position: static; flex: 1 1 14rem; max-width: none; padding: 0; background: none; }
+#foot button { flex: none; width: auto; }
+#foot select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; }
+#foot .switch { padding: 4px 0; }
+
+select { min-height: 44px; width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); font: inherit; }
+select:focus-visible, #presets button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#presets { display: grid; gap: 8px; }
+#presets button { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding: 8px 12px; text-align: left; }
+#presets small { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
+#page-look { gap: 24px; }
+#top header a { display: grid; align-items: center; min-height: 44px; }
+#knobs, #lights { display: grid; gap: 24px; }
+h2 label { color: inherit; }
+.color { display: grid; grid-template-columns: 1fr auto 3.5rem; align-items: center; gap: 12px; min-height: 44px; }
+.color output { font-family: var(--mono); }
+input[type="color"] { width: 100%; height: 44px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); cursor: pointer; }
+.slider.changed label, .color.changed label { color: var(--ink); font-weight: 700; }
+#aim { display: grid; gap: 8px; }
+.pair { display: flex; align-items: center; gap: 12px; }
+.pair i { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--c); }
+#matched { padding: 8px 12px; border-radius: 8px; background: var(--raised); overflow-wrap: anywhere; }
+.button { display: grid; place-items: center; min-height: 44px; padding: 4px 8px; border-radius: 8px; background: var(--accent); color: #14182c; text-align: center; text-decoration: none; }
+code { font-family: var(--mono); overflow-wrap: anywhere; }
+#changes { margin: 0; padding: 0; list-style: none; }
+#changes li { padding: 6px 0; border-bottom: 1px solid var(--raised); }
+#changes b { display: block; font-weight: 400; color: var(--soft); }
+body.over::after { content: "放開，當作參考圖"; position: fixed; inset: 12px; z-index: 9; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 12px; background: rgb(12 16 34 / 0.85); font-size: 1.5rem; pointer-events: none; }
+
+@media (max-width: 720px) {
+  body { grid-template-rows: minmax(0, 1fr) 46dvh; }
+  #scenes { gap: 4px; padding: 8px; }
+  #scenes button { flex: 1; min-width: 0; padding: 4px 0; }
+  #foot { gap: 4px 8px; min-height: 0; padding: 4px 8px; }
+  #hint { flex-basis: 100%; font-size: 0.875rem; line-height: 1.5; }
+  #foot select { flex: 1 1 8rem; min-width: 0; }
+  #ref figcaption { padding: 4px; gap: 4px; }
+  #ref figcaption button { flex: 1; padding: 4px; }
+}

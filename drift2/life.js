@@ -41,7 +41,7 @@ export function* jelly({ seed }) {
 
 /* ---------- 碎石：每 300 公尺一批，離漂浮物有一段距離 ---------- */
 
-const BRIGHT = new THREE.Color(5.2, 5.4, 6);
+export const BRIGHT = new THREE.Color(5.2, 5.4, 6);
 export const STONES_EVERY = 300;
 export function* stones({ seed, avoid }) { // avoid：不要放石頭的地方，圓形
   const all = stonesV6(), random = randomFrom(seed * 31 + 5), lists = new Map(), group = new THREE.Group();

@@ -9,6 +9,7 @@ import { RECORDS } from "../drift2/game/story.js";
 import { animal } from "../drift2/animals.js";
 import { DECK, EDGE_X, TREE, createHome } from "../drift2/home.js";
 import { island, settlerOf } from "../drift2/islands.js";
+import { createLight, loadStyle } from "../drift2/light.js";
 import { animalSpot } from "../drift2/pets.js";
 import { EYES } from "../drift2/player.js";
 import { poseAt, stationsNear } from "../drift2/route.js";
@@ -25,19 +26,16 @@ const ISLANDS = stationsNear(0, 0, ROUTE.loop * RECORDS.length).filter((p) => p.
 
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 4000);
 const controls = new OrbitControls(camera, renderer.domElement);
 // 光和 drift2/main.js 相同。畫面以島為中心不轉動，所以改轉天空和光
 const sky = createSky(renderer, false), turned = new THREE.Group();
-const sun = new THREE.DirectionalLight(0xc6d4ff, 2.5), stars = new THREE.HemisphereLight(0x6f8fd0, 0x2a3560, 0.75), fill = new THREE.DirectionalLight(0xffdcc0, 0.42);
+const { sun, stars, fill } = createLight(renderer, scene);
+loadStyle();
 sun.position.copy(SUN).multiplyScalar(130);
-fill.position.set(-0.5, 0.35, 0.8);
-sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
 turned.add(sky.group, sun, sun.target);
 {
