@@ -167,24 +167,24 @@ const FINISH = /* glsl */ `
 
   void main() {
     vec3 col = textureLod(uImage, vUv, 0.0).rgb, glow = textureLod(uBloom, vUv, 0.0).rgb * uBloomPower;
-    if (uFull > 0.5) {
-      float away = awayAt(vUv);
-      if (away < 180.0) {
-        float open = contact(away);
-        open = mix(open, 1.0, smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b)))); // 發光的地方不會變暗
-        if (away < 70.0) { // 倒角光：稜線亮一點，像磨過邊
-          vec2 texel = 1.0 / vec2(textureSize(uDepth, 0));
-          vec2 way = texel * clamp(0.022 / (away * uLens.y * 2.0 * texel.y), 1.0, 3.0);
-          float line = max(ridge(away, vec2(way.x, 0.0)), ridge(away, vec2(0.0, way.y)));
-          if (uRidgePower > 0.5 && line > 0.0) { // 稜線加強時，再看遠一倍的地方也凸才算，不到一格寬的縫才不會變成斷斷續續的虛線
-            line = min(line, max(ridge(away, vec2(way.x * 2.0, 0.0)), ridge(away, vec2(0.0, way.y * 2.0))));
-          }
-          line = smoothstep(0.45, 1.1, line) * smoothstep(70.0, 25.0, away);
-          col *= 1.0 + uRidgePower * line;
+    float away = awayAt(vUv);
+    if (away < 180.0) {
+      float open = 1.0;
+      if (uFull > 0.5) open = mix(contact(away), 1.0, smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b)))); // 發光的地方不會變暗
+      if (away < 70.0) { // 倒角光：稜線亮一點，像磨過邊。手繪風格靠它，所以跑不順降低畫質時也留著
+        vec2 texel = 1.0 / vec2(textureSize(uDepth, 0));
+        vec2 way = texel * clamp(0.022 / (away * uLens.y * 2.0 * texel.y), 1.0, 3.0);
+        float line = max(ridge(away, vec2(way.x, 0.0)), ridge(away, vec2(0.0, way.y)));
+        if (uRidgePower > 0.5 && line > 0.0) { // 稜線加強時，再看遠一倍的地方也凸才算，不到一格寬的縫才不會變成斷斷續續的虛線
+          line = min(line, max(ridge(away, vec2(way.x * 2.0, 0.0)), ridge(away, vec2(0.0, way.y * 2.0))));
         }
-        vec3 tint = min(col, 1.0); // 有顏色的東西，陰影也會帶一點自己的顏色
-        col *= mix(vec3(open), vec3(1.0), (1.0 - open) * tint * 0.45);
+        line = smoothstep(0.45, 1.1, line) * smoothstep(70.0, 25.0, away);
+        col *= 1.0 + uRidgePower * line;
       }
+      vec3 tint = min(col, 1.0); // 有顏色的東西，陰影也會帶一點自己的顏色
+      col *= mix(vec3(open), vec3(1.0), (1.0 - open) * tint * 0.45);
+    }
+    if (uFull > 0.5) {
       glow += (textureLod(uBeams, vUv + uBeamStep * vec2(0.5, 1.0), 0.0).rgb + textureLod(uBeams, vUv + uBeamStep * vec2(-1.0, 0.5), 0.0).rgb
         + textureLod(uBeams, vUv + uBeamStep * vec2(-0.5, -1.0), 0.0).rgb + textureLod(uBeams, vUv + uBeamStep * vec2(1.0, -0.5), 0.0).rgb) * 0.25;
     }
