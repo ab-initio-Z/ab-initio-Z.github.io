@@ -175,7 +175,7 @@ node tools/version.mjs
 
 ### 加到新的草稿
 
-1. `<script type="importmap">` 的 `data-with` 加上 `check`（沒有 importmap 就加一個，例子見 `snake/index.html`）
+1. `<script type="importmap">` 的 `data-with` 加上 `check`（沒有 importmap 就加一個，例子見根目錄的 `index.html`）
 2. `<head>` 加上 `<script type="module" src="../check/check.js"></script>`
 3. 放一顆按鈕：`<button type="button" data-check="scene" hidden>場景檢測</button>`。平面的畫布把 `scene` 改成 `flat`，到這裡就完成了
 4. 3D 場景還要在程式最後準備好 `checkScene`，再通知一聲：
