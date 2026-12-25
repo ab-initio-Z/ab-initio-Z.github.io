@@ -108,7 +108,7 @@ const steps = (h, amount) => { // 一階一階的平台，和星球設計的隨�
   return mix(h, (level + smooth(part, 0.5, 0.95)) * step, amount);
 };
 
-// 每種地形：名稱、有沒有水、每個位置多高。p 是沿著隨機方向的位置，q 和它垂直，r 是離中心多遠，tall 是起伏
+// 每種地形：名稱、有沒有水、要不要加地標（mark）、每個位置多高。p 是沿著隨機方向的位置，q 和它垂直，r 是離中心多遠，tall 是起伏
 export const LANDS = {
   plain: { name: "平原", water: false, at: ({ u, v, tall, fbm }) => 0.01 + (fbm(u * 5, v * 5) - 0.5) * 0.08 * tall },
   hills: { name: "丘陵", water: false, at: ({ u, v, tall, fbm }) => 0.01 + steps(smooth(fbm(u * 5, v * 5), 0.28, 0.85) * 0.13 * tall, 0.12) },
@@ -116,22 +116,41 @@ export const LANDS = {
     const spine = Math.max(0, 1 - Math.abs(p + (fbm(u * 3 + 5, v * 3) - 0.5) * 0.5) * 2.7);
     return 0.01 + 0.02 * fbm(u * 8, v * 8) + steps(spine ** 1.2 * (0.12 + 0.3 * ridge(u * 6, v * 6)) * tall, 0.55);
   } },
-  canyon: { name: "峽谷", water: true, at: ({ u, v, p, q, tall, turn, fbm }) => {
+  canyon: { name: "峽谷", water: true, mark: true, at: ({ u, v, p, q, tall, turn, fbm }) => {
     const far = Math.abs(p - 0.12 * Math.sin(q * 7 + turn) - (fbm(u * 5, v * 5) - 0.5) * 0.12);
     return -0.035 + 0.045 * smooth(far, 0.02, 0.06) + steps(smooth(far, 0.05, 0.24) * 0.17 * tall * (0.75 + 0.5 * fbm(u * 4 + 3, v * 4)), 0.8);
   } },
-  coast: { name: "海岸", water: true, at: ({ u, v, p, tall, fbm }) => shore(p + 0.05 + (fbm(u * 4, v * 4) - 0.5) * 0.45, u, v, tall, fbm) },
+  coast: { name: "海岸", water: true, mark: true, at: ({ u, v, p, tall, fbm }) => shore(p + 0.05 + (fbm(u * 4, v * 4) - 0.5) * 0.45, u, v, tall, fbm) },
   island: { name: "島嶼", water: true, at: ({ u, v, r, tall, fbm }) => shore(0.36 - r * (0.65 + 0.75 * fbm(u * 5, v * 5)), u, v, tall * 1.3, fbm) },
   volcano: { name: "火山", water: false, at: ({ u, v, r, tall, fbm }) => {
     const far = r * (0.85 + 0.3 * fbm(u * 6, v * 6)), cone = Math.max(0, 1 - far / 0.44) ** 1.6 * 0.42 * tall, rim = Math.max(0, 1 - 0.085 / 0.44) ** 1.6 * 0.42 * tall;
     return 0.01 + 0.03 * (fbm(u * 8, v * 8) - 0.4) + (far < 0.085 ? rim * (0.55 + 0.45 * (far / 0.085) ** 2) : cone);
   } },
-  lake: { name: "湖泊", water: true, at: ({ u, v, r, tall, fbm }) => shore(r * (0.75 + 0.6 * fbm(u * 5, v * 5)) - 0.23, u, v, tall, fbm) },
+  lake: { name: "湖泊", water: true, mark: true, at: ({ u, v, r, tall, fbm }) => shore(r * (0.75 + 0.6 * fbm(u * 5, v * 5)) - 0.23, u, v, tall, fbm) },
 };
 // t 是離岸多遠：負的在水裡，正的在陸地
 function shore(t, u, v, tall, fbm) {
   if (t < 0) return Math.max(-0.11, t * 0.7) - 0.004;
   return 0.008 + Math.min(t * 0.12, 0.012) + steps(smooth(t, 0.04, 0.38) * 0.24 * tall * (0.35 + fbm(u * 6 + 8, v * 6)), 0.65);
+}
+
+// 地標：在高處再長出一座山峰，從遠處才認得出方向。其他地方太高時先壓低，高低才拉得開
+const STAND = 3.4;  // 地標比大部分的高地高幾倍
+const FOOT = 0.3;   // 山腳多寬，邊長的幾倍
+function growMark(random, fbm, rough) {
+  const high = Float32Array.from(heights).sort()[Math.floor(heights.length * 0.95)];
+  if (high <= 0) return;
+  const top = Math.min(high * STAND, 0.3 + 0.2 * rough), press = top / STAND / high;
+  let peak = null;
+  for (let n = 0; n < 60; n++) { // 離邊緣遠一點，找最高的地方
+    const i = Math.round((0.2 + 0.6 * random()) * CELLS), j = Math.round((0.2 + 0.6 * random()) * CELLS), h = heights[j * SIDE + i];
+    if (!peak || h > peak.h) peak = { i, j, h };
+  }
+  const grow = top - peak.h * press;
+  for (let j = 0, k = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++, k++) {
+    const u = i / CELLS, v = j / CELLS, far = Math.hypot(i - peak.i, j - peak.j) / CELLS / FOOT * (0.75 + 0.5 * fbm(u * 9 + 3, v * 9));
+    heights[k] = Math.min(HIGH, (heights[k] > 0 ? heights[k] * press : heights[k]) + steps(grow * Math.max(0, 1 - far) ** 1.1, 0.5));
+  }
 }
 
 // rough：起伏，0 到 1。trail：走不到最高處時要不要開步道，比較花時間，拖曳滑桿時先不開
@@ -144,6 +163,7 @@ export function generate(kind, seed, rough, trail = true) {
     const at = { u, v, p: u * Math.cos(turn) + v * Math.sin(turn), q: v * Math.cos(turn) - u * Math.sin(turn), r: Math.hypot(u, v), ...tools };
     heights[k] = clamp(LANDS[kind].at(at) + (n(u * 40, v * 40) - 0.5) * 0.005, LOW, HIGH);
   }
+  if (LANDS[kind].mark) growMark(random, tools.fbm, rough);
   ground.fill(0);
   if (!trail) return;
   const sea = Math.min(shape.sea, 0); // 水面調高時也從原本的岸邊開始，步道經過每一個高度，淹到哪裡都接得上

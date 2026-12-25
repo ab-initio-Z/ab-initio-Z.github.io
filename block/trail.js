@@ -5,6 +5,7 @@ const WALK = Math.cos(Math.PI / 4);  // 走得上去的坡，和場景檢測的�
 const WIDE = 1.5;                    // 步道中線到路邊幾格
 const TOP = 1.8;                     // 山頂留多大的平地，幾格
 const LOWEST = 0.2;                  // 從多低的地方出發：最高處的幾成以下
+const BANK = 0.022;                  // 有水時，岸邊最多比水面高多少（邊長的幾倍）。再高就是懸崖，上不了岸
 const PACE = 3;                      // 找路時一步幾格。兩段路之間才會有距離
 const TURN = 9;                      // 急轉彎等於多走幾格，路才不會原地繞來繞去
 
@@ -33,7 +34,7 @@ export function carveTrail(heights, side, sea) {
   map.tip = heights.reduce((best, h, k) => (h > heights[best] ? k : best), 0);
   map.peak = heights[map.tip];
   const foot = sea ?? heights.reduce((low, h, k) => (isStart(k, heights, side, null) ? min(low, h) : low), Infinity); // 最低的出發點
-  map.low = foot + (map.peak - foot) * LOWEST;
+  map.low = foot + min((map.peak - foot) * LOWEST, sea === null ? Infinity : BANK);
   if (map.peak <= map.base || climbable(map)) return null;
   const starts = findStarts(map);
   if (!starts.length) return null;
