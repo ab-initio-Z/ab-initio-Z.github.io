@@ -60,7 +60,8 @@ export function createGarden(home, game) {
   group.add(slabs);
 
   /* ---------- 琥珀：掛在旅人伸手拿得到的枝頭 ---------- */
-  const drops = [[1.15, 2.05, 0.75], [-0.95, 2.2, 1.05], [0.35, 2.35, 1.4]].map(([x, y, z], i) => {
+  // 第四顆要學會「結實的枝頭」才會長
+  const drops = [[1.15, 2.05, 0.75], [-0.95, 2.2, 1.05], [0.35, 2.35, 1.4], [-1.45, 2.1, 0.1]].map(([x, y, z], i) => {
     const drop = amber(), stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.1, 4).translate(0, 0.95, 0), new THREE.MeshBasicMaterial({ color: 0x8a6528 }));
     drop.group.add(stem);
     drop.group.position.set(TREE.x + x, y, TREE.z + z);
