@@ -85,8 +85,10 @@
   const scene = lit(renderer), camera = new THREE.PerspectiveCamera(32, 1, 0.01, 500), controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.enablePan = false; controls.autoRotateSpeed = 1.4;
   scene.background = new THREE.Color("#121935");
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: devicePixelRatio > 1.25 ? 2 : 4 }));
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.4, 0.5, 1.6);
+  // 光暈本來就是糊的，用一半的解析度算，看起來差不多，省很多
+  const bloomSize = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bloomSize(Math.ceil(w / 2), Math.ceil(h / 2));
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const mats = {
@@ -204,25 +206,41 @@
     controls.update(); wake();
   }
 
-  function resize() {
+  let quality = 1; // 跑不順時自動降低解析度
+  function resize(refit = true) {
     const { clientWidth: w, clientHeight: h } = $("stage"); if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio, 2);
+    const ratio = Math.min(devicePixelRatio, 1.5) * quality;
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (shownFamily) look("same"); // 角度不變，重新對準大小
+    if (shownFamily && refit) look("same"); // 角度不變，重新對準大小
   }
-  // 只在有東西動的時候才重畫，比較省電
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let until = 0, queued = false, before = 0;
-  function wake(ms = 600) { until = Math.max(until, performance.now() + ms); if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  // 只在有東西動的時候才重畫，比較省電。環繞物在沒人操作 8 秒後停下來，視窗不在前面時也停
+  const calm = matchMedia("(prefers-reduced-motion: reduce)"), REST = 8000;
+  let rotate = false, until = 0, queued = false, before = 0, touched = performance.now(), slow = 0;
+  function wake(ms = 600) { until = Math.max(until, performance.now() + ms); queue(); }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
   function frame(now) {
     queued = false;
-    const dt = Math.min(0.05, (now - before) / 1000); before = now;
-    if (spinner && !calm.matches) spinner.rotation.x += dt * 0.5;
+    const busy = now < until, gap = now - before;
+    const turning = spinner && !calm.matches && document.hasFocus() && now - touched < REST;
+    controls.autoRotate = rotate && document.hasFocus();
+    // 高更新率的螢幕不用每一格都畫：操作時最多約 72 格，自動旋轉約 60 格，只有環繞物在轉時約 30 格
+    if (gap < (busy ? 12 : controls.autoRotate ? 15 : 30)) { queue(); return; }
+    before = now;
+    const dt = Math.min(0.05, gap / 1000);
+    if (turning) spinner.rotation.x += dt * 0.5;
+    if (busy && gap < 250) {
+      slow = gap > 30 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 20 && quality > 0.5) { quality = Math.max(0.5, quality * 0.75); slow = 0; resize(false); }
+    }
     controls.update(dt); composer.render();
-    if (now < until || controls.autoRotate || (spinner && !calm.matches)) { queued = true; requestAnimationFrame(frame); }
+    if (busy || turning || controls.autoRotate) queue();
   }
-  controls.addEventListener("change", () => wake(200));
+  for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "focus"]) addEventListener(type, () => {
+    touched = performance.now();
+    if (rotate || (spinner && !calm.matches)) queue();
+  }, { passive: true });
+  controls.addEventListener("change", () => { if (!controls.autoRotate) wake(200); }); // 自己在轉的時候不算操作
 
   // ---------- 縮圖 ----------
   const small = new THREE.WebGLRenderer({ antialias: true, alpha: true }); setup(small); small.setSize(144, 144, false);
@@ -325,7 +343,7 @@
   $("name").onchange = (e) => { design.name = e.target.value.trim(); commit(); };
   $("apart").oninput = () => spread();
   $("man").onclick = () => { man.visible = !man.visible; press($("man"), man.visible); placeMan(); look("corner"); };
-  $("spin").onclick = () => { controls.autoRotate = !controls.autoRotate; press($("spin"), controls.autoRotate); wake(); };
+  $("spin").onclick = () => { rotate = !rotate; press($("spin"), rotate); wake(); };
   for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => look(b.dataset.view);
 
   const tabs = [...document.querySelectorAll("[role=tab]")];
@@ -393,6 +411,6 @@
   };
   dispatchEvent(new Event("checkscene"));
 
-  F.debug = { glb, look, get design() { return design; }, set(d) { design = clean(d); commit(); }, renderer };
-  new ResizeObserver(resize).observe($("stage")); resize(); refresh(); look("corner"); hint(start);
+  F.debug = { glb, render: () => composer.render(), get quality() { return quality; }, get turn() { return spinner?.rotation.x; }, look, get design() { return design; }, set(d) { design = clean(d); commit(); }, renderer };
+  new ResizeObserver(() => resize()).observe($("stage")); resize(); refresh(); look("corner"); hint(start);
 })();
