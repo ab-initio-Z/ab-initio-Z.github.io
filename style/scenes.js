@@ -126,8 +126,10 @@ function* isle() {
   const house = made.town?.buildings[0], at = house ? V(house.x, house.floor + 4, house.z) : V(0, (made.top(0, 0) ?? 0) + 1, 0);
   const people = settlerOf(station.order), name = `第 ${which + 1} 座島${people ? `，${FACTIONS[people].name}的聚落` : "，沒有聚落"}`;
   at.add(made.offset);
-  return { group, name, at, eye: at.clone().add(V(-25, 15, -20)) };
+  return { group, name, people, at, eye: at.clone().add(V(-25, 15, -20)) };
 }
+// 下一次做島時，換成住著這種聚落的
+export const settleOn = (people) => (which = ISLANDS.findIndex((s) => settlerOf(s.order) === people));
 
 function* rocks() {
   const group = new THREE.Group(), all = stonesV6(), random = randomFrom(8);
@@ -154,7 +156,7 @@ function* until(promise) {
 }
 
 export const SCENES = {
-  samples: { name: "樣品", make: samples },
+  samples: { name: "樣品", make: samples, any: true }, // any：不屬於哪裡，調哪裡就看哪裡的
   raft: { name: "木筏", make: raft },
   isle: { name: "島嶼", make: isle, next: { text: "換一座島", go: () => { which = (which + 1) % 6; } } },
   rocks: { name: "隕石", make: rocks },
@@ -164,18 +166,19 @@ export const SCENES = {
 /* ---------- 畫面上的東西是哪一種材質 ---------- */
 
 // 回傳 LOOKS 的一筆；"glow" 是自己發光的東西；null 是不能調的
+export const placeOf = (object) => object.material.userData.place ?? ""; // 用的是哪個地方的風格，空的是整個遊戲
 export function lookAt(object, vertex) {
-  const { material, geometry } = object, { aGrain, aSurf } = geometry.attributes;
+  const { geometry } = object, material = object.material.userData.plain ?? object.material, { aGrain, aSurf } = geometry.attributes;
   if (material.userData.look) return LOOKS.find((l) => l.id === material.userData.look);
   if (material === MATERIAL) return aSurf && lookOf("town", aSurf.getX(vertex));
   if (material.isMeshStandardMaterial && aGrain) return lookOf("kit", Math.round(aGrain.getW(vertex)));
   return material.isMeshBasicMaterial && !material.transparent && geometry.attributes.color ? "glow" : null;
 }
-// 這個場景用到哪些材質
-export function looksIn(group) {
+// 這個場景用到哪些材質。給 place 就只看那個地方的東西
+export function looksIn(group, place = "") {
   const found = new Set();
   group.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || (place && placeOf(o) !== place)) return;
     const { aGrain, aSurf, position } = o.geometry.attributes;
     for (let i = 0; i < (aGrain || aSurf ? position.count : 1); i += 3) {
       const look = lookAt(o, i);

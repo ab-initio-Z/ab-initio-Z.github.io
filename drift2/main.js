@@ -82,7 +82,7 @@ scene.add(sky.group, plane.mesh, dust, home.group, player.group, mist.group, gun
 const onDeck = deckFloor(home, (x, z) => garden.covers(x, z));
 
 const light = createLight(renderer, scene), sunLight = light.sun;
-loadStyle();
+await loadStyle();
 sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
 sunLight.shadow.radius = 0.2; // 見 drift/shadow.js
 Object.assign(sunLight.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });

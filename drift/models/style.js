@@ -1,6 +1,13 @@
 // 風格：每種材質的顏色、紋路和反光，加上場景的光。材質和光都來這裡讀，一調整馬上看得到
 // 預設值就是遊戲現在的樣子。用「風格編輯器」（style/）調整，遊戲套用的數值在 drift2/style.json
 // 這個檔不碰 three.js，規則測試（tools/test-game.mjs）也讀得到
+//
+// 風格是一張「編號: 數值」的表，只寫和平常不同的：
+//   "wood.light": 80        整個遊戲的木頭
+//   "all.light": 90         再把全部材質一起調
+//   "light.sun": 130        場景的光，整個遊戲共用
+//   "heavy/own": 1          住著厚重聚落的島有自己的材質，不跟整個遊戲走（PLACES）
+//   "heavy/wood.light": 70  那些島上的木頭
 
 const PATTERN = ["detail", "bump", "size"], COLOR = ["hue", "sat", "light", "dye", "dyeColor"], SHINE = ["rough", "metal"];
 // 每一項怎麼調：名稱、單位、最小、最大、平常的值
@@ -16,6 +23,7 @@ export const FIELDS = {
   age: ["風化", "%", 0, 200, 100],
   rough: ["亮滑或霧面", "", -100, 100, 0],
   metal: ["像不像金屬", "", -100, 100, 0],
+  keep: ["保持原本的顏色", "", 0, 1, 0], // 1 就不管其他數值，永遠是原本的樣子
 };
 
 // 材質。slot 是在畫面程式裡的編號：set 是 kit 的和 surface.js 的 KIND 相同，town 的和 culture/kit.js 的 SURFS 順序相同
@@ -27,7 +35,7 @@ export const LOOKS = [
   kit("wood", 1, "木頭", 45, 45, "裂縫和日曬"), kit("bamboo", 2, "竹子", 32, 32, "竹節的深淺"), kit("rope", 3, "繩子", 32), kit("leaf", 4, "葉子和草", 32),
   kit("ground", 5, "整片的草地和土", 14, 14, "乾枯的地方"), kit("sand", 6, "沙", 14), kit("rock", 7, "岩石", 14, 14, "青苔和裂隙"), kit("coral", 8, "珊瑚", 32),
   kit("cloth", 9, "布", 32), kit("metal", 10, "金屬", 32, 32, "鐵鏽"), kit("plain", 0, "其他素面的東西", 32),
-  flat("tree", 14, "共用材質", "發光的樹：葉子"),
+  { ...flat("tree", 14, "共用材質", "發光的樹：葉子"), fields: [...COLOR, ...SHINE, "keep"] },
   flat("asteroid", 11, "畫好的模型", "隕石"), flat("ruin", 12, "畫好的模型", "哥德遺跡"),
   { ...kit("land", 13, "島嶼的岩石和土地", 0, 0, "裂隙"), group: "島嶼" },
   ...["素面的牆", "方石", "磚", "亂石", "木頭", "木板", "灰泥", "筒瓦", "石板瓦", "茅草", "金屬", "長銅綠的青銅", "布", "植物", "玻璃和水", "發光的窗和符文", "釉磚", "天然岩石", "冰"]
@@ -36,6 +44,9 @@ export const LOOKS = [
 // 星海漂流再版還沒用到的，風格編輯器把它們排在最後
 for (const id of ["ground", "sand", "coral", "t7", "t9", "t16"]) LOOKS.find((l) => l.id === id).group = "遊戲裡還沒用到";
 LOOKS.sort((a, b) => (a.group === "遊戲裡還沒用到") - (b.group === "遊戲裡還沒用到"));
+// 全部材質一起調：每種材質自己的數值，再乘上（或加上）這裡的。會發光的窗和符文不跟著變
+export const ALL = { id: "all", name: "全部材質一起", age: "風化", fields: [...COLOR, ...PATTERN, "age", ...SHINE], starts: { detail: 100, bump: 100 }, most: { detail: 300, bump: 300 } };
+const ALONE = ["t15"], ADDS = ["hue", "rough", "metal"];
 export const lookOf = (set, slot) => LOOKS.find((l) => l.set === set && l.slot === slot);
 
 // 場景的光。數字都是「遊戲現在的幾 %」，顏色是遊戲現在的顏色
@@ -51,17 +62,28 @@ export const LIGHTS = [
 // 每一個可以調的數值，照編號找
 export const KNOBS = new Map([
   ...LIGHTS.map((k) => [k.id, { ...k, of: "light" }]),
-  ...LOOKS.flatMap((look) => look.fields.map((field) => {
+  ...[ALL, ...LOOKS].flatMap((look) => look.fields.map((field) => {
     const [name, unit, min, max, start] = FIELDS[field], id = `${look.id}.${field}`;
-    return [id, { id, of: look.id, field, name: field === "age" ? look.age : name, unit, min, max, start: look.starts[field] ?? start }];
+    return [id, { id, of: look.id, field, name: field === "age" ? look.age : name, unit, min, max: look.most?.[field] ?? max, start: look.starts[field] ?? start }];
   })),
 ]);
+
+// 可以有自己材質的地方：住著這種聚落的島（drift2/islands.js 的 SETTLERS）。發光的樹長在漂浮物上，不在這裡
+export const PLACES = [{ id: "heavy", name: "厚重聚落的島" }, { id: "light", name: "輕巧聚落的島" }, { id: "mixed", name: "混合聚落的島" }];
+const OWN = { id: "own", of: "place", field: "own", name: "自己的材質", unit: "", min: 0, max: 1, start: 0 };
+export const idIn = (place, id) => (place ? `${place}/${id}` : id);
+export function knobOf(id) {
+  const cut = id.indexOf("/");
+  if (cut < 0) return KNOBS.get(id);
+  const place = id.slice(0, cut), rest = id.slice(cut + 1), k = rest === "own" ? OWN : KNOBS.get(rest);
+  return PLACES.some((p) => p.id === place) && k && k.of !== "light" && k.of !== "tree" ? k : undefined;
+}
 
 // 只留看得懂、而且和平常不同的。數字夾在範圍裡
 export function clean(values) {
   const out = {};
   for (const [id, raw] of Object.entries(values ?? {})) {
-    const k = KNOBS.get(id);
+    const k = knobOf(id);
     if (!k) continue;
     let v = raw;
     if (k.min === null) {
@@ -73,18 +95,44 @@ export function clean(values) {
     }
     if (v !== k.start) out[id] = v;
   }
+  for (const id of Object.keys(out)) { const place = id.split("/")[0]; if (place !== id && !out[`${place}/own`]) delete out[id]; }
   return out;
+}
+// 只看材質：某個地方實際用的那一份，編號不帶地方。沒有自己的就是整個遊戲的
+export function looksAt(values, place = "") {
+  const from = place && values[`${place}/own`] ? `${place}/` : "";
+  return Object.fromEntries(Object.entries(values)
+    .filter(([id]) => (from ? id.startsWith(from) && id !== `${from}own` : !id.includes("/") && !id.startsWith("light.") && !(place && id.startsWith("tree."))))
+    .map(([id, v]) => [id.slice(from.length), v]));
 }
 // 寫成「名稱:數字」放進網址
 export const pack = (values) => Object.entries(clean(values)).map(([id, v]) => `${id}:${String(v).replace("#", "")}`).join(",");
 export const unpack = (text) => clean(Object.fromEntries(String(text ?? "").split(",").map((p) => p.split(":")).filter((p) => p.length === 2)));
+// 整套風格寫出來很長，壓縮過再放進網址，貼到聊天室才不會被切斷。舊的連結沒有壓縮，也讀得懂
+const pour = async (bytes, through) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(through)).arrayBuffer());
+export async function toLink(values) {
+  const text = pack(values);
+  if (text.length < 60 || !globalThis.CompressionStream) return text;
+  const small = await pour(new TextEncoder().encode(text), new CompressionStream("deflate-raw"));
+  return `z.${btoa(String.fromCharCode(...small)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
+export async function fromLink(text) {
+  if (!text?.startsWith("z.")) return unpack(text);
+  try {
+    const small = Uint8Array.from(atob(text.slice(2).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    return unpack(new TextDecoder().decode(await pour(small, new DecompressionStream("deflate-raw"))));
+  } catch { return {}; } // 連結不完整，就當作沒調過
+}
 
 /* ---------- 交給畫面 ---------- */
 
 const KIT = 15, TOWN = 19; // 各有幾種
-const tones = { kit: new Float32Array(KIT * 12), town: new Float32Array(TOWN * 12) }; // 每種 3 組，每組 4 個數字，見下面的 GLSL
+// 每種材質 3 組，每組 4 個數字，見下面的 GLSL。整個遊戲一份，每種地方各一份
+const sheet = () => ({ kit: { value: new Float32Array(KIT * 12) }, town: { value: new Float32Array(TOWN * 12) } });
+const tones = sheet();
+export const placeTones = Object.fromEntries(PLACES.map(({ id }) => [id, sheet()]));
 const steps = { value: new Float32Array([0, 2.5 / Math.PI]) }; // 明暗分階的程度，以及正對主光時有多亮
-export const kitUniforms = { uTone: { value: tones.kit }, uSteps: steps }, townUniforms = { uTone: { value: tones.town }, uSteps: steps };
+export const kitUniforms = { uTone: tones.kit, uSteps: steps }, townUniforms = { uTone: tones.town, uSteps: steps };
 export const finish = { uBloomPower: { value: 0 }, uContactPower: { value: 0 }, uRidgePower: { value: 0 }, uBeamPower: { value: 0 } }; // 給 drift2/post.js
 export const setSteps = (sunPower) => (steps.value[1] = Math.max(sunPower / Math.PI, 0.001)); // 主光變了要跟著說，分階才切在對的地方
 
@@ -100,23 +148,41 @@ function dyeOf(hex) {
 let now = {};
 const listeners = [];
 export const current = () => ({ ...now });
-export const valueOf = (id, values = now) => values[id] ?? KNOBS.get(id)?.start;
+export const valueOf = (id, values = now) => values[id] ?? knobOf(id)?.start;
 export const lightOf = (field) => valueOf(`light.${field}`);
 // 風格一換就呼叫 fn，馬上也先呼叫一次
 export function onStyle(fn) {
   listeners.push(fn);
   fn();
 }
-export function applyStyle(values = {}) {
-  now = clean(values);
+function fill(to, looks) {
   for (const look of LOOKS) {
-    const at = (field) => (look.fields.includes(field) ? valueOf(`${look.id}.${field}`) : look.starts[field] ?? FIELDS[field][4]) / 100, dye = dyeOf(valueOf(`${look.id}.dyeColor`));
-    tones[look.set].set([
-      at("hue") * 100 * Math.PI / 180, at("sat"), at("light"), at("dye"),
-      ...dye, at("metal"), at("age"),
-      at("detail"), at("bump"), 1 / at("size"), at("rough"),
+    const still = look.fields.includes("keep") && valueOf(`${look.id}.keep`, looks), alone = still || ALONE.includes(look.id);
+    const own = (field) => (look.fields.includes(field) ? valueOf(`${look.id}.${field}`, still ? {} : looks) : look.starts[field] ?? FIELDS[field][4]);
+    const at = (field) => {
+      const all = alone ? null : valueOf(`all.${field}`, looks);
+      if (all === null) return own(field) / 100;
+      return (ADDS.includes(field) ? own(field) + all : own(field) * all / 100) / 100;
+    };
+    let dye = dyeOf(own("dyeColor")), deep = own("dye") / 100;
+    const over = alone ? 0 : valueOf("all.dye", looks) / 100;
+    if (over > 0) { // 先染自己的，再染全部的
+      const top = dyeOf(valueOf("all.dyeColor", looks)), both = 1 - (1 - deep) * (1 - over);
+      dye = dye.map((v, i) => (v * deep * (1 - over) + top[i] * over) / both);
+      deep = both;
+    }
+    const within = (v) => Math.min(1, Math.max(-1, v));
+    to[look.set].value.set([
+      at("hue") * 100 * Math.PI / 180, at("sat"), at("light"), deep,
+      ...dye, within(at("metal")), at("age"),
+      Math.min(at("detail"), 1), at("bump"), 1 / at("size"), within(at("rough")),
     ], look.slot * 12);
   }
+}
+export function applyStyle(values = {}) {
+  now = clean(values);
+  fill(tones, looksAt(now));
+  for (const { id } of PLACES) fill(placeTones[id], looksAt(now, id));
   steps.value[0] = lightOf("steps") / 100;
   finish.uBloomPower.value = 0.11 * lightOf("bloom") / 100;
   finish.uContactPower.value = 0.42 * lightOf("contact") / 100;

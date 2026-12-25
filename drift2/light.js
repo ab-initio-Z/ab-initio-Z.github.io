@@ -1,7 +1,7 @@
 // 遊戲的光。赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
 // main.js、島嶼預覽和風格編輯器共用這一份。亮度和顏色可以用風格編輯器調，平常的顏色在 drift/models/style.js 的 LIGHTS
 import * as THREE from "three";
-import { applyStyle, lightOf, onStyle, setSteps, unpack } from "../drift/models/style.js";
+import { applyStyle, clean, fromLink, lightOf, onStyle, setSteps } from "../drift/models/style.js";
 
 const SUN_POWER = 2.5, STAR_POWER = 0.75, FILL_POWER = 0.42, EXPOSURE = 1.12;
 const LEAST = [0.12, 0.10, 0.06]; // 極暗區域裡，三種光剩下幾成
@@ -27,12 +27,16 @@ export function createLight(renderer, scene) {
 }
 
 // 套用風格：網址帶著 ?style= 就用它（從風格編輯器過來試玩），不然用 style.json。讀不到就維持平常的樣子
-export async function loadStyle() {
-  const trial = new URLSearchParams(location.search).get("style");
-  if (trial !== null) return applyStyle(unpack(trial));
+// 等它好了再畫第一格，畫面才不會閃一下舊的樣子。網路太慢就先開始，晚一點到還是會套用
+export function loadStyle() {
+  const trial = new URLSearchParams(location.search).get("style"), done = (trial === null ? gameStyle() : fromLink(trial)).then(applyStyle);
+  return Promise.race([done, new Promise((go) => setTimeout(go, 4000))]);
+}
+// 遊戲現在用的風格
+export async function gameStyle() {
   try {
     const answer = await fetch(new URL("style.json", import.meta.url), { cache: "no-cache" }); // 換了風格馬上看得到
     if (!answer.ok) throw Error(`讀不到風格：${answer.status}`);
-    applyStyle((await answer.json()).values);
-  } catch (e) { console.warn(e); }
+    return clean((await answer.json()).values);
+  } catch (e) { console.warn(e); return {}; }
 }

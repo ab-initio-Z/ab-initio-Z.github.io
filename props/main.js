@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { randomFrom } from "../drift/models/kit.js";
 import { createTraveler } from "../drift/models/traveler.js";
-import { dry } from "../drift2/dry.js";
+import { dress, dry } from "../drift2/dry.js";
 import { alchemy } from "../drift2/props/alchemy.js";
 import { amber } from "../drift2/props/amber.js";
 import { bottle } from "../drift2/props/bottle.js";
@@ -109,7 +109,7 @@ const traveler = createTraveler();
 dry(traveler.group);
 traveler.group.rotation.y = Math.PI; // 和道具一樣面向 +z
 scene.add(fill, sun, floor, stars, traveler.group);
-loadStyle(); // 材質和遊戲相同；光是這一頁自己的
+await loadStyle(); // 材質和遊戲相同；光是這一頁自己的
 
 /* ---------- 需要場景的東西 ---------- */
 
@@ -400,7 +400,7 @@ function village(faction) {
   const land = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: 0x4d5672, roughness: 1, flatShading: true }));
   land.receiveShadow = true;
   land.userData.ground = true;
-  group.add(land, step.value.group);
+  group.add(land, dress(step.value.group, faction)); // 和遊戲一樣，用這種聚落自己的風格
   return { group, update() {} };
 }
 

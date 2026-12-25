@@ -4,14 +4,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import "../drift/shadow.js";
 import { rgbToOklch, toHex } from "../planet/color.js";
-import { KNOBS, LIGHTS, LOOKS, applyStyle, clean, pack, unpack, valueOf } from "../drift/models/style.js";
+import { ALL, KNOBS, LIGHTS, LOOKS, PLACES, applyStyle, clean, fromLink, idIn, knobOf, looksAt, pack, toLink, valueOf } from "../drift/models/style.js";
+import { dress } from "../drift2/dry.js";
 import { STARTS } from "../drift2/game/starts.js";
-import { createLight } from "../drift2/light.js";
+import { createLight, gameStyle } from "../drift2/light.js";
 import { createPost } from "../drift2/post.js";
 import { SPACE, SUN, createSky, setSkyScale } from "../drift2/sky.js";
 import { createPhoto } from "./photo.js";
 import { PRESETS } from "./presets.js";
-import { SCENES, lookAt, looksIn } from "./scenes.js";
+import { SCENES, lookAt, looksIn, placeOf, settleOn } from "./scenes.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
@@ -23,11 +24,13 @@ const say = (text) => ($("hint").textContent = text);
 
 const SAVE = "style-editor";
 const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } })();
-let values = clean(saved.values), memo = saved.memo ? clean(saved.memo) : null, look = LOOKS.some((l) => l.id === saved.look) ? saved.look : "wood";
+const game = await gameStyle(); // 遊戲現在的樣子
+let values = clean(saved.values), memo = saved.memo ? clean(saved.memo) : null, look = [ALL, ...LOOKS].some((l) => l.id === saved.look) ? saved.look : "wood";
+if (pack(values) === (saved.base ?? "")) values = game; // 上次沒有改過，就跟著遊戲最新的樣子
 $("name").value = String(saved.name ?? "我的風格").slice(0, 40);
 const past = [], future = [];
 function keep() {
-  try { localStorage.setItem(SAVE, JSON.stringify({ values, memo, look, name: $("name").value })); } catch { /* 記不了就算了 */ }
+  try { localStorage.setItem(SAVE, JSON.stringify({ values, memo, look, place, base: pack(game), name: $("name").value })); } catch { /* 記不了就算了 */ }
 }
 // 換成新的數值，舊的放進復原
 function change(next, text) {
@@ -42,11 +45,51 @@ function change(next, text) {
 }
 const travel = (from, to) => { if (!from.length) return; to.push(values); values = from.pop(); refresh(); };
 let held = null; // 拉滑桿的途中：拉之前的數值。放開才算一次復原
-const slide = (id, v) => { held ??= values; values = clean({ ...values, [id]: v }); refresh(id); };
+const slide = (id, v) => { held ??= values; values = put(values, { [id]: v, ...(id.startsWith("tree.") && { "tree.keep": 0 }) }); refresh(id); };
 function settle() {
   if (held && pack(held) !== pack(values)) { past.push(held); future.length = 0; }
   held = null;
   refresh();
+}
+
+/* ---------- 調哪裡：整個遊戲，或某一種聚落的島 ---------- */
+
+let scope = ""; // 空的是整個遊戲，其他是 PLACES 的編號
+const isLight = (id) => id.startsWith("light."); // 光是整個遊戲共用的
+const owned = (v, place = scope) => !!v[`${place}/own`];
+const get = (id, v = values) => valueOf(scope && !isLight(id) && owned(v) ? idIn(scope, id) : id, v); // 現在調的地方，這一項是多少
+const inside = (looks) => Object.fromEntries(Object.entries(looks).map(([id, x]) => [idIn(scope, id), x]));
+// 把改動放進現在調的地方。島第一次調的時候，先抄一份整個遊戲的，才不會突然變樣
+function put(v, changes) {
+  const list = Object.entries(changes), start = scope && !owned(v) && list.some(([id]) => !isLight(id)) ? { [`${scope}/own`]: 1, ...inside(looksAt(v, scope)) } : {};
+  return clean({ ...v, ...start, ...Object.fromEntries(list.map(([id, x]) => [scope && !isLight(id) ? idIn(scope, id) : id, x])) });
+}
+// 選了一種現成風格會變成什麼。調島時只換那些島的材質；調整個遊戲時，有自己材質的島不動
+const STYLES = [{ id: "now", name: "遊戲現在的樣子", note: "已經上線的" }, ...PRESETS];
+function picked({ id, values: to }, v = values) {
+  const keep = (list, test) => Object.fromEntries(Object.entries(list).filter(([key]) => test(key)));
+  if (scope) return clean({ ...keep(v, (key) => !key.startsWith(`${scope}/`)), ...(id === "now" ? keep(game, (key) => key.startsWith(`${scope}/`)) : { [`${scope}/own`]: 1, ...inside(looksAt(to)) }) });
+  if (id === "now") return game;
+  return id === "old" ? {} : clean({ ...keep(v, (key) => key.includes("/") || key === "tree.keep"), ...to });
+}
+// 換地方調，畫面也跟著換到看得到的地方
+function turnTo(to, follow = true) {
+  scope = to;
+  if (scope && ["tree", "ruin", "asteroid"].includes(look)) look = "all"; // 島上沒有這幾種
+  if (shown) wear();
+  anchor = null;
+  $("matched").hidden = true;
+  knobs();
+  side();
+  keep();
+  if (!follow || !scope || SCENES[place].any || shown?.people === scope) return;
+  const ready = made.get("isle")?.people === scope;
+  if (!ready) settleOn(scope);
+  go("isle", !ready);
+}
+function wear() { // 樣品架穿上現在調的那一種；用到哪些材質也重算
+  if (SCENES[place].any) dress(shown.group, scope || null);
+  used = looksIn(shown.group, scope);
 }
 
 /* ---------- 畫面 ---------- */
@@ -73,7 +116,7 @@ scene.add(sky.group, light.sun, light.sun.target, light.stars, light.fill);
 
 let split = 0.5, comparing = false, flash = null, stale = true;
 const redraw = () => (stale = true);
-const beforeValues = () => (($("against").value === "memo" ? memo : PRESETS.find((p) => p.id === $("against").value)?.values) ?? {});
+const beforeValues = () => ($("against").value === "memo" ? memo : picked(STYLES.find((p) => p.id === $("against").value)));
 function drawWith(style) {
   applyStyle(style);
   post.render(scene, camera, true);
@@ -82,7 +125,7 @@ function draw() {
   let now = values;
   if (flash) { // 剛選的材質亮一下，看得出是哪些地方
     const id = `${flash.id}.light`;
-    now = { ...values, [id]: valueOf(id, values) * (1 + 1.1 * flash.power) };
+    now = put(values, { [id]: get(id) * (1 + 1.1 * flash.power) });
   }
   if (comparing) {
     const w = $("view").clientWidth, h = $("view").clientHeight, x = Math.round(w * split);
@@ -136,7 +179,9 @@ function ready(one) {
   $("scene").classList.remove("wait");
   scene.add(one.group);
   one.group.updateMatrixWorld(true);
-  used = one.used ??= looksIn(one.group);
+  const to = SCENES[place].any ? scope : place === "isle" && scope ? one.people ?? "" : ""; // 看木筏就調整個遊戲，換一座島就換成那座島的聚落
+  if (to !== scope) turnTo(to, false);
+  else wear();
   light.sun.target.position.copy(one.at);
   light.sun.position.copy(one.at).addScaledVector(SUN, 130);
   aim(one.eye, one.at);
@@ -157,13 +202,14 @@ function aim(eye, at) {
 /* ---------- 選材質 ---------- */
 
 let anchor = null; // 點過的位置，對準時量這裡
-const nameOf = (id) => LOOKS.find((l) => l.id === id).name;
+const lookBy = (id) => (id === "all" ? ALL : LOOKS.find((l) => l.id === id)), nameOf = (id) => lookBy(id).name;
 function choose(id, spot = null) {
   look = id;
   anchor = spot;
   $("which").value = id;
   $("matched").hidden = true;
   knobs();
+  if (id === "all") return say("現在拉滑桿，全部材質會一起變。");
   if (!spot && shown && !used.has(id)) { // 這個場景沒有，換到看得到的地方
     want = id;
     go(id === "ruin" ? "ruin" : "samples");
@@ -184,7 +230,7 @@ function hit(x, y) { // 畫面上的位置（0 到 1）碰到什麼
     let o = h.object, seen = true;
     for (let p = o; p; p = p.parent) seen &&= p.visible;
     const found = seen && h.face && lookAt(o, h.face.a);
-    if (found) return { look: found, point: h.point };
+    if (found) return { look: found, point: h.point, place: placeOf(o) };
   }
   return null;
 }
@@ -200,7 +246,10 @@ function tap(x, y) {
   if (!found) return say("這裡沒有可以調的材質。");
   if (found.look === "glow") { tab("light"); return say("這是自己發光的東西，亮度在「光」裡的「發光的東西多亮」。"); }
   tab("look");
+  const to = found.place && (scope === found.place || owned(values, found.place)) ? found.place : ""; // 點到有自己材質的島，就調那些島
+  if (to !== scope) turnTo(to, false);
   choose(found.look.id, found.point);
+  if (to) say(`選了「${PLACES.find((p) => p.id === to).name}」的「${found.look.name}」。`);
 }
 $("view").addEventListener("keydown", (e) => {
   const turn = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], zoom = { "+": 0.88, "=": 0.88, "-": 1.14 }[e.key];
@@ -229,9 +278,9 @@ const photo = createPhoto($("photo"), (rgb) => {
 });
 function tools() {
   $("ref").hidden = !photo.has;
-  $("aim").hidden = !goal || !photo.has;
+  $("aim").hidden = !goal || !photo.has || look === "all";
   $("pickFile").hidden = photo.has;
-  $("refNote").textContent = photo.has ? (goal ? "在參考圖上點別的地方，可以重新吸顏色。" : "在參考圖上點一下，吸你要的顏色。") : "也可以拖進來或直接貼上。圖片只留在這個瀏覽器，不會上傳。";
+  $("refNote").textContent = photo.has && look === "all" ? "先在上面選一種材質，才能照參考圖對顏色。" : photo.has ? (goal ? "在參考圖上點別的地方，可以重新吸顏色。" : "在參考圖上點一下，吸你要的顏色。") : "也可以拖進來或直接貼上。圖片只留在這個瀏覽器，不會上傳。";
   $("match").textContent = `把「${nameOf(look)}」調成這個顏色`;
 }
 async function take(file) {
@@ -258,7 +307,7 @@ function shoot(style) { // 畫一張，讀回所有像素
 // 這種材質在畫面上的哪些像素：把它調暗再畫一次，變暗的就是。點過位置就只量那附近，沒有就量亮的那一半
 function spotsOf(id) {
   const key = `${id}.light`, { width, height } = shoot(values), bright = pixels.slice(), sum = (list, i) => list[i] + list[i + 1] + list[i + 2];
-  shoot({ ...values, [key]: Math.max(10, valueOf(key, values) * 0.2) });
+  shoot(put(values, { [key]: Math.max(10, get(key) * 0.2) }));
   let near = null;
   if (anchor) {
     const p = anchor.clone().project(camera);
@@ -287,7 +336,7 @@ const apart = (a, b) => { // Oklab 裡的距離乘 100，2 以下幾乎看不出
 };
 let matching = false;
 async function match() {
-  if (!goal || matching || !shown) return;
+  if (!goal || matching || !shown || look === "all") return;
   matching = true;
   $("match").disabled = true;
   say("正在對顏色…");
@@ -295,22 +344,22 @@ async function match() {
   try {
     const id = look, at = (field) => `${id}.${field}`, { list, near } = spotsOf(id);
     if (list.length < 8) return say(`畫面上看不清楚「${nameOf(id)}」，轉到看得到的角度再試。`);
-    const [wantL, wantC, wantH] = rgbToOklch(goal), get = (style, field) => valueOf(at(field), style);
-    let trial = { ...values }, best = null, dyed = false;
+    const [wantL, wantC, wantH] = rgbToOklch(goal), was = (field) => get(at(field), trial);
+    let trial = values, best = null, dyed = false;
     for (let i = 0; i < 12; i++) {
       const got = measure(trial, list), away = apart(got, goal), [L, C, h] = rgbToOklch(got);
-      if (!best || away < best.away) best = { away, got, style: { ...trial } };
+      if (!best || away < best.away) best = { away, got, style: trial };
       if (away < 0.7) break;
-      const next = { ...trial }, soft = i < 4 ? 1 : 0.6;
-      next[at("light")] = clamp(get(trial, "light") * (wantL / Math.max(L, 0.05)) ** (2.6 * soft), 10, 500);
-      if (!dyed && wantC > 0.035 && (C < 0.012 || (i > 1 && get(trial, "sat") >= 300))) { // 灰色的東西轉色相沒有用，直接染
+      const next = {}, soft = i < 4 ? 1 : 0.6;
+      next[at("light")] = clamp(was("light") * (wantL / Math.max(L, 0.05)) ** (2.6 * soft), 10, 500);
+      if (!dyed && wantC > 0.035 && (C < 0.012 || (i > 1 && was("sat") >= 300))) { // 灰色的東西轉色相沒有用，直接染
         dyed = true;
         Object.assign(next, { [at("dyeColor")]: toHex(goal), [at("dye")]: 100, [at("hue")]: 0, [at("sat")]: 100 });
       } else {
-        next[at("sat")] = clamp(get(trial, "sat") * clamp((wantC + 0.002) / (C + 0.002), 0.4, 2.2) ** soft, 0, 300);
-        if (C > 0.012 && wantC > 0.012) next[at("hue")] = ((get(trial, "hue") + (((wantH - h + 540) % 360) - 180) * soft + 540) % 360) - 180;
+        next[at("sat")] = clamp(was("sat") * clamp((wantC + 0.002) / (C + 0.002), 0.4, 2.2) ** soft, 0, 300);
+        if (C > 0.012 && wantC > 0.012) next[at("hue")] = ((was("hue") + (((wantH - h + 540) % 360) - 180) * soft + 540) % 360) - 180;
       }
-      trial = { ...clean(next), ...(dyed && { [at("dye")]: 100 }) };
+      trial = put(trial, { ...next, ...(id === "tree" && { "tree.keep": 0 }) });
       if (i % 3 === 2) await new Promise((r) => setTimeout(r));
     }
     change(best.style);
@@ -343,16 +392,16 @@ function row(k) {
   if (k.min !== null) Object.assign(input, { min: k.min, max: k.max, step: 1 });
   input.addEventListener("input", () => {
     slide(k.id, input.value);
-    if (k.field === "dyeColor" && !valueOf(`${k.of}.dye`, values)) slide(`${k.of}.dye`, 100); // 挑了顏色就染上去，不然看不出變化
+    if (k.field === "dyeColor" && !get(`${k.of}.dye`)) slide(`${k.of}.dye`, 100); // 挑了顏色就染上去，不然看不出變化
   });
   input.addEventListener("change", settle);
   const line = make("div", { className: k.min === null ? "color" : "slider" }, label, out, input);
   rows.set(k.id, () => {
-    const v = valueOf(k.id, values);
+    const v = get(k.id);
     if (input.value !== String(v)) input.value = v;
     out.textContent = k.min === null ? String(v).toUpperCase() : showing(k, v);
     if (k.min !== null) input.setAttribute("aria-valuetext", out.textContent);
-    line.classList.toggle("changed", k.id in values);
+    line.classList.toggle("changed", v !== get(k.id, game));
   });
   return line;
 }
@@ -360,56 +409,94 @@ const section = (title, list) => make("section", {}, make("h2", { textContent: t
 const PARTS = [["顏色", ["hue", "sat", "light", "dyeColor", "dye"]], ["紋路", ["detail", "bump", "size", "age"]], ["反光", ["rough", "metal"]]];
 function knobs() {
   for (const id of [...rows.keys()]) if (!id.startsWith("light.")) rows.delete(id);
-  const { fields } = LOOKS.find((l) => l.id === look);
+  const { fields } = lookBy(look);
   $("knobs").replaceChildren(...PARTS.map(([title, list]) => [title, list.filter((f) => fields.includes(f))]).filter(([, list]) => list.length).map(([title, list]) => section(title, list.map((f) => KNOBS.get(`${look}.${f}`)))));
   tools();
   refresh(null, false);
 }
 function marks() { // 材質清單：改過的加記號
-  const groups = new Map();
+  const groups = new Map(), first = make("option", { value: "all", textContent: `${ALL.name}${touched("all") ? "（改過）" : ""}`, selected: look === "all" });
   for (const l of LOOKS) {
-    const text = `${l.name}${Object.keys(values).some((id) => id.startsWith(`${l.id}.`)) ? "（改過）" : ""}${used.size && !used.has(l.id) ? "・這裡沒有" : ""}`;
+    if (scope && ["tree", "ruin", "asteroid"].includes(l.id)) continue;
+    const text = `${l.name}${touched(l.id) ? "（改過）" : ""}${used.size && !used.has(l.id) ? "・這裡沒有" : ""}`;
     if (!groups.has(l.group)) groups.set(l.group, make("optgroup", { label: l.group }));
     groups.get(l.group).append(make("option", { value: l.id, textContent: text, selected: l.id === look }));
   }
-  $("which").replaceChildren(...groups.values());
+  $("which").replaceChildren(first, ...groups.values());
+}
+const touched = (id) => lookBy(id).fields.some((f) => get(`${id}.${f}`) !== get(`${id}.${f}`, game)); // 和遊戲現在不同
+// 和遊戲現在不同的地方，寫成 [哪裡, [改了什麼]]
+function changes() {
+  const out = new Map(), add = (where, text) => { if (!out.has(where)) out.set(where, []); out.get(where).push(text); };
+  const list = (was, is, title) => {
+    for (const id of new Set([...Object.keys(was), ...Object.keys(is)])) {
+      const k = KNOBS.get(id), v = valueOf(id, is);
+      if (v !== valueOf(id, was)) add(title(k), k.field === "keep" ? (v ? k.name : "跟著風格變") : `${k.name} ${k.min === null ? v : showing(k, v)}`);
+    }
+  };
+  for (const { id: place, name } of [{ id: "" }, ...PLACES]) {
+    const [was, is] = [game, values].map((v) => owned(v, place));
+    if (place && !was && !is) continue;
+    if (place && !is) add(name, "跟整個遊戲一樣");
+    else list(looksAt(game, place), looksAt(values, place), (k) => `${place ? `${name}：` : ""}${nameOf(k.of)}`);
+  }
+  const lights = (v) => Object.fromEntries(Object.entries(v).filter(([id]) => isLight(id)));
+  list(lights(game), lights(values), (k) => `光：${k.group}`);
+  return [...out];
+}
+let packed = "", turn = 0; // 放進網址的那一段，壓縮要等一下
+async function links() {
+  const n = ++turn, show = () => ($("play").href = `../drift2/?style=${encodeURIComponent(packed)}${$("from").value ? `&tune=&from=${$("from").value}` : ""}`);
+  show(); // 只換起點的話，馬上就是對的
+  const text = await toLink(values);
+  if (n !== turn) return;
+  packed = text;
+  show();
 }
 function refresh(only = null, store = true) {
   for (const [id, update] of rows) if (!only || id === only) update();
   redraw();
   if (only) return;
   marks();
-  const text = pack(values), changed = Object.keys(values), same = PRESETS.find((p) => pack(p.values) === text);
+  const text = pack(values), changed = changes(), same = STYLES.find((p) => pack(picked(p)) === text), own = scope && owned(values), others = PLACES.filter((p) => owned(values, p.id));
   for (const b of $("presets").children) b.setAttribute("aria-pressed", b.dataset.preset === same?.id);
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
-  $("resetLook").disabled = !changed.some((id) => id.startsWith(`${look}.`));
-  $("resetLight").disabled = !changed.some((id) => id.startsWith("light."));
+  $("resetLook").disabled = !touched(look);
+  $("resetLight").disabled = LIGHTS.every(({ id }) => get(id) === get(id, game));
+  $("scope").value = scope;
+  $("whereNote").textContent = own ? "這些島有自己的材質。光是整個遊戲共用的。" : scope ? "現在跟整個遊戲一樣。一調就會有自己的材質。" : `${others.map((p) => p.name).join("、")}有自己的材質，不會跟著變。`;
+  $("whereNote").hidden = !scope && !others.length;
+  $("rejoin").hidden = !own;
+  $("tree").hidden = !!scope;
+  $("tree").setAttribute("aria-checked", !valueOf("tree.keep", values));
   $("recall").hidden = !memo;
   $("recall").disabled = !!memo && pack(memo) === text;
-  $("play").href = `../drift2/?style=${encodeURIComponent(text)}${$("from").value ? `&tune=&from=${$("from").value}` : ""}`;
+  links();
   $("none").hidden = changed.length > 0;
-  const lists = new Map();
-  for (const id of changed) { const k = KNOBS.get(id), of = k.of === "light" ? `光：${k.group}` : `${LOOKS.find((l) => l.id === k.of).group}：${nameOf(k.of)}`; if (!lists.has(of)) lists.set(of, []); lists.get(of).push(`${k.name} ${k.min === null ? values[id] : showing(k, values[id])}`); }
-  $("changes").replaceChildren(...[...lists].map(([of, list]) => make("li", {}, make("b", { textContent: of }), list.join("、"))));
+  $("changes").replaceChildren(...changed.map(([of, list]) => make("li", {}, make("b", { textContent: of }), list.join("、"))));
   if (store) keep();
 }
 
 for (const [id, { name }] of Object.entries(SCENES)) {
-  const b = make("button", { type: "button", textContent: name, onclick: () => { go(id); try { localStorage.setItem(SAVE, JSON.stringify({ ...JSON.parse(localStorage.getItem(SAVE) ?? "{}"), place: id })); } catch { /* 記不了就算了 */ } } });
+  const b = make("button", { type: "button", textContent: name, onclick: () => { go(id); keep(); } });
   b.dataset.scene = id;
   $("scenes").append(b);
 }
 $("more").addEventListener("click", () => { SCENES[place].next.go(); go(place, true); });
-for (const { id, name, note, values: to } of PRESETS) {
-  const b = make("button", { type: "button", onclick: () => change(to, `換成「${name}」。`) }, make("span", { textContent: name }), make("small", { textContent: note }));
+for (const preset of STYLES) {
+  const { id, name, note } = preset, b = make("button", { type: "button", onclick: () => change(picked(preset), `換成「${name}」。`) }, make("span", { textContent: name }), make("small", { textContent: note }));
   b.dataset.preset = id;
   $("presets").append(b);
 }
 for (const group of new Set(LIGHTS.map((k) => k.group))) $("lights").append(section(group, LIGHTS.filter((k) => k.group === group).map((k) => KNOBS.get(k.id))));
 $("which").addEventListener("change", () => choose($("which").value));
-$("resetLook").addEventListener("click", () => change(Object.fromEntries(Object.entries(values).filter(([id]) => !id.startsWith(`${look}.`))), `「${nameOf(look)}」回到遊戲現在的樣子。`));
-$("resetLight").addEventListener("click", () => change(Object.fromEntries(Object.entries(values).filter(([id]) => !id.startsWith("light."))), "光回到遊戲現在的樣子。"));
+$("resetLook").addEventListener("click", () => change(put(values, Object.fromEntries(lookBy(look).fields.map((f) => [`${look}.${f}`, get(`${look}.${f}`, game)]))), `「${nameOf(look)}」回到遊戲現在的樣子。`));
+$("resetLight").addEventListener("click", () => change(put(values, Object.fromEntries(LIGHTS.map(({ id }) => [id, get(id, game)]))), "光回到遊戲現在的樣子。"));
+$("scope").append(new Option("整個遊戲", ""), ...PLACES.map(({ id, name }) => new Option(name, id)));
+$("scope").addEventListener("change", () => turnTo($("scope").value));
+$("rejoin").addEventListener("click", () => change(Object.fromEntries(Object.entries(values).filter(([id]) => !id.startsWith(`${scope}/`))), "這些島跟整個遊戲一樣了。"));
+$("tree").addEventListener("click", () => { const stay = !valueOf("tree.keep", values); change(put(values, { "tree.keep": stay ? 1 : 0 }), stay ? "發光的樹保持原本的橘色。" : "發光的樹跟著風格變。"); });
 $("undo").addEventListener("click", () => travel(past, future));
 $("redo").addEventListener("click", () => travel(future, past));
 addEventListener("keydown", (e) => {
@@ -423,14 +510,14 @@ addEventListener("keydown", (e) => {
 // 前後對照
 function against() {
   const was = $("against").value;
-  $("against").replaceChildren(...PRESETS.map((p) => new Option(`和「${p.name}」比`, p.id)), ...(memo ? [new Option("和記下的樣子比", "memo")] : []));
+  $("against").replaceChildren(...STYLES.map((p) => new Option(`和「${p.name}」比`, p.id)), ...(memo ? [new Option("和記下的樣子比", "memo")] : []));
   $("against").value = [...$("against").options].some((o) => o.value === was) ? was : "now";
   side();
 }
 function side() {
   comparing = $("compare").getAttribute("aria-checked") === "true";
   for (const id of ["against", "split", "was", "is"]) $(id).hidden = !comparing;
-  $("was").textContent = $("against").value === "memo" ? "記下的樣子" : PRESETS.find((p) => p.id === $("against").value).name;
+  $("was").textContent = $("against").value === "memo" ? "記下的樣子" : STYLES.find((p) => p.id === $("against").value).name;
   $("split").style.left = `${split * 100}%`;
   $("split").setAttribute("aria-valuenow", Math.round(split * 100));
   redraw();
@@ -480,7 +567,7 @@ $("from").append(new Option("接著平常的進度", ""), ...STARTS.map(({ id, n
 $("from").addEventListener("change", () => refresh());
 $("name").addEventListener("input", keep);
 $("link").addEventListener("click", async () => {
-  const url = `${location.origin}${location.pathname}?style=${encodeURIComponent(pack(values))}`;
+  const url = `${location.origin}${location.pathname}?style=${encodeURIComponent(packed)}`;
   try { await navigator.clipboard.writeText(url); say("連結複製好了，貼給對方就行。"); } catch { say("瀏覽器不讓網頁複製，請改用「存成檔案」傳給對方。"); }
 });
 $("save").addEventListener("click", () => {
@@ -493,7 +580,7 @@ async function read(file) {
   try {
     const { name, values: to } = JSON.parse(await file.text());
     if (!to || typeof to !== "object" || Array.isArray(to)) throw Error("沒有 values");
-    if (Object.keys(to).length && !Object.keys(to).some((id) => KNOBS.has(id))) throw Error("認不得的數值");
+    if (Object.keys(to).length && !Object.keys(to).some(knobOf)) throw Error("認不得的數值");
     if (typeof name === "string" && name.trim()) $("name").value = name.slice(0, 40);
     change(to);
     keep();
@@ -511,6 +598,7 @@ function tab(name, focus = false) {
     $("tab-" + id).setAttribute("aria-selected", id === name);
     $("tab-" + id).tabIndex = id === name ? 0 : -1;
   }
+  if (name === "style" || name === "look") $("page-" + name).prepend($("where")); // 兩頁都要選調哪裡，共用同一個
   if (was) $("panel").scrollTop = 0;
   if (focus) $("tab-" + name).focus();
 }
@@ -541,7 +629,8 @@ globalThis.checkScene = {
 const shared = new URLSearchParams(location.search).get("style");
 if (shared !== null) { // 別人給的連結。原本的設計放在復原裡
   history.replaceState(null, "", location.pathname);
-  if (pack(unpack(shared)) !== pack(values)) { past.push(values); values = unpack(shared); }
+  const theirs = await fromLink(shared);
+  if (pack(theirs) !== pack(values)) { past.push(values); values = theirs; }
 }
 against();
 knobs();

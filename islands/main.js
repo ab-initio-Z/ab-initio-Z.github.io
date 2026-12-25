@@ -33,7 +33,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 // 光和 drift2/main.js 相同。畫面以島為中心不轉動，所以改轉天空和光
 const sky = createSky(renderer, false), turned = new THREE.Group();
 const { sun, stars, fill } = createLight(renderer, scene);
-loadStyle();
+await loadStyle();
 sun.position.copy(SUN).multiplyScalar(130);
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });

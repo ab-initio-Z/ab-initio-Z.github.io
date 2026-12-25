@@ -848,3 +848,33 @@ test("風格：每種材質的編號不重複，遊戲讀的檔案是好的", ()
   const { values } = JSON.parse(readFileSync(new URL("../drift2/style.json", import.meta.url), "utf8"));
   assert.deepEqual(STYLE.clean(values), values);
 });
+test("風格：島可以有自己的材質，沒有就跟整個遊戲一樣", () => {
+  const one = (set, slot) => [...set.kit.value.slice(slot * 12, slot * 12 + 12)], whole = { kit: STYLE.kitUniforms.uTone };
+  STYLE.applyStyle({ "wood.light": 80, "light.sun": 150 });
+  assert.deepEqual(one(STYLE.placeTones.heavy, 1), one(whole, 1));
+  STYLE.applyStyle({ "wood.light": 80, "heavy/own": 1, "heavy/wood.light": 50 });
+  assert.deepEqual([whole, STYLE.placeTones.heavy, STYLE.placeTones.light].map((t) => one(t, 1)[2]), [Math.fround(0.8), 0.5, Math.fround(0.8)]);
+  assert.deepEqual(STYLE.clean({ "heavy/wood.light": 50 }), {}, "沒有 own 就不算數");
+  assert.deepEqual(STYLE.clean({ "heavy/own": 1, "heavy/light.sun": 50, "heavy/tree.hue": 9, "nowhere/wood.light": 50, own: 1 }), { "heavy/own": 1 });
+  STYLE.applyStyle();
+});
+test("風格：全部一起調會乘上每一種，樹可以保持原本的顏色", () => {
+  const at = (slot, n) => STYLE.kitUniforms.uTone.value[slot * 12 + n], glow = STYLE.LOOKS.find((l) => l.id === "t15").slot;
+  STYLE.applyStyle({ "all.light": 50, "wood.light": 80, "all.rough": 80, "wood.rough": 60, "tree.hue": 90 });
+  assert.equal(at(1, 2), Math.fround(0.4));
+  assert.equal(at(1, 11), 1, "加起來超過就停在最大");
+  assert.equal(at(14, 2), 0.5);
+  assert.equal(STYLE.townUniforms.uTone.value[glow * 12 + 2], 1, "發光的窗不跟著變");
+  STYLE.applyStyle({ "all.light": 50, "tree.hue": 90, "tree.keep": 1 });
+  assert.deepEqual([at(14, 0), at(14, 1), at(14, 2)], [0, 1, 1]);
+  STYLE.applyStyle();
+});
+test("風格：連結壓縮過再打開一樣，舊的和壞掉的連結也不會出錯", async () => {
+  const { values } = JSON.parse(readFileSync(new URL("../drift2/style.json", import.meta.url), "utf8")), link = await STYLE.toLink(values);
+  assert.match(link, /^z\.[\w-]+$/);
+  assert.ok(link.length < 3000, `連結有 ${link.length} 字`);
+  assert.deepEqual(await STYLE.fromLink(link), values);
+  assert.deepEqual(await STYLE.fromLink("wood.light:80"), { "wood.light": 80 });
+  assert.deepEqual(await STYLE.fromLink(link.slice(0, 40)), {});
+  assert.deepEqual(await STYLE.fromLink(null), {});
+});

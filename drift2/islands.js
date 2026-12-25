@@ -8,6 +8,7 @@ import { KIND, SURFACE_GLSL, bump, surfaceUniforms } from "../drift/models/surfa
 import * as land from "../shard/terrain.js";
 import { KINDS } from "../shard/kinds.js";
 import { STYLES } from "../shard/styles.js";
+import { dress } from "./dry.js";
 import { DECK, EDGE_X, TREE } from "./home.js";
 import { alchemy } from "./props/alchemy.js";
 import { chest } from "./props/chest.js";
@@ -20,7 +21,7 @@ const KINDS_OF_ISLAND = [
   { land: "whole", style: "arcane", seed: 31, side: 56, rough: 0.7, pieces: 2, thick: 0.32 },
   { land: "fangs", style: "star", seed: 4, side: 70, rough: 0.5, pieces: 2, thick: 0.34 },
 ];
-// 每座島上的聚落是哪一種風格（settlement.js 的 FACTIONS）。第一座島沒有人住過，之後三種輪流
+// 每座島上的聚落是哪一種風格（settlement.js 的 FACTIONS，也是 drift/models/style.js 的 PLACES）。第一座島沒有人住過，之後三種輪流
 const SETTLERS = ["heavy", "light", "mixed"];
 export const settlerOf = (order) => (order > 0 ? SETTLERS[(order - 1) % SETTLERS.length] : null);
 const GAP = 0.45; // 島和漂浮物之間留多寬
@@ -29,6 +30,7 @@ export const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 const SHINE = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(1.5) });
 SOLID.userData.shared = SHINE.userData.shared = true;
 SOLID.userData.look = "land"; // 在風格編輯器裡是哪一種材質
+SOLID.userData.toned = true; // 會跟著風格變，見 dry.js 的 dress
 onStyle(() => SHINE.color.setScalar(1.5 * lightOf("glow") / 100));
 // 平常是素面。風格編輯器把紋路或凹凸調高時，才長出岩石的紋路
 SOLID.onBeforeCompile = (shader) => {
@@ -229,6 +231,7 @@ export function* island({ order, seed }) {
     group.add(prop.group);
   }
   if (town) group.add(town.group);
+  dress(group, faction); // 每種聚落的島可以有自己的風格
   const blocks = Object.values(spots).map(({ x, y, z, r }) => ({ x0: x, z0: z, x1: x, z1: z, y0: y - 1, y1: y + 1.4, r: r * 0.62 }));
   const walls = items.filter((i) => i.kind && !KINDS[i.kind].flat && i.kind !== "arch").map((i) => ({ x0: i.x * S, z0: i.z * S, x1: i.x * S, z1: i.z * S, y0: i.y * S - 1, y1: i.y * S + 2.2, r: i.r * (i.kind === "crystal" || i.kind === "rubble" ? 0.6 : 0.5) }));
   return {

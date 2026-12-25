@@ -34,6 +34,7 @@ export const FACTIONS = {
     small: [{ form: "tower", floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 2 }, { form: "house", wide: 1, deep: 1, floors: 1 }], ruin: 45, flag: "split", color: 0xff5ad0, cloth: 0x4b3a5a },
 };
 
+MATERIAL.userData.toned = true; // 會跟著風格變，見 dry.js 的 dress
 MATERIAL.userData.shared = true; // 離開島時不要清掉，下一座島還要用
 let ready = false;
 // 模型檔另外載入，遊戲不用等。第一座島沒有聚落，漂到第二座以前早就好了

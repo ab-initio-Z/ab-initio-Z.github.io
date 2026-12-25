@@ -176,6 +176,9 @@ const FINISH = /* glsl */ `
           vec2 texel = 1.0 / vec2(textureSize(uDepth, 0));
           vec2 way = texel * clamp(0.022 / (away * uLens.y * 2.0 * texel.y), 1.0, 3.0);
           float line = max(ridge(away, vec2(way.x, 0.0)), ridge(away, vec2(0.0, way.y)));
+          if (uRidgePower > 0.5 && line > 0.0) { // 稜線加強時，再看遠一倍的地方也凸才算，不到一格寬的縫才不會變成斷斷續續的虛線
+            line = min(line, max(ridge(away, vec2(way.x * 2.0, 0.0)), ridge(away, vec2(0.0, way.y * 2.0))));
+          }
           line = smoothstep(0.45, 1.1, line) * smoothstep(70.0, 25.0, away);
           col *= 1.0 + uRidgePower * line;
         }
