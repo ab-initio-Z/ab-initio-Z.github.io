@@ -5,8 +5,8 @@
 /* 數字和視角按鈕同一列，放不下時自動換行 */
 #foot { position: absolute; inset: auto 16px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 8px; pointer-events: none; }
 #stats { position: static; max-width: none; }
-#views { display: flex; gap: 8px; margin-left: auto; pointer-events: auto; }
-#views button { width: auto; padding: 4px 12px; }
+#views { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; pointer-events: auto; }
+#views button { width: auto; padding: 4px 12px; white-space: nowrap; }
 
 #lands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #lands button { padding: 4px 0; }
@@ -18,13 +18,3 @@
 #looks button { display: grid; gap: 4px; padding: 6px 8px; }
 #looks i { height: 24px; border: 1px solid var(--line); border-radius: 4px; background: var(--strip); }
 
-@media (max-width: 720px) {
-  body { grid-template-rows: minmax(0, 1fr) 52dvh; }
-  /* 提示自成一行，不要蓋住小小的畫面 */
-  #stage { grid-template-rows: auto minmax(0, 1fr); }
-  #hint { position: static; max-width: none; min-height: calc(2lh + 8px); padding: 4px 16px; border-radius: 0; background: none; font-size: 0.875rem; line-height: 1.5; }
-  #stats { display: none; }
-  #foot { inset: auto 8px 8px; }
-  #top header { display: contents; }
-  #top header a { align-self: center; }
-}

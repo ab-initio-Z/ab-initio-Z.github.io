@@ -13,7 +13,6 @@ const canvas = $("view");
 const { KINDS } = props;
 const STORE = "planet-design";
 
-const TOUCH = matchMedia("(pointer: coarse)").matches;
 const TOOLS = {
   raise: ["升高", "按住拖曳，把地面推高。從海上開始也可以，會長出新的陸地。"],
   lower: ["降低", "按住拖曳，把地面壓低。壓到海面下就變成海。"],
@@ -22,11 +21,11 @@ const TOOLS = {
   crater: ["隕石坑", "點一下撞出一個坑，筆刷越大坑越大。"],
   paint: ["塗地面", "選一種地面再塗。「自動」會依高度和坡度決定。"],
   put: ["擺東西", "選一種東西，點一下擺一個，拖曳會連續擺。"],
-  pick: ["選取", `點一個東西，可以拖動、轉向、縮放或刪除。${TOUCH ? "" : "按住 Shift 再點或拖出方框，可以選很多個。"}`],
+  pick: ["選取", "點一個東西，可以拖動、轉向、縮放或刪除。按住 Shift 再點或拖出方框，可以選很多個。"],
   erase: ["擦掉", "拖過的地方，擺的東西會消失，地形不變。"],
   look: ["轉視角", "拖曳轉動視角。"],
 };
-const MOVE = TOUCH ? "兩指可以隨時轉視角和縮放。" : "右鍵拖曳轉視角，滾輪縮放。";
+const MOVE = "右鍵拖曳轉視角，滾輪縮放。";
 const state = { tool: "raise", ground: 0, kind: "pine", chosen: [], style: "green", space: false };
 
 // ---------- 畫面 ----------
@@ -42,7 +41,6 @@ camera.position.set(0, 26, 72);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false; // 星球一直在正中央
-controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
 
 const fill = new THREE.HemisphereLight(0xd6e6ff, 0x5a6a90);
 const sun = new THREE.DirectionalLight(0xfff0dc);
@@ -458,28 +456,20 @@ function cancel() {
   $("box").hidden = true;
 }
 
-const fingers = new Set();
 canvas.addEventListener("pointerdown", (e) => {
-  fingers.add(e.pointerId);
   lastPointer = e;
-  if (fingers.size > 1) return cancel(); // 第二根手指放上來是要轉視角
   if (e.button === 0) begin(e);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (fingers.size > 1) return;
   lastPointer = e;
   aim(e);
   drag(e);
 });
-addEventListener("pointerup", (e) => {
-  fingers.delete(e.pointerId);
-  if (e.button === 0) finish();
-  if (e.pointerType === "touch") lastPointer = null;
-});
-addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); cancel(); lastPointer = null; });
+addEventListener("pointerup", (e) => { if (e.button === 0) finish(); });
+addEventListener("pointercancel", () => { cancel(); lastPointer = null; });
 canvas.addEventListener("pointerleave", () => { if (!stroke) lastPointer = null; });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-addEventListener("blur", () => { fingers.clear(); finish(); });
+addEventListener("blur", finish);
 
 // 鍵盤：畫面有焦點時可以轉視角，並在畫面中央使用工具
 const ball = new THREE.Spherical(), arm = new THREE.Vector3();
@@ -565,7 +555,6 @@ function setTool(tool) {
   $("powerRow").hidden = !SCULPT.includes(tool) && tool !== "crater";
   const look = tool === "look";
   controls.mouseButtons = { LEFT: look ? THREE.MOUSE.ROTATE : null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches.ONE = look ? THREE.TOUCH.ROTATE : null;
   canvas.style.cursor = look ? "grab" : tool === "pick" ? "pointer" : "crosshair";
   clearTimeout(hintTimer);
   $("hint").textContent = TOOLS[tool][1] + MOVE;

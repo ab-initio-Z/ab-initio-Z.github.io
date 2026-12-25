@@ -141,14 +141,6 @@ html, body {
 @media (max-width: 780px) {
   #start { flex-direction: column; }
 }
-/* 全螢幕按鈕也一樣放不下 */
-@media (max-width: 660px) {
-  #full { display: none; }
-}
-
-@media (max-width: 400px) {
-  #bar .button { padding: 0 12px; }
-}
 
 #dock {
   position: fixed;
@@ -162,7 +154,7 @@ html, body {
   pointer-events: none;
 }
 
-#bar > *, #panel, #pads { pointer-events: auto; }
+#bar > *, #panel { pointer-events: auto; }
 
 #panel {
   box-sizing: border-box;
@@ -204,30 +196,6 @@ html, body {
   height: 32px;
   margin: 0;
   accent-color: var(--accent);
-}
-
-#pads {
-  margin-left: auto;
-  display: none;
-  gap: 8px;
-}
-
-#pads .button {
-  min-width: 64px;
-  padding: 0 8px;
-  white-space: nowrap;
-  min-height: 56px;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* 觸控裝置：顯示按住移動的按鈕，收起鍵盤說明 */
-@media (pointer: coarse) {
-  #pads { display: flex; }
-  #keys, .key { display: none; }
-  #panel { gap: 16px; }
-  #speed { height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

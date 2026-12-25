@@ -118,7 +118,7 @@ html, body {
   gap: 8px;
   pointer-events: none;
 }
-#bar .button, #places, #acts, #build, #pads { pointer-events: auto; }
+#bar .button, #places, #acts, #build { pointer-events: auto; }
 
 /* 引導和背包：貼著左邊，不擋住前方 */
 #goal {
@@ -259,7 +259,7 @@ svg { width: 20px; height: 20px; flex: none; }
 
 #start { display: flex; flex-wrap: wrap; gap: 8px; }
 #modes {
-  position: relative; /* 選單的位置以這一排為準，窄螢幕才不會超出畫面 */
+  position: relative; /* 選單的位置以這一排為準，小視窗才不會超出畫面 */
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;
@@ -305,39 +305,14 @@ svg { width: 20px; height: 20px; flex: none; }
 }
 #dock > * { flex: none; max-width: 100%; }
 #dock > #message:empty { margin-bottom: -16px; } /* 沒有提示時不要多佔一段空白 */
-@media (max-width: 360px) {
-  #dock { gap: 8px; }
-  #screen:has(#bar.open) > #dock { display: none; } /* 這麼窄放不下選單和操作，看選單時先收起來 */
-  #dock > #message:empty { margin-bottom: -8px; }
-}
 #dock > #message { flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; }
 #acts .main { min-height: 48px; }
-#pads:empty { display: none; }
-
-#pads {
-  align-self: end;
-  display: none;
-  gap: 8px;
-}
-#pads .button {
-  min-width: 64px;
-  min-height: 56px;
-  padding: 0 8px;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
 
 /* 隱藏介面：只留畫面，可以截圖當桌面。show 是結束的演出 */
 :is(.bare, .show) :is(#top, #dock > :not(#message), #aim, #mark, #guide) { display: none; }
 #screen:has(#bar.open) #guide { display: none; }
 
-@media (pointer: coarse) {
-  #pads { display: flex; }
-  .key { display: none; }
-}
-/* 太窄或太矮（手機橫拿）時按鈕會排成很多行，擋住前方：只留選單、旅人筆記、靜音一排，其他按「選單」才出現。main.js 的 narrow 用同一個寬度 */
-@media (max-width: 660px) { #full { display: none; } }
+/* 瀏覽器放大到 200%，或視窗縮得很小時，按鈕會排成很多行，擋住前方：只留選單、旅人筆記、靜音一排，其他按「選單」才出現。main.js 的 narrow 用同一個大小 */
 @media (max-width: 660px), (max-height: 480px) {
   #bar { justify-content: flex-start; }
   #bar > #quiet { margin-left: auto; }
@@ -348,20 +323,11 @@ svg { width: 20px; height: 20px; flex: none; }
 @media (min-width: 660.02px) and (min-height: 480.02px) {
   #menu { display: none; }
 }
-/* 手機橫拿：畫面很矮，下一步和背包排成一排，不要往下疊 */
+/* 寬但很矮：下一步和背包排成一排，不要往下疊 */
 @media (min-width: 660.02px) and (max-height: 480px) {
   #notes { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 8px; }
   #bag { gap: 4px 12px; }
   #bag .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (max-width: 480px) {
-  #bag .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 只看圖示和數量，名稱留給螢幕報讀器 */
-  #trade, #notebook { padding: 16px; }
-  #notebook { padding-bottom: 0; }
-  #notebook form { padding-bottom: 16px; }
-  #bar .button { padding: 0 10px; }
-  #bag { gap: 4px 12px; padding: 8px 12px; }
-  #bag li { gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #veil, #veil.quick, #message, .button { transition: none; }

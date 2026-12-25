@@ -27,7 +27,7 @@ function reset() {
   food = randomFood();
   state = "ready";
   scoreText.textContent = 0;
-  messageText.textContent = "按方向鍵、WASD，或在畫面上滑動開始";
+  messageText.textContent = "按方向鍵或 WASD 開始";
 }
 
 const onSnake = (cell) => snake.some((s) => s.x === cell.x && s.y === cell.y);
@@ -98,26 +98,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// 手機：滑動轉彎，結束後點一下重來
-let touchStart = null;
-canvas.addEventListener("pointerdown", (e) => {
-  if (state === "over") {
-    reset();
-    draw();
-    return;
-  }
-  touchStart = { x: e.clientX, y: e.clientY };
+// 結束後點一下畫面也能重來
+canvas.addEventListener("pointerdown", () => {
+  if (state !== "over") return;
+  reset();
+  draw();
 });
-canvas.addEventListener("pointermove", (e) => {
-  if (!touchStart) return;
-  const dx = e.clientX - touchStart.x;
-  const dy = e.clientY - touchStart.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-  turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
-  touchStart = { x: e.clientX, y: e.clientY }; // 不放手也能連續轉彎
-});
-window.addEventListener("pointerup", () => (touchStart = null));
-window.addEventListener("pointercancel", () => (touchStart = null));
 
 reset();
 draw();

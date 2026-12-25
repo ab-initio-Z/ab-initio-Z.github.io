@@ -14,7 +14,6 @@ const { KINDS, floats } = props;
 const { clamp, degToRad, radToDeg, euclideanModulo } = THREE.MathUtils;
 const STORE = "shard-design";
 
-const TOUCH = matchMedia("(pointer: coarse)").matches;
 const TOOLS = {
   raise: ["升高", "按住拖曳，把地表推高。"],
   lower: ["降低", "按住拖曳，把地表壓低。"],
@@ -25,12 +24,12 @@ const TOOLS = {
   break: ["敲開", "拖過的地方整塊敲掉，畫一條線就能把岩塊切成兩塊。"],
   mend: ["補岩", "在虛空拖曳，長出新的岩石。從岩塊邊緣開始拖會接在一起。"],
   put: ["擺東西", "選一種東西，點一下擺一個，拖曳會連續擺。"],
-  pick: ["選取", `點一個東西，可以拖動、轉向、縮放或刪除。${TOUCH ? "" : "按住 Shift 再點或拖出方框，可以選很多個。"}`],
+  pick: ["選取", "點一個東西，可以拖動、轉向、縮放或刪除。按住 Shift 再點或拖出方框，可以選很多個。"],
   erase: ["擦掉", "拖過的地方，擺的東西會消失，岩塊不變。"],
   look: ["轉視角", "拖曳轉動視角，也可以從底下往上看。"],
 };
-const MOVE = TOUCH ? "兩指可以隨時轉視角和縮放。" : "右鍵拖曳轉視角，滾輪縮放。";
-const LOOKING = TOUCH ? "拖曳轉視角，兩指縮放。" : "拖曳轉視角，滾輪縮放。";
+const MOVE = "右鍵拖曳轉視角，滾輪縮放。";
+const LOOKING = "拖曳轉視角，滾輪縮放。";
 const GOTO = "想動手改，按「捏塑」。";
 
 // make 是產生這片殘骸用的設定；look 是背景和魔力微粒
@@ -51,7 +50,6 @@ scene.background = new THREE.Color();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 2400);
 const controls = new OrbitControls(camera, canvas);
 controls.maxPolarAngle = Math.PI - 0.05; // 可以看到底部
-controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
 const fill = new THREE.HemisphereLight(0xdfe8ff, 0x8a8494, 1.9); // 下面的光是魔力的顏色
 const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
 sun.castShadow = true;
@@ -554,28 +552,20 @@ function cancel() {
   $("box").hidden = true;
 }
 
-const fingers = new Set();
 canvas.addEventListener("pointerdown", (e) => {
-  fingers.add(e.pointerId);
   lastPointer = e;
-  if (fingers.size > 1) return cancel(); // 第二根手指放上來是要轉視角
   if (e.button === 0) begin(e);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (fingers.size > 1) return;
   lastPointer = e;
   aim(e);
   drag(e);
 });
-addEventListener("pointerup", (e) => {
-  fingers.delete(e.pointerId);
-  if (e.button === 0) finish();
-  if (e.pointerType === "touch") lastPointer = null;
-});
-addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); cancel(); lastPointer = null; });
+addEventListener("pointerup", (e) => { if (e.button === 0) finish(); });
+addEventListener("pointercancel", () => { cancel(); lastPointer = null; });
 canvas.addEventListener("pointerleave", () => { if (!stroke) lastPointer = null; });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-addEventListener("blur", () => { fingers.clear(); finish(); });
+addEventListener("blur", finish);
 
 // 鍵盤：畫面有焦點時可以轉視角，並在畫面中央使用工具
 const ball = new THREE.Spherical(), arm = new THREE.Vector3();
@@ -655,7 +645,7 @@ function choice(parent, entries, pick) {
 }
 const press = (parent, value) => { for (const b of parent.children) b.setAttribute("aria-pressed", b.dataset.value === String(value)); };
 
-// 讓滑鼠、手指和提示符合目前的工具
+// 讓滑鼠和提示符合目前的工具
 function useTool() {
   const tool = toolNow(), looking = tool === "look";
   $("groundRow").hidden = tool !== "paint";
@@ -664,7 +654,6 @@ function useTool() {
   $("radiusRow").hidden = ["put", "pick", "look"].includes(tool);
   $("powerRow").hidden = !SCULPT.includes(tool) && tool !== "crater";
   controls.mouseButtons = { LEFT: looking ? THREE.MOUSE.ROTATE : null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches.ONE = looking ? THREE.TOUCH.ROTATE : null;
   canvas.style.cursor = looking ? "grab" : tool === "pick" ? "pointer" : "crosshair";
   clearTimeout(hintTimer);
   $("hint").textContent = hint();

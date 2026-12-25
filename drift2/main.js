@@ -40,7 +40,6 @@ import { ANIMALS } from "./game/animals.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("view"), veil = $("veil"), message = $("message");
-const weak = matchMedia("(pointer: coarse)").matches; // 手機和平板：關掉比較重的效果
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const { clamp, smoothstep } = THREE.MathUtils;
 const ease = (k, dt) => 1 - Math.exp(-dt * k);
@@ -57,9 +56,9 @@ scene.fog = new THREE.Fog(SPACE, 380, 1250); // 只是讓遠方的東西慢慢�
 const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 4000);
 camera.rotation.order = "YXZ";
 
-const spinHole = createHole(renderer, weak);
-const sky = createSky(renderer, weak), plane = createPlane(), dust = createDust(weak);
-const weather = createWeather({ weak, calm }), kun = createKun();
+const spinHole = createHole(renderer);
+const sky = createSky(renderer), plane = createPlane(), dust = createDust();
+const weather = createWeather({ calm }), kun = createKun();
 // 從調整頁（tune/）過來試玩時，網址會帶著改過的數值，或從哪裡開始（game/starts.js）。進度分開記，不會蓋掉平常玩的
 const query = new URLSearchParams(location.search), trial = query.get("tune") ?? (query.has("from") ? "" : null);
 if (trial !== null) apply(unpack(trial));
@@ -83,7 +82,7 @@ const onDeck = deckFloor(home, (x, z) => garden.covers(x, z));
 
 const light = createLight(renderer, scene), sunLight = light.sun;
 await loadStyle();
-sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
+sunLight.shadow.mapSize.setScalar(2048);
 sunLight.shadow.radius = 0.2; // 見 drift/shadow.js
 Object.assign(sunLight.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });
 scene.add(sunLight, sunLight.target, light.stars, light.fill);
@@ -92,7 +91,7 @@ scene.add(sunLight, sunLight.target, light.stars, light.fill);
   scene.environment = maker.fromScene(new THREE.Scene().add(sky.group.children[0].clone()), 0, 0.1, 10).texture;
   maker.dispose();
 }
-if (!weak) { // 樹的光會投出影子
+{ // 樹的光會投出影子
   const { shadow } = Object.assign(home.lights[0], { castShadow: true });
   shadow.mapSize.set(512, 512);
   shadow.camera.near = 0.6;
@@ -120,7 +119,7 @@ function aimSun(middle) {
 /* ---------- 沿路的東西：快到時才做，漂過去就移除 ---------- */
 
 const drifters = (station) => flotsam({ ...station, taken: (key) => game.state.taken[key] });
-const river = function* ({ seed }) { return { ...createRiver(sky.band, seed, weak), walls: [] }; };
+const river = function* ({ seed }) { return { ...createRiver(sky.band, seed), walls: [] }; };
 const MAKERS = { island, manta, jelly, river, ring, ruin, stones, flotsam: drifters };
 const AHEAD = { island: 850, manta: 620, jelly: 560, river: 1100, ring: 1250, ruin: 1000, stones: 700 };
 const BEHIND = { island: 380, manta: 260, jelly: 260, river: 700, ring: 420, ruin: 480, stones: 480 };
@@ -330,37 +329,26 @@ addEventListener("blur", () => keys.clear());
 // 按著 Ctrl 下降時再按 W，瀏覽器會關掉分頁。全螢幕時可以擋住，其他時候只能先問一聲
 addEventListener("beforeunload", (e) => { if (pressed("ControlLeft", "ControlRight")) e.preventDefault(); });
 
-const touches = new Map();
-let pinch = 0, dragged = 0;
+let held = null, dragged = 0; // 按著滑鼠時，上一次的位置；這一下一共拖了多遠
 canvas.addEventListener("pointerdown", (e) => {
   if (show) return endShow();
-  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  held = [e.clientX, e.clientY];
   if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId); // 滑鼠鎖住時不能再抓
   else if (e.button === 0) (hand ? putDown : throwHook)(); // 滑鼠鎖住時，點一下就是用手上的東西
   dragged = 0;
-  pinch = 0;
   openMenu(false);
 });
 canvas.addEventListener("pointermove", (e) => {
-  const last = touches.get(e.pointerId);
-  if (!last || document.pointerLockElement) return;
-  const dx = e.clientX - last[0], dy = e.clientY - last[1];
-  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (!held || document.pointerLockElement) return;
+  const dx = e.clientX - held[0], dy = e.clientY - held[1];
+  held = [e.clientX, e.clientY];
   waking = false;
-  if (touches.size === 1) {
-    dragged += Math.abs(dx) + Math.abs(dy);
-    look.yaw += dx * 0.005;
-    look.pitch = clamp(look.pitch + dy * 0.005, -1.45, 1.45);
-  } else { // 兩指：拉近拉遠
-    const [a, b] = [...touches.values()], wide = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (pinch) zoom(pinch / wide);
-    pinch = wide;
-    dragged = 99;
-  }
+  dragged += Math.abs(dx) + Math.abs(dy);
+  look.yaw += dx * 0.005;
+  look.pitch = clamp(look.pitch + dy * 0.005, -1.45, 1.45);
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (e) => {
-  touches.delete(e.pointerId);
-  pinch = 0;
+  held = null;
   if (type !== "pointerup" || dragged >= 8) return;
   if (document.body.classList.contains("bare")) showUi(true); // 點一下叫回介面
   else if (e.pointerType === "mouse" && !document.pointerLockElement) {
@@ -389,7 +377,7 @@ canvas.addEventListener("wheel", (e) => {
 
 /* ---------- 介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "menu", "book", "go", "places", "person", "free", "full", "quiet", "hide", "again", "aim", "mark", "pads", "up", "down", "hop"].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(["bar", "menu", "book", "go", "places", "person", "free", "full", "quiet", "hide", "again", "aim", "mark"].map((id) => [id, $(id)]));
 for (const button of document.querySelectorAll("button")) button.addEventListener("click", (e) => e.detail && button.blur()); // 用滑鼠按完，空白鍵還是跳
 
 let sure = false; // 清掉進度要按兩次
@@ -401,7 +389,7 @@ function openPlaces(open, focus) {
   if (open) ui.places.style.maxHeight = `${Math.max(innerHeight - ui.places.getBoundingClientRect().top - 16, 120)}px`; // 放不下就捲動
   if (focus) (open ? ui.places.querySelector("button") : ui.go).focus();
 }
-// 窄螢幕：上排只留選單、旅人筆記、靜音，其他收在選單裡
+// 放大到 200% 或視窗很小時：上排只留選單、旅人筆記、靜音，其他收在選單裡
 function openMenu(open, focus) {
   if (!open) openPlaces(false);
   const inside = !open && ui.bar.contains(document.activeElement);
@@ -437,14 +425,14 @@ function showUi(visible) {
   if (visible) return say("");
   openMenu(false);
   document.activeElement?.blur();
-  say(weak ? "點一下畫面，叫回介面" : "按 H 或點一下畫面，叫回介面", 0, 2600);
+  say("按 H 或點一下畫面，叫回介面", 0, 2600);
 }
 ui.hide.addEventListener("click", () => showUi(false));
 
 // 自由鏡頭和 Minecraft 的觀察者一樣：從旅人的眼睛開始飛，離開時旅人直接落到鏡頭正下方
 function toggleFree() {
   setFree(!free.on);
-  if (free.on) return say(weak ? "拖曳看四周，按住按鈕飛行" : "WASD 飛行，Space、Ctrl 上升下降，滾輪調整速度，按 O 降落", 0, 6000);
+  if (free.on) return say("WASD 飛行，Space、Ctrl 上升下降，滾輪調整速度，按 O 降落", 0, 6000);
   say("");
   player.landBelow(camera.position, grounds(), look.yaw);
   const { place } = player, gap = place === home ? 0 : place.s - s;
@@ -464,8 +452,6 @@ function setFree(on) {
   ui.free.textContent = on ? "在這裡降落" : "自由鏡頭";
   ui.person.hidden = on;
   ui.bar.classList.toggle("flying", on);
-  ui.up.hidden = ui.down.hidden = !on;
-  ui.hop.hidden = on;
 }
 ui.free.addEventListener("click", toggleFree);
 
@@ -478,7 +464,7 @@ function toggleView() {
 ui.person.addEventListener("click", toggleView);
 
 // 全螢幕時請瀏覽器把移動用的按鍵都交給遊戲，Ctrl+W 才不會關掉分頁。只有 Chrome、Edge 這類瀏覽器做得到
-ui.full.hidden = weak || !navigator.keyboard?.lock || !document.fullscreenEnabled;
+ui.full.hidden = !navigator.keyboard?.lock || !document.fullscreenEnabled;
 ui.full.addEventListener("click", async () => {
   try {
     if (document.fullscreenElement) return await document.exitFullscreen();
@@ -533,18 +519,6 @@ for (const button of ui.places.querySelectorAll("[data-to]")) button.addEventLis
   if (!e.detail) (ui.go.offsetParent ? ui.go : ui.menu).focus();
 });
 
-// 觸控按鈕：按住等於按住對應的按鍵
-for (const pad of ui.pads.querySelectorAll("button")) {
-  pad.addEventListener("pointerdown", (e) => {
-    pad.setPointerCapture(e.pointerId);
-    waking = false;
-    if (pad.dataset.key === "Space") jump = true;
-    keys.add(pad.dataset.key);
-  });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(type, () => keys.delete(pad.dataset.key));
-  pad.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-
 /* ---------- 勾索、採集、建造、煉金台 ---------- */
 
 const here = new THREE.Vector3();
@@ -570,7 +544,7 @@ const hud = createHud(game, {
   onBuild: hold,
   onKind: pickKind,
   onPick: (name) => { sound.play(name); heat = 1; },
-  how: weak ? [["拖曳", "看四周"], ["按住「前進」", "往看的方向走"], ["「跳」", "跳一下"]] : [["W A S D", "走動"], ["滑鼠", "看四周。先點一下畫面，按 Esc 放開"], ["Space", "跳"], ["其他", "按鈕上寫著對應的按鍵"]],
+  how: [["W A S D", "走動"], ["滑鼠", "看四周。先點一下畫面，按 Esc 放開"], ["Space", "跳"], ["其他", "按鈕上寫著對應的按鍵"]],
   onPet: (kind, out) => (out ? letOut(kind) : putBack(kind)),
   onLearn(id) {
     if (!game.learn(id)) return "";
@@ -885,7 +859,7 @@ function live(dt) {
   else if (hinted && !hand && player.place === home && !message.textContent && !game.state.done.wall && game.state.plates.length && game.canPlace("wall") && game.state.done.plant) { hinted = false; say("枝條和石塊夠了，可以在地基的邊上裝牆，蓋自己的屋子。", 0, 6500); }
   else if (offered && !hand && player.place === home && !message.textContent && game.state.done.wall && game.canRod()) { offered = false; say("材料夠做一支釣竿了。木筏右邊的釣竿座旁，或甲板邊緣都能做。", 0, 7000); }
   else if (raining && !wet) say("下起光雨了，樹會長得快一點。", 0, 5500);
-  else if (news.length && !hand && !hud.busy && !message.textContent) say(`第一次遇見${news.splice(0).map((what) => NEWS[what] ?? ANIMALS[what]?.name ?? ITEMS[what].name).join("、")}，藍圖多了 1 點。${weak ? "打開" : "按 N 打開"}旅人筆記，可以學新的本事。`, 0, 7000);
+  else if (news.length && !hand && !hud.busy && !message.textContent) say(`第一次遇見${news.splice(0).map((what) => NEWS[what] ?? ANIMALS[what]?.name ?? ITEMS[what].name).join("、")}，藍圖多了 1 點。按 N 打開旅人筆記，可以學新的本事。`, 0, 7000);
   wet = raining;
   if (got.length && !hud.busy) say(angled ? (found ? `釣到${found}，裡面有 ${got.join("、")}` : `釣到 ${got.join("、")}${tip && `。${tip}`}`) : found ? `勾到${found}，裡面有 ${got.join("、")}` : `拿到 ${got.join("、")}${tip && `。${tip}`}`, 0, found || tip ? 6000 : 3500);
   else if (tip) say(tip, 0, 6000);
@@ -915,7 +889,7 @@ function live(dt) {
 }
 
 // 操作提示：留到玩家真的走動過才收起來，中間被別的話蓋掉也會再出現
-const HOW = weak ? "拖曳看四周，按住「前進」走動" : "按 WASD 走動。點一下畫面，就能用滑鼠看四周";
+const HOW = "按 WASD 走動。點一下畫面，就能用滑鼠看四周";
 let learned = !!game.state.s, walked = 0;
 
 let dirty = false, saving = true, kept = 0;
@@ -962,7 +936,7 @@ function touchRune({ on, kind }) {
       say(record.text, 600, 8600);
       if (record.fresh) {
         sound.play("plant");
-        sayTimers.push(setTimeout(() => say(game.ready ? "十個符文都找齊了。回到樹旁，觸碰樹上的符文。" : `找到一個符文，樹的氧氣範圍變成 ${game.airRadius} 公尺，藍圖多了 1 點。${weak ? "" : "按 N "}打開旅人筆記，可以學新的本事。`, 0, 8000), 9400));
+        sayTimers.push(setTimeout(() => say(game.ready ? "十個符文都找齊了。回到樹旁，觸碰樹上的符文。" : `找到一個符文，樹的氧氣範圍變成 ${game.airRadius} 公尺，藍圖多了 1 點。按 N 打開旅人筆記，可以學新的本事。`, 0, 8000), 9400));
       }
       return;
     }
@@ -1106,7 +1080,7 @@ function startShow() {
     document.body.classList.add("show");
     finale.play();
     sound.play("finale");
-    say(weak ? "點一下畫面跳過" : "按任意鍵跳過", 2500, 5500, true);
+    say("按任意鍵跳過", 2500, 5500, true);
   });
 }
 function endShow() {
@@ -1184,7 +1158,7 @@ function moveCamera(dt) {
 const post = createPost(renderer);
 
 // 跑不動時自動關掉比較重的效果，還是慢就降低解析度
-const quality = { full: !weak, ratio: 1.5, slow: 0, total: 0, count: 0 };
+const quality = { full: true, ratio: 1.5, slow: 0, total: 0, count: 0 };
 function watchSpeed(dt) {
   if (clock < 8 || dt >= 0.1) return; // 開場和切換分頁時不算
   quality.total += dt;

@@ -1,7 +1,7 @@
 // 光雨的畫面：落下的光點、碰到地面的一圈光、天空和周圍的顏色。什麼時候下、下多大在 game/rain.js
 //   rain 和 clear 都是 0 到 1。下雨時天空泛青綠，和石碑的光同一個色系；放晴時泛暖金，和樹同一個色系
 //   光點跟著漂浮物走，所以漂得再快，看起來還是直直落下。小屋和二樓的屋簷下不會淋到
-// createWeather({ weak, calm }) 回傳 { group, update(dt, t, { rain, clear, home, player, floor }) }
+// createWeather({ calm }) 回傳 { group, update(dt, t, { rain, clear, home, player, floor }) }
 //   home 是漂浮物的 group；player 是旅人的世界座標；floor(x, z) 給淋得到雨的地面高度（世界座標），沒有就是 null
 //   calm（減少動態）：光點停在空中，慢慢變亮變暗，也沒有落地的光
 import * as THREE from "three";
@@ -27,11 +27,11 @@ export const deckFloor = (home, covers = () => false) => (x, z) => { // covers�
   return y === null ? null : home.group.localToWorld(spot.setY(y)).y;
 };
 
-export function createWeather({ weak = false, calm = false } = {}) {
+export function createWeather({ calm = false } = {}) {
   const group = new THREE.Group(), random = randomFrom(1450);
 
   /* 落下的光點 */
-  const N = weak ? 1100 : 2600, at = new Float32Array(N * 3), look = new Float32Array(N * 2);
+  const N = 2600, at = new Float32Array(N * 3), look = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
     at.set([random(), random(), random()], i * 3);
     look.set([random(), random()], i * 2);
@@ -89,7 +89,7 @@ export function createWeather({ weak = false, calm = false } = {}) {
   drops.renderOrder = 4;
 
   /* 落地：一圈往外散開的光 */
-  const M = calm ? 0 : weak ? 26 : 60, born = new Float32Array(M).fill(-9), rings = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  const M = calm ? 0 : 60, born = new Float32Array(M).fill(-9), rings = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { uTime: uniforms.uTime, uClear: CLEAR },
     vertexShader: /* glsl */ `
       attribute float aBorn;

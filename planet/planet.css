@@ -162,25 +162,4 @@ button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0
 .p-ratio span { padding: 8px 12px; }
 .p-ratio p { grid-column: 1 / -1; }
 
-/* 窄螢幕：畫面在上，工具在下 */
-@media (max-width: 720px) {
-  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 54dvh; }
-  /* 標題和復原排成一列，把高度留給工具 */
-  #top { grid-template-columns: 1fr auto; gap: 4px 12px; padding-top: 8px; }
-  #top header { align-items: center; flex-wrap: nowrap; }
-  #top h1 { display: none; }
-  #top .row { grid-template-columns: auto auto auto; }
-  #top .row button { padding: 4px clamp(4px, 2.4vw, 12px); }
-  #tabs { grid-column: 1 / -1; }
-  /* 工具排成兩列，選了之後不用捲就看得到選項 */
-  #tools { grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  #tools button { padding: 4px 0; }
-  #tools button:nth-child(n + 7) { margin-top: 0; }
-  #tools button:last-child { grid-column: auto; }
-  #panel { scroll-padding-top: 112px; }
-  #hint { top: 8px; left: 8px; }
-  #stats { bottom: 8px; left: 8px; }
-  #hint, #stats { padding: 4px 8px; line-height: 1.4; }
-}
-@media (pointer: coarse) { .slider input { height: 44px; } }
 .p-harmony + .note { margin-top: 12px; }

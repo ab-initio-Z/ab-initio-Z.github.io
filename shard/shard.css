@@ -13,7 +13,3 @@
 #kindRow h3 { margin: 16px 0 8px; }
 #kindRow h3:first-child { margin-top: 0; }
 
-@media (max-width: 720px) {
-  #tools { grid-template-columns: repeat(4, 1fr); }
-  #tools button:nth-child(n + 9) { margin-top: 0; }
-}

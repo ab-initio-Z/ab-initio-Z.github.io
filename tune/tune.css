@@ -59,9 +59,4 @@ fieldset p { font-size: 0.9375rem; }
 #starts small { display: block; }
 #changes small { display: block; overflow-wrap: anywhere; }
 
-@media (max-width: 860px) {
-  body { grid-template-columns: minmax(0, 1fr); }
-  main { padding: 16px 16px 32px; }
-  aside { position: static; height: auto; padding: 24px 16px 48px; border-left: 0; border-top: 1px solid var(--grid); }
-}
 .button:disabled { border-style: dashed; color: var(--soft); cursor: default; }

@@ -7,11 +7,11 @@ import { COMMON_GLSL, SPIRAL_GLSL, BAND_GLSL } from "./galaxy-paint.js";
 export const SPIRAL = { value: null }; // 正面朝上的漩渦星系
 export const BAND = { value: null };   // 銀河帶，左右可以無縫接續
 
-export function paintGalaxies(renderer, weak) {
+export function paintGalaxies(renderer) {
   const paint = (code, call, w, h, wrapS) => {
     const target = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, wrapS,
-      minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: weak ? 2 : 8,
+      minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8,
     });
     const quad = new FullScreenQuad(new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -26,7 +26,7 @@ export function paintGalaxies(renderer, weak) {
     quad.dispose();
     return target.texture;
   };
-  const size = weak ? 1024 : 2048;
+  const size = 2048;
   SPIRAL.value = paint(SPIRAL_GLSL, "paintSpiral(vUv * 2.0 - 1.0)", size, size, THREE.ClampToEdgeWrapping);
   BAND.value = paint(BAND_GLSL, "paintBand(vec2(vUv.x, vUv.y * 2.0 - 1.0))", size * 2, size / 2, THREE.RepeatWrapping);
 }

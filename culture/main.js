@@ -13,7 +13,6 @@ const STORE = "culture-design", KEPT = "culture-kept", MAX = 3000;
 const TAU = Math.PI * 2;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const round = (n, by) => Math.round(n * by) / by;
-const TOUCH = matchMedia("(pointer: coarse)").matches;
 
 const all = (id) => Object.fromEntries(MIX_SLOTS.map((s) => [s, id]));
 const PALETTE = { main: "主體", second: "次要", trim: "框線", roof: "屋頂", accent: "重點", metal: "金屬", glow: "發光" };
@@ -182,12 +181,12 @@ function fromHash(text) {
 // ---------- 小工具 ----------
 
 let hintTimer;
-const MOVE = TOUCH ? "拖曳轉視角，兩指縮放和平移。" : "拖曳轉視角，右鍵拖曳平移，滾輪縮放。";
+const MOVE = "拖曳轉視角，右鍵拖曳平移，滾輪縮放。";
 const hint = () => {
   if (state.page !== "parts") return MOVE;
-  if (state.tool === "put") return state.part ? `點一下擺上「${title(state.part)}」，可以疊在別的部件上。${TOUCH ? "" : "按 R 轉 90 度。"}` : "先從素材庫選一個部件。";
+  if (state.tool === "put") return state.part ? `點一下擺上「${title(state.part)}」，可以疊在別的部件上。按 R 轉 90 度。` : "先從素材庫選一個部件。";
   if (state.tool === "erase") return "點一下就刪除那個部件。";
-  return `點一下選取，再拖曳就能移動。${TOUCH ? "" : "按住 Shift 可以加選或拉方框。"}`;
+  return "點一下選取，再拖曳就能移動。按住 Shift 可以加選或拉方框。";
 };
 function say(text) {
   $("hint").textContent = text;
@@ -445,7 +444,7 @@ function showLibrary() {
     const part = sample(culture, slot), c = make("canvas", { width: view.THUMB, height: view.THUMB }), name = partName(culture, slot), b = make("button", {}, c, make("span", { textContent: byCulture ? name : `${CULTURES[culture].name}　${name}` }));
     c.setAttribute("aria-hidden", "true");
     b.setAttribute("aria-pressed", state.part?.culture === culture && state.part?.slot === slot);
-    b.onclick = () => { state.part = part; for (const o of $("shelf").children) o.setAttribute("aria-pressed", o === b); choose([]); useTool("put"); if (matchMedia("(max-width: 720px)").matches) say(hint()); };
+    b.onclick = () => { state.part = part; for (const o of $("shelf").children) o.setAttribute("aria-pressed", o === b); choose([]); useTool("put"); };
     queueMicrotask(() => view.thumb(part, c));
     return b;
   }));
@@ -518,10 +517,9 @@ function showNotes() {
   $("notes").replaceChildren(...[["主調", lead], ["造型", clash], ["明暗", tone]].flatMap(([t, d]) => [make("dt", { textContent: t }), make("dd", { textContent: d })]), make("dt", { textContent: "整體傾向（依面積加權）" }), make("dd", {}, table));
 }
 
-// ---------- 滑鼠、手指和鍵盤 ----------
+// ---------- 滑鼠和鍵盤 ----------
 
 let stroke = null;
-const fingers = new Set();
 const snap = (n) => Math.round(n / state.snap) * state.snap;
 
 // 部件要放在哪裡：指到平面就疊上去，紋飾會貼在牆上，指到側面就放在旁邊的地上
@@ -557,9 +555,7 @@ function tap(shift) {
 // 用 capture 比轉視角的程式先收到，才能決定這一下是移動部件還是轉視角
 $("scene").addEventListener("pointerdown", (e) => {
   if (e.target !== canvas) return;
-  fingers.add(e.pointerId);
   lastPointer = e;
-  if (fingers.size > 1) { cancel(); return; }
   if (e.button !== 0) return;
   view.aim(e.clientX, e.clientY);
   stroke = { sx: e.clientX, sy: e.clientY, shift: e.shiftKey };
@@ -572,7 +568,7 @@ $("scene").addEventListener("pointerdown", (e) => {
   }
 }, true);
 addEventListener("pointermove", (e) => {
-  if (!stroke || fingers.size > 1) { if (e.target === canvas && e.pointerType !== "touch") lastPointer = e; return; }
+  if (!stroke) { if (e.target === canvas) lastPointer = e; return; }
   lastPointer = e;
   if (!stroke.far && Math.hypot(e.clientX - stroke.sx, e.clientY - stroke.sy) < 5) return;
   stroke.far = true;
@@ -612,15 +608,11 @@ function cancel() {
   view.controls.enabled = true;
   $("box").hidden = true;
 }
-addEventListener("pointerup", (e) => {
-  const mine = fingers.delete(e.pointerId);
-  if (mine && e.button === 0) finish(e);
-  if (e.pointerType === "touch") { lastPointer = null; view.preview(null); }
-});
-addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); cancel(); lastPointer = null; });
+addEventListener("pointerup", (e) => { if (stroke && e.button === 0) finish(e); });
+addEventListener("pointercancel", () => { cancel(); lastPointer = null; });
 canvas.addEventListener("pointerleave", () => { if (!stroke) { lastPointer = null; view.preview(null); } });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-addEventListener("blur", () => { fingers.clear(); cancel(); });
+addEventListener("blur", cancel);
 
 canvas.addEventListener("keydown", (e) => {
   const by = { ArrowLeft: [-0.1, 0, 1], ArrowRight: [0.1, 0, 1], ArrowUp: [0, -0.08, 1], ArrowDown: [0, 0.08, 1], "+": [0, 0, 0.9], "=": [0, 0, 0.9], "-": [0, 0, 1.1] }[e.key];

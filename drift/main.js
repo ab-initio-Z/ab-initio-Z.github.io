@@ -18,7 +18,6 @@ const veil = document.getElementById("veil");
 const message = document.getElementById("message");
 
 const renderer = new THREE.WebGLRenderer({ canvas }); // 反鋸齒在 post.js 裡做
-const weak = matchMedia("(pointer: coarse)").matches; // 手機和平板：關掉比較重的效果
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
@@ -32,8 +31,8 @@ const UNDERWATER = 1; // 整個在水下的東西放這一層，水面倒影就�
 camera.layers.enable(UNDERWATER);
 
 const time = { value: 0 };
-const spinHole = createHole(renderer, weak);
-paintGalaxies(renderer, weak);
+const spinHole = createHole(renderer);
+paintGalaxies(renderer);
 const dome = createDome(time);
 const water = createWater(time);
 const raft = createBoat();
@@ -56,7 +55,7 @@ scene.add(ambient, skyLight, fill);
 }
 const sunLight = new THREE.DirectionalLight(SUN_COLOR, 1.35);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.setScalar(weak ? 1024 : 2048);
+sunLight.shadow.mapSize.setScalar(2048);
 sunLight.shadow.radius = 0.2; // 見 shadow.js
 sunLight.shadow.normalBias = 0.06;
 Object.assign(sunLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
@@ -75,13 +74,11 @@ function aimSun(middle) {
 }
 
 // 掛燈會投出影子
-if (!weak) {
-  raft.light.castShadow = true;
-  raft.light.shadow.mapSize.set(512, 512);
-  raft.light.shadow.camera.near = 0.35; // 燈罩自己不要擋光
-  raft.light.shadow.normalBias = 0.05;
-  raft.light.shadow.radius = 2.5;
-}
+raft.light.castShadow = true;
+raft.light.shadow.mapSize.set(512, 512);
+raft.light.shadow.camera.near = 0.35; // 燈罩自己不要擋光
+raft.light.shadow.normalBias = 0.05;
+raft.light.shadow.radius = 2.5;
 
 const enterZone = createZones(scene, [[ambient, 0.10], [skyLight, 0.07], [fill, 0.02], [sunLight, 0.03], [raft.light, 6]]); // 掛燈在暗處反而亮一點
 
@@ -260,7 +257,6 @@ canvas.addEventListener("pointercancel", release);
 
 /* ---------- 提示文字 ---------- */
 
-const touch = matchMedia("(pointer: coarse)").matches;
 let sayTimers = [];
 // 在 from 毫秒後顯示、until 毫秒後淡出；新的提示會取代還沒播完的
 function say(text, from = 0, until = 0) {
@@ -278,14 +274,13 @@ function sayLater(text, from, until) {
 
 /* ---------- 觀察者模式與介面 ---------- */
 
-const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "pads", "up", "down", "row", "person", "full", "ray", "rayInfo", "save"]
+const ui = Object.fromEntries(["bar", "observe", "panel", "speed", "speedValue", "hide", "person", "full", "ray", "rayInfo", "save"]
   .map((id) => [id, document.getElementById(id)]));
 
 function showPanel(visible) {
   const hadFocus = document.activeElement === ui.hide;
   ui.panel.hidden = !visible;
   ui.bar.hidden = !visible;
-  ui.pads.hidden = !visible;
   ui.rayInfo.hidden = ui.save.hidden = !visible || !ray.on;
   if (visible) {
     say("");
@@ -342,7 +337,7 @@ function toggleView() {
 ui.person.addEventListener("click", toggleView);
 
 // 全螢幕時請瀏覽器把移動用的按鍵都交給遊戲，Ctrl+W 才不會關掉分頁。只有 Chrome、Edge 這類瀏覽器做得到
-ui.full.hidden = touch || !navigator.keyboard?.lock || !document.fullscreenEnabled;
+ui.full.hidden = !navigator.keyboard?.lock || !document.fullscreenEnabled;
 ui.full.addEventListener("click", async () => {
   try {
     if (document.fullscreenElement) return await document.exitFullscreen();
@@ -396,11 +391,11 @@ async function toggleRay() {
       ray.tracer = tracer;
     }
     const objects = [boat, ...(walker.aboard ? [] : [walker.body]), ...[...things.values()].map((thing) => thing.group)];
-    ray.tracer.build(objects, camera.position, matchMedia("(pointer: coarse)").matches ? 150000 : 400000);
+    ray.tracer.build(objects, camera.position, 400000);
     ray.on = true;
     ui.ray.setAttribute("aria-pressed", "true");
     ui.rayInfo.hidden = ui.save.hidden = ui.bar.hidden; // 介面隱藏時不要蓋在照片上
-    if (ui.panel.hidden) say("畫面已定格，停住不動會越來越清楚", 0, 5000); // 窄螢幕上會和面板重疊
+    if (ui.panel.hidden) say("畫面已定格，停住不動會越來越清楚", 0, 5000); // 小視窗裡會和面板重疊
   } catch (e) {
     console.error(e);
     ui.rayInfo.textContent = "這個裝置無法使用拍照模式";
@@ -427,18 +422,6 @@ function traceFrame(dt) {
   if (ui.rayInfo.textContent !== text) ui.rayInfo.textContent = text;
 }
 
-// 觸控按鈕：按住等於按住對應的按鍵
-for (const pad of ui.pads.querySelectorAll("button")) {
-  pad.addEventListener("pointerdown", (e) => {
-    pad.setPointerCapture(e.pointerId);
-    waking = false;
-    keys.add(pad.dataset.key);
-  });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    pad.addEventListener(type, () => keys.delete(pad.dataset.key));
-  }
-  pad.addEventListener("contextmenu", (e) => e.preventDefault());
-}
 
 /* ---------- 每一格畫面 ---------- */
 
@@ -548,7 +531,7 @@ function look(dt) {
 const post = createPost(renderer, time);
 
 // 跑不動時自動關掉比較重的效果，還是慢就降低解析度
-const quality = { full: !weak, ratio: 1.5, slow: 0, total: 0, count: 0 };
+const quality = { full: true, ratio: 1.5, slow: 0, total: 0, count: 0 };
 function watchSpeed(dt) {
   if (time.value < 8 || dt >= 0.1) return; // 開場和切換分頁時不算
   quality.total += dt;
@@ -597,17 +580,13 @@ resize();
   post.render(scene, camera, quality.full); // 影子和後製的部分要真的畫一次才會準備好
 }
 
-// 觸控按鈕的文字和提示，跟著旅人的狀態換
+// 下水、進到光柱時，提示怎麼操作
 let hinted = "";
 function updateHints() {
   const state = observer.active ? "observer" : walker.mode === "climb" ? hinted : walker.mode;
   if (state !== hinted) {
-    ui.up.textContent = { observer: "上升", lift: "上升", swim: "上浮", deck: "跳躍", land: "跳躍" }[state];
-    ui.down.textContent = state === "swim" ? "下潛" : "下降";
-    ui.down.hidden = state === "deck" || state === "land";
-    ui.row.hidden = state !== "deck";
-    if (state === "swim") say(touch ? "按住「上浮」或「下潛」，靠近木筏或岩壁按「上浮」爬上去" : "Space 上浮，Ctrl 下潛，靠近木筏或岩壁按 Space 爬上去", 300, 6500);
-    if (state === "lift") say(touch ? "光柱會托著你，按住「上升」往上，到頂再往旁邊走" : "光柱會托著你，按住 Space 往上，到頂再往旁邊走", 0, 6000);
+    if (state === "swim") say("Space 上浮，Ctrl 下潛，靠近木筏或岩壁按 Space 爬上去", 300, 6500);
+    if (state === "lift") say("光柱會托著你，按住 Space 往上，到頂再往旁邊走", 0, 6000);
     hinted = state;
   }
 }
@@ -681,4 +660,4 @@ dispatchEvent(new Event("checkscene"));
 message.style.opacity = 0;
 veil.style.opacity = 0;
 say("你在一片星海上醒來。", 1500, 7000);
-sayLater(touch ? "拖曳看四周，按住「前進」走路、「划船」划木筏" : "點一下畫面，移動滑鼠看四周。WASD 走路，Space 跳躍，方向鍵划木筏，V 換視角", 8200, 16000);
+sayLater("點一下畫面，移動滑鼠看四周。WASD 走路，Space 跳躍，方向鍵划木筏，V 換視角", 8200, 16000);

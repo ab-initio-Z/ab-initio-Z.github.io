@@ -88,7 +88,7 @@ export function createSound() {
     cast(t) { noise(t, 0.38, 0.2, 500, 2600, 1.6); for (let i = 0; i < 6; i++) noise(t + 0.12 + i * 0.055, 0.02, 0.12, 3000, 2400, 3); bell(81, t + 0.62, 0.11, 1.1); }, // 拋竿：揮出去、線放出去、浮標停住
     bite(t) { for (const d of [0, 0.17]) { note(64, t + d, 0.16, 0.32, { type: "triangle", slide: -9 }); bell(88, t + d, 0.16, 0.6); } }, // 咬餌：往下扯兩下，要一聽就知道
     reel(t) { for (let i = 0; i < 9; i++) noise(t + i * 0.05, 0.022, 0.16, 2200 + i * 120, 1800, 3); note(50, t, 0.5, 0.14, { type: "triangle", attack: 0.08, slide: 12 }); bell(76, t + 0.5, 0.13, 0.9); }, // 收竿：捲線的喀喀聲，越來越高
-    kunCall(t) { // 鯤的長鳴：先往上揚，再慢慢沉下去。高的那幾個音讓手機喇叭也聽得到
+    kunCall(t) { // 鯤的長鳴：先往上揚，再慢慢沉下去。高的那幾個音讓筆電的小喇叭也聽得到
       for (const [p, loud, detune] of [[38, 0.26, 0], [50, 0.2, 4], [57, 0.1, -5], [62, 0.07, 3], [69, 0.025, -4]]) {
         note(p - 3, t, 1.9, loud * 0.8, { attack: 1.1, slide: 4, detune });
         note(p + 1, t + 1.5, 4.2, loud, { attack: 0.7, slide: -6, detune });

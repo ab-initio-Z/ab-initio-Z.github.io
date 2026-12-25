@@ -96,7 +96,7 @@ export function bobber() {
   const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.036), new THREE.MeshBasicMaterial({ color: CALM }));
   lamp.position.y = 0.23;
   body.add(lamp);
-  body.scale.setScalar(1.35); // 比真的大一點，手機上才看得到
+  body.scale.setScalar(1.35); // 比真的大一點，站遠了才看得到
   // 太空沒有水面，用一圈圈的光代替漣漪
   const rings = [0, 1].map(() => {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: CALM, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));

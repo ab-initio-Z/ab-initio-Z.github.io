@@ -57,7 +57,6 @@ textarea { display: block; width: 100%; min-height: 64px; margin-top: 4px; paddi
 #clear { margin-top: 24px; width: 100%; }
 #pages li { padding: 12px 0; border-bottom: 1px solid #4a5688; }
 a { color: #ffd48a; }
-@media (max-width: 720px) { aside { inset: auto 0 0; width: auto; height: 60vh; height: 60dvh; border-left: 0; border-top: 1px solid #7f8dbd; } header { padding-block: 8px; } }
 `;
 
 // 組出一個元素。文字一律當文字放，不會被當成網頁內容

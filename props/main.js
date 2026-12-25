@@ -542,8 +542,7 @@ function resize() {
   setSkyScale(renderer.domElement.height);
   dot.value = renderer.domElement.height / 760; // 光點大小跟著畫面高度，和遊戲一樣
   camera.aspect = w / h;
-  if (w > 640) camera.setViewOffset(w + 296, h, 0, 0, w, h); // 讓東西在面板右邊的空位中間
-  else camera.setViewOffset(w, h * 1.3, 0, h * 0.37, w, h); // 手機的面板在下面，東西放在上半部
+  camera.setViewOffset(w + 296, h, 0, 0, w, h); // 讓東西在面板右邊的空位中間
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);

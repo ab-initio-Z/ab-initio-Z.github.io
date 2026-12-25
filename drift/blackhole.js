@@ -280,12 +280,12 @@ const COLOR = /* glsl */ `
   }
 `;
 
-export function createHole(renderer, weak) {
-  const [w, h] = weak ? [960, 540] : [1920, 1080];
+export function createHole(renderer) {
+  const [w, h] = [1920, 1080];
   const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
   const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
   const rays = new THREE.WebGLRenderTarget(w, h, { ...nearest, type });
-  const pattern = new THREE.WebGLRenderTarget(weak ? 1024 : 2048, 2048, {
+  const pattern = new THREE.WebGLRenderTarget(2048, 2048, {
     depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping,
   });
   const image = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });

@@ -58,10 +58,10 @@ const BACK = /* glsl */ `
 `;
 
 // 銀河帶的圖樣沿用舊版的畫法，畫一次成貼圖
-function paintBand(renderer, weak) {
-  const target = new THREE.WebGLRenderTarget(weak ? 2048 : 4096, weak ? 256 : 512, {
+function paintBand(renderer, rough) {
+  const target = new THREE.WebGLRenderTarget(rough ? 2048 : 4096, rough ? 256 : 512, {
     type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, wrapS: THREE.RepeatWrapping,
-    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: weak ? 2 : 8,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: rough ? 2 : 8,
   });
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({
     vertexShader: "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -88,9 +88,10 @@ function starTint(random, out) {
 export const scaleOf = { value: 1 }; // 畫面高 760 時是 1，高解析度時星星才不會變小
 export const setSkyScale = (pixels) => (scaleOf.value = pixels / 760);
 
-export function createSky(renderer, weak) {
+// rough：畫粗一點，準備得比較快。給不需要細節的預覽頁用
+export function createSky(renderer, rough = false) {
   const sphere = new THREE.SphereGeometry(1, 48, 32);
-  const cube = new THREE.WebGLCubeRenderTarget(weak ? 512 : 1024, { type: THREE.HalfFloatType });
+  const cube = new THREE.WebGLCubeRenderTarget(rough ? 512 : 1024, { type: THREE.HalfFloatType });
   const paint = new THREE.Mesh(sphere, new THREE.ShaderMaterial({ vertexShader: BACK, fragmentShader: NEBULA, side: THREE.BackSide, depthWrite: false, toneMapped: false }));
   paint.frustumCulled = false;
   new THREE.CubeCamera(0.1, 10, cube).update(renderer, new THREE.Scene().add(paint));
@@ -139,7 +140,7 @@ export function createSky(renderer, weak) {
   }));
 
   const random = randomFrom(20261225), v = new THREE.Vector3(), tint = new THREE.Color();
-  const many = weak ? 9000 : 17000, at = [], colors = [], looks = [];
+  const many = rough ? 9000 : 17000, at = [], colors = [], looks = [];
   while (at.length < many * 3) {
     v.set(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1);
     if (v.lengthSq() > 1 || v.lengthSq() < 0.01) continue;
@@ -190,7 +191,7 @@ export function createSky(renderer, weak) {
   dome.renderOrder = -2;
   stars.renderOrder = -1;
   dome.frustumCulled = stars.frustumCulled = false;
-  return { group, band: paintBand(renderer, weak) };
+  return { group, band: paintBand(renderer, rough) };
 }
 
 /* ---------- 行動平面與塵埃 ---------- */
@@ -236,8 +237,8 @@ export function createPlane() {
 }
 
 // 太空裡的細塵。有了它才感覺得到在動，其中一部分停在行動平面上
-export function createDust(weak) {
-  const random = randomFrom(5), N = weak ? 1200 : 2600, at = new Float32Array(N * 3), look = new Float32Array(N * 2);
+export function createDust() {
+  const random = randomFrom(5), N = 2600, at = new Float32Array(N * 3), look = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
     at.set([random(), random(), random()], i * 3);
     look.set([random() < 0.34 ? 1 : 0, random()], i * 2);
@@ -276,7 +277,7 @@ export function createDust(weak) {
 const LONG = 1100, WIDE = 210;
 const bend = (u) => 34 * Math.sin(u * 5.2) + 12 * Math.sin(u * 13); // u 從 -0.5 到 0.5
 
-export function createRiver(band, seed, weak) {
+export function createRiver(band, seed) {
   const random = randomFrom(seed), group = new THREE.Group();
   // 雲氣：三層疊在不同深度，漂過去時會錯開，看起來才有厚度
   for (const [y, wide, light, shift] of [[-46, 1, 0.75, 0], [-64, 1.25, 0.55, 0.31], [-92, 1.6, 0.42, 0.63]]) {
@@ -305,7 +306,7 @@ export function createRiver(band, seed, weak) {
     group.add(mesh);
   }
   // 星星：中間最密，少數浮到平面附近，伸手就碰得到的感覺
-  const N = weak ? 9000 : 24000, at = new Float32Array(N * 3), colors = new Float32Array(N * 3), looks = new Float32Array(N * 2), tint = new THREE.Color();
+  const N = 24000, at = new Float32Array(N * 3), colors = new Float32Array(N * 3), looks = new Float32Array(N * 2), tint = new THREE.Color();
   const bell = () => (random() + random() + random() - 1.5) / 1.5;
   for (let i = 0; i < N; i++) {
     const u = random() - 0.5, v = bell(), up = random() < 0.05;
