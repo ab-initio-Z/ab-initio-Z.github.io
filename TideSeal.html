@@ -1,81 +1,199 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>汐篆・刻字帖</title>
-<script src="fresh.js?v=9df0ede0" async></script>
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>汐篆｜刻文與字典</title>
+<script src="fresh.js?v=b356088a" async></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f0e4;color:#203e39;font:16px/1.7 system-ui}main{max-width:990px;padding:26px 5%;margin:auto}header,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{border-bottom:1px solid #aba991;justify-content:space-between}h1,h2{font-family:serif;letter-spacing:.13em}h1{margin:0;font-size:38px}small,label{font-size:14px;color:#596a60}b{color:#9c4026}textarea,input,button,select{font:inherit;border:1px solid #b5b6a4;border-radius:4px;color:inherit;background:transparent;padding:6px 12px}textarea{width:100%;background:#fffdf6;margin:16px 0 4px;font-size:19px}button,select{cursor:pointer}button:hover,.on{color:white;background:#9c4026;border-color:#9c4026}#slab{background:#153d39;color:#f7e6bf;padding:24px 12px;margin:16px 0 10px;border:5px double #c1b48f}#out{display:block;width:100%;max-height:70vh}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:5px;margin-top:12px}#grid button{padding:6px}#grid svg{width:100%;display:block}section{margin:35px 0;border-top:1px solid #aba991}p{margin:10px 0}#search{width:165px}input[type=range]{width:96px;accent-color:#9c4026}#info{margin-right:auto}footer{padding:24px 0}#samples button{font-size:14px}#samples{margin-top:14px}
-</style><main><header><h1>汐篆 <small>刻字帖</small></h1><b>TIDE SEAL　/　卷一</b></header>
-<nav id="samples"></nav>
-<textarea id="src" rows="2" maxlength="500" aria-label="輸入中文">月落之前，別開門。</textarea>
-<nav><label><input id="gloss" type="checkbox" checked> 顯示原文</label><label><input id="vert" type="checkbox"> 直書</label><label>每行 <input id="width" type="range" min="4" max="16" value="10"><span id="num"></span> 字</label></nav>
-<div id="slab"><svg id="out" xmlns="http://www.w3.org/2000/svg"></svg></div>
-<nav><small id="info"></small><button id="svgBtn">透明 SVG</button><button id="pngBtn" class="on">透明 PNG</button></nav>
-<small>匯出只保留刻文，使用深墨色。直書由右往左讀，換行可另起一列。</small>
-<section><h2>讀一方碑</h2>
-<p><b>月落之前，別開門。</b>　先看「月」的斜缺口，再找最後一字的門楣。把「月」換成「日」，禁令就從月落前變成日落前。</p>
-<p>汐篆沿用現代中文讀音與語序，一格對應一個漢字。時間放在動作前，否定詞放在動詞前，句尾加「嗎」就能提問。試著把「你明天回來」改成「你明天不回來嗎？」</p>
-<p>想寫得像古碑，可以省掉已知的主詞，將「不要」縮成「勿」，「的」換成「之」。例如「不要拿走島上的石頭」可刻成「勿取島上之石」。</p>
-</section><section><h2>查字與組詞</h2><nav><select id="cat" aria-label="類別"></select><input id="search" placeholder="查字，例如 海潮" aria-label="查字"><small>點字加到文末</small></nav><div id="grid"></div>
-<p><b>獨體字</b>　十四字保留物象。山峰縮成一道折線，水流留下兩條錯開的刻痕。日與風共用外輪廓，風的內筆多了一道回折。</p>
-<p><b>合體字</b>　先寫上方的類別，再寫下方的字身，最後補左側短記。試查「海河雨」，共同的折線代表水波，下方筆畫用來分辨三個字。分類按字形來源固定，一字多義時讀上下文。</p>
-<p><b>補字</b>　849 個核心字以外，U+3400 至 U+9FFF 範圍內的漢字用上方一組、下方兩組刻紋編寫，中間有一道直刻。這些符號按字碼固定分配，可用查字欄查人名。繁簡異體分開寫。其他字元保留原樣。</p></section><footer>汐篆　◇　原創架空文字　／　離線版 1.0</footer></main><script>
-const [cats,codes,tops,low,side,extra,special]=[{"人身": "我你他她它您咱們誰人男女孩兒子父母爸媽哥弟姊姐妹家族友伴客王民神老少夫婦妻兄親師生兵者眾敵主僕祖先自己身頭臉眼耳口鼻牙手足腳心血骨皮髮背指肩胸腿翼尾", "水紋": "水海河雨湖洋溪泉浪潮汐流淚冰雪霧露濕洗清涼深淺沉浮泡游漂渴飲酒汁港灣池漁江渡湯溫澡洪沙灘滴淹波潛", "天光": "日月星光天陽夜晨昏早晚明暗黑白亮雲風雷電火熱冷暖氣空晴陰霞影燈照燒煙灰焰紅藍綠黃紫色金銀虹", "地石": "山島土地石岩岸峰谷洞路道徑坡平原野田城鎮村國世界方場所園區境邊角樓街站臺台井牆塔橋屋房門窗室店學校院廳床廚廁基宮殿廟遺跡墓", "草木": "木林森樹果草花葉根枝種苗藤竹稻米飯麵茶菜肉魚鳥貓狗馬牛羊雞龍獸蟲蛇蛋狼鹿兔豬熊鼠飛羽爪香糧食物藥毒病死活命長春夏秋冬", "方位": "上下左右前後東西南北中外內裡裏遠近高低旁間對面向頂底端回正反直橫周圍從往沿到出入進退離開關來去走跑過穿返轉繞跟隨停留等坐立起落掉跳爬追逃帶送接找尋遇見達搬移行駛航探", "言語": "說話問答叫名字語文書寫讀聽看聞聲音歌唱告訴請謝再懂知想記忘念信認識習教解釋故事傳消息報通訊號密碼圖畫線錄頁紙筆令約誓真假謊言謎題意義思考算猜決定希望相應許", "心緒": "愛喜歡樂快笑哭怕痛苦難受累好壞美醜安危險幸福運祝願情感覺得害擔憂傷怒討厭煩急奇怪驚訝悔惜重視珍貴寶永恆夢睡醒餓飽舒服玩趣無聊需要能會可以肯該敢讓幫忙救保護小", "手作": "做用拿放給買賣錢付換借還收取抓採集擺拉推打擊殺破修理造建蓋拆挖砍切吃喝煮工作完成準備始結束試動變發現藏丟失守封鎖選擇按碰觸戴裝輸分合交加減點創製研究", "器物": "船舟帆槳車機器刀劍弓箭盾斧槍武具鑰匙箱盒包袋衣鞋帽杯碗桌椅鈴鐘鏡繩網布鐵銅礦晶玉珠粉油幣票卡本腦遊戲軟體程式資源材料零件科技量力法術陣碑符印碎片卷軸輪盤置設系統", "時序": "今昨時候年歲週期秒刻午半每常總已經剛才又曾將慢突然終於最久新舊一暫依仍尚未次第初當趁", "數量": "二三四五六七八九十百千萬億兩幾多全都各些個隻條張座把位群艘顆雙遍份塊樣堆層公尺里元倍更很太非比較越只也就夠差滿大短寬窄厚薄強弱輕容易簡單特別同不", "虛詞": "的了是在有沒這那哪何麼嗎呢吧啊呀喔啦嘛嗯哈欸怎為因但如雖卻而且或和與及被著之其此彼矣乎兮乃若則勿禁必須並否甚什哦唉嘿"}, {"我": [0, 0, 0], "你": [0, 1, 0], "他": [0, 2, 0], "她": [0, 3, 0], "它": [0, 4, 0], "您": [0, 5, 0], "咱": [0, 6, 0], "們": [0, 7, 0], "誰": [0, 8, 0], "人": [0, 9, 0], "男": [0, 10, 0], "女": [0, 11, 0], "孩": [0, 12, 0], "兒": [0, 13, 0], "子": [0, 14, 0], "父": [0, 15, 0], "母": [0, 0, 1], "爸": [0, 1, 1], "媽": [0, 2, 1], "哥": [0, 3, 1], "弟": [0, 4, 1], "姊": [0, 5, 1], "姐": [0, 6, 1], "妹": [0, 7, 1], "家": [0, 8, 1], "族": [0, 9, 1], "友": [0, 10, 1], "伴": [0, 11, 1], "客": [0, 12, 1], "王": [0, 13, 1], "民": [0, 14, 1], "神": [0, 15, 1], "老": [0, 0, 2], "少": [0, 1, 2], "夫": [0, 2, 2], "婦": [0, 3, 2], "妻": [0, 4, 2], "兄": [0, 5, 2], "親": [0, 6, 2], "師": [0, 7, 2], "生": [0, 8, 2], "兵": [0, 9, 2], "者": [0, 10, 2], "眾": [0, 11, 2], "敵": [0, 12, 2], "主": [0, 13, 2], "僕": [0, 14, 2], "祖": [0, 15, 2], "先": [0, 0, 3], "自": [0, 1, 3], "己": [0, 2, 3], "身": [0, 3, 3], "頭": [0, 4, 3], "臉": [0, 5, 3], "眼": [0, 6, 3], "耳": [0, 7, 3], "口": [0, 8, 3], "鼻": [0, 9, 3], "牙": [0, 10, 3], "手": [0, 11, 3], "足": [0, 12, 3], "腳": [0, 13, 3], "心": [0, 14, 3], "血": [0, 15, 3], "骨": [0, 0, 4], "皮": [0, 1, 4], "髮": [0, 2, 4], "背": [0, 3, 4], "指": [0, 4, 4], "肩": [0, 5, 4], "胸": [0, 6, 4], "腿": [0, 7, 4], "翼": [0, 8, 4], "尾": [0, 9, 4], "水": [1, 0, 0], "海": [1, 1, 0], "河": [1, 2, 0], "雨": [1, 3, 0], "湖": [1, 4, 0], "洋": [1, 5, 0], "溪": [1, 6, 0], "泉": [1, 7, 0], "浪": [1, 8, 0], "潮": [1, 9, 0], "汐": [1, 10, 0], "流": [1, 11, 0], "淚": [1, 12, 0], "冰": [1, 13, 0], "雪": [1, 14, 0], "霧": [1, 15, 0], "露": [1, 0, 1], "濕": [1, 1, 1], "洗": [1, 2, 1], "清": [1, 3, 1], "涼": [1, 4, 1], "深": [1, 5, 1], "淺": [1, 6, 1], "沉": [1, 7, 1], "浮": [1, 8, 1], "泡": [1, 9, 1], "游": [1, 10, 1], "漂": [1, 11, 1], "渴": [1, 12, 1], "飲": [1, 13, 1], "酒": [1, 14, 1], "汁": [1, 15, 1], "港": [1, 0, 2], "灣": [1, 1, 2], "池": [1, 2, 2], "漁": [1, 3, 2], "江": [1, 4, 2], "渡": [1, 5, 2], "湯": [1, 6, 2], "溫": [1, 7, 2], "澡": [1, 8, 2], "洪": [1, 9, 2], "沙": [1, 10, 2], "灘": [1, 11, 2], "滴": [1, 12, 2], "淹": [1, 13, 2], "波": [1, 14, 2], "潛": [1, 15, 2], "日": [2, 0, 0], "月": [2, 1, 0], "星": [2, 2, 0], "光": [2, 3, 0], "天": [2, 4, 0], "陽": [2, 5, 0], "夜": [2, 6, 0], "晨": [2, 7, 0], "昏": [2, 8, 0], "早": [2, 9, 0], "晚": [2, 10, 0], "明": [2, 11, 0], "暗": [2, 12, 0], "黑": [2, 13, 0], "白": [2, 14, 0], "亮": [2, 15, 0], "雲": [2, 0, 1], "風": [2, 1, 1], "雷": [2, 2, 1], "電": [2, 3, 1], "火": [2, 4, 1], "熱": [2, 5, 1], "冷": [2, 6, 1], "暖": [2, 7, 1], "氣": [2, 8, 1], "空": [2, 9, 1], "晴": [2, 10, 1], "陰": [2, 11, 1], "霞": [2, 12, 1], "影": [2, 13, 1], "燈": [2, 14, 1], "照": [2, 15, 1], "燒": [2, 0, 2], "煙": [2, 1, 2], "灰": [2, 2, 2], "焰": [2, 3, 2], "紅": [2, 4, 2], "藍": [2, 5, 2], "綠": [2, 6, 2], "黃": [2, 7, 2], "紫": [2, 8, 2], "色": [2, 9, 2], "金": [2, 10, 2], "銀": [2, 11, 2], "虹": [2, 12, 2], "山": [3, 0, 0], "島": [3, 1, 0], "土": [3, 2, 0], "地": [3, 3, 0], "石": [3, 4, 0], "岩": [3, 5, 0], "岸": [3, 6, 0], "峰": [3, 7, 0], "谷": [3, 8, 0], "洞": [3, 9, 0], "路": [3, 10, 0], "道": [3, 11, 0], "徑": [3, 12, 0], "坡": [3, 13, 0], "平": [3, 14, 0], "原": [3, 15, 0], "野": [3, 0, 1], "田": [3, 1, 1], "城": [3, 2, 1], "鎮": [3, 3, 1], "村": [3, 4, 1], "國": [3, 5, 1], "世": [3, 6, 1], "界": [3, 7, 1], "方": [3, 8, 1], "場": [3, 9, 1], "所": [3, 10, 1], "園": [3, 11, 1], "區": [3, 12, 1], "境": [3, 13, 1], "邊": [3, 14, 1], "角": [3, 15, 1], "樓": [3, 0, 2], "街": [3, 1, 2], "站": [3, 2, 2], "臺": [3, 3, 2], "台": [3, 4, 2], "井": [3, 5, 2], "牆": [3, 6, 2], "塔": [3, 7, 2], "橋": [3, 8, 2], "屋": [3, 9, 2], "房": [3, 10, 2], "門": [3, 11, 2], "窗": [3, 12, 2], "室": [3, 13, 2], "店": [3, 14, 2], "學": [3, 15, 2], "校": [3, 0, 3], "院": [3, 1, 3], "廳": [3, 2, 3], "床": [3, 3, 3], "廚": [3, 4, 3], "廁": [3, 5, 3], "基": [3, 6, 3], "宮": [3, 7, 3], "殿": [3, 8, 3], "廟": [3, 9, 3], "遺": [3, 10, 3], "跡": [3, 11, 3], "墓": [3, 12, 3], "木": [4, 0, 0], "林": [4, 1, 0], "森": [4, 2, 0], "樹": [4, 3, 0], "果": [4, 4, 0], "草": [4, 5, 0], "花": [4, 6, 0], "葉": [4, 7, 0], "根": [4, 8, 0], "枝": [4, 9, 0], "種": [4, 10, 0], "苗": [4, 11, 0], "藤": [4, 12, 0], "竹": [4, 13, 0], "稻": [4, 14, 0], "米": [4, 15, 0], "飯": [4, 0, 1], "麵": [4, 1, 1], "茶": [4, 2, 1], "菜": [4, 3, 1], "肉": [4, 4, 1], "魚": [4, 5, 1], "鳥": [4, 6, 1], "貓": [4, 7, 1], "狗": [4, 8, 1], "馬": [4, 9, 1], "牛": [4, 10, 1], "羊": [4, 11, 1], "雞": [4, 12, 1], "龍": [4, 13, 1], "獸": [4, 14, 1], "蟲": [4, 15, 1], "蛇": [4, 0, 2], "蛋": [4, 1, 2], "狼": [4, 2, 2], "鹿": [4, 3, 2], "兔": [4, 4, 2], "豬": [4, 5, 2], "熊": [4, 6, 2], "鼠": [4, 7, 2], "飛": [4, 8, 2], "羽": [4, 9, 2], "爪": [4, 10, 2], "香": [4, 11, 2], "糧": [4, 12, 2], "食": [4, 13, 2], "物": [4, 14, 2], "藥": [4, 15, 2], "毒": [4, 0, 3], "病": [4, 1, 3], "死": [4, 2, 3], "活": [4, 3, 3], "命": [4, 4, 3], "長": [4, 5, 3], "春": [4, 6, 3], "夏": [4, 7, 3], "秋": [4, 8, 3], "冬": [4, 9, 3], "上": [5, 0, 0], "下": [5, 1, 0], "左": [5, 2, 0], "右": [5, 3, 0], "前": [5, 4, 0], "後": [5, 5, 0], "東": [5, 6, 0], "西": [5, 7, 0], "南": [5, 8, 0], "北": [5, 9, 0], "中": [5, 10, 0], "外": [5, 11, 0], "內": [5, 12, 0], "裡": [5, 13, 0], "裏": [5, 14, 0], "遠": [5, 15, 0], "近": [5, 0, 1], "高": [5, 1, 1], "低": [5, 2, 1], "旁": [5, 3, 1], "間": [5, 4, 1], "對": [5, 5, 1], "面": [5, 6, 1], "向": [5, 7, 1], "頂": [5, 8, 1], "底": [5, 9, 1], "端": [5, 10, 1], "回": [5, 11, 1], "正": [5, 12, 1], "反": [5, 13, 1], "直": [5, 14, 1], "橫": [5, 15, 1], "周": [5, 0, 2], "圍": [5, 1, 2], "從": [5, 2, 2], "往": [5, 3, 2], "沿": [5, 4, 2], "到": [5, 5, 2], "出": [5, 6, 2], "入": [5, 7, 2], "進": [5, 8, 2], "退": [5, 9, 2], "離": [5, 10, 2], "開": [5, 11, 2], "關": [5, 12, 2], "來": [5, 13, 2], "去": [5, 14, 2], "走": [5, 15, 2], "跑": [5, 0, 3], "過": [5, 1, 3], "穿": [5, 2, 3], "返": [5, 3, 3], "轉": [5, 4, 3], "繞": [5, 5, 3], "跟": [5, 6, 3], "隨": [5, 7, 3], "停": [5, 8, 3], "留": [5, 9, 3], "等": [5, 10, 3], "坐": [5, 11, 3], "立": [5, 12, 3], "起": [5, 13, 3], "落": [5, 14, 3], "掉": [5, 15, 3], "跳": [5, 0, 4], "爬": [5, 1, 4], "追": [5, 2, 4], "逃": [5, 3, 4], "帶": [5, 4, 4], "送": [5, 5, 4], "接": [5, 6, 4], "找": [5, 7, 4], "尋": [5, 8, 4], "遇": [5, 9, 4], "見": [5, 10, 4], "達": [5, 11, 4], "搬": [5, 12, 4], "移": [5, 13, 4], "行": [5, 14, 4], "駛": [5, 15, 4], "航": [5, 0, 5], "探": [5, 1, 5], "說": [6, 0, 0], "話": [6, 1, 0], "問": [6, 2, 0], "答": [6, 3, 0], "叫": [6, 4, 0], "名": [6, 5, 0], "字": [6, 6, 0], "語": [6, 7, 0], "文": [6, 8, 0], "書": [6, 9, 0], "寫": [6, 10, 0], "讀": [6, 11, 0], "聽": [6, 12, 0], "看": [6, 13, 0], "聞": [6, 14, 0], "聲": [6, 15, 0], "音": [6, 0, 1], "歌": [6, 1, 1], "唱": [6, 2, 1], "告": [6, 3, 1], "訴": [6, 4, 1], "請": [6, 5, 1], "謝": [6, 6, 1], "再": [6, 7, 1], "懂": [6, 8, 1], "知": [6, 9, 1], "想": [6, 10, 1], "記": [6, 11, 1], "忘": [6, 12, 1], "念": [6, 13, 1], "信": [6, 14, 1], "認": [6, 15, 1], "識": [6, 0, 2], "習": [6, 1, 2], "教": [6, 2, 2], "解": [6, 3, 2], "釋": [6, 4, 2], "故": [6, 5, 2], "事": [6, 6, 2], "傳": [6, 7, 2], "消": [6, 8, 2], "息": [6, 9, 2], "報": [6, 10, 2], "通": [6, 11, 2], "訊": [6, 12, 2], "號": [6, 13, 2], "密": [6, 14, 2], "碼": [6, 15, 2], "圖": [6, 0, 3], "畫": [6, 1, 3], "線": [6, 2, 3], "錄": [6, 3, 3], "頁": [6, 4, 3], "紙": [6, 5, 3], "筆": [6, 6, 3], "令": [6, 7, 3], "約": [6, 8, 3], "誓": [6, 9, 3], "真": [6, 10, 3], "假": [6, 11, 3], "謊": [6, 12, 3], "言": [6, 13, 3], "謎": [6, 14, 3], "題": [6, 15, 3], "意": [6, 0, 4], "義": [6, 1, 4], "思": [6, 2, 4], "考": [6, 3, 4], "算": [6, 4, 4], "猜": [6, 5, 4], "決": [6, 6, 4], "定": [6, 7, 4], "希": [6, 8, 4], "望": [6, 9, 4], "相": [6, 10, 4], "應": [6, 11, 4], "許": [6, 12, 4], "愛": [7, 0, 0], "喜": [7, 1, 0], "歡": [7, 2, 0], "樂": [7, 3, 0], "快": [7, 4, 0], "笑": [7, 5, 0], "哭": [7, 6, 0], "怕": [7, 7, 0], "痛": [7, 8, 0], "苦": [7, 9, 0], "難": [7, 10, 0], "受": [7, 11, 0], "累": [7, 12, 0], "好": [7, 13, 0], "壞": [7, 14, 0], "美": [7, 15, 0], "醜": [7, 0, 1], "安": [7, 1, 1], "危": [7, 2, 1], "險": [7, 3, 1], "幸": [7, 4, 1], "福": [7, 5, 1], "運": [7, 6, 1], "祝": [7, 7, 1], "願": [7, 8, 1], "情": [7, 9, 1], "感": [7, 10, 1], "覺": [7, 11, 1], "得": [7, 12, 1], "害": [7, 13, 1], "擔": [7, 14, 1], "憂": [7, 15, 1], "傷": [7, 0, 2], "怒": [7, 1, 2], "討": [7, 2, 2], "厭": [7, 3, 2], "煩": [7, 4, 2], "急": [7, 5, 2], "奇": [7, 6, 2], "怪": [7, 7, 2], "驚": [7, 8, 2], "訝": [7, 9, 2], "悔": [7, 10, 2], "惜": [7, 11, 2], "重": [7, 12, 2], "視": [7, 13, 2], "珍": [7, 14, 2], "貴": [7, 15, 2], "寶": [7, 0, 3], "永": [7, 1, 3], "恆": [7, 2, 3], "夢": [7, 3, 3], "睡": [7, 4, 3], "醒": [7, 5, 3], "餓": [7, 6, 3], "飽": [7, 7, 3], "舒": [7, 8, 3], "服": [7, 9, 3], "玩": [7, 10, 3], "趣": [7, 11, 3], "無": [7, 12, 3], "聊": [7, 13, 3], "需": [7, 14, 3], "要": [7, 15, 3], "能": [7, 0, 4], "會": [7, 1, 4], "可": [7, 2, 4], "以": [7, 3, 4], "肯": [7, 4, 4], "該": [7, 5, 4], "敢": [7, 6, 4], "讓": [7, 7, 4], "幫": [7, 8, 4], "忙": [7, 9, 4], "救": [7, 10, 4], "保": [7, 11, 4], "護": [7, 12, 4], "小": [7, 13, 4], "做": [8, 0, 0], "用": [8, 1, 0], "拿": [8, 2, 0], "放": [8, 3, 0], "給": [8, 4, 0], "買": [8, 5, 0], "賣": [8, 6, 0], "錢": [8, 7, 0], "付": [8, 8, 0], "換": [8, 9, 0], "借": [8, 10, 0], "還": [8, 11, 0], "收": [8, 12, 0], "取": [8, 13, 0], "抓": [8, 14, 0], "採": [8, 15, 0], "集": [8, 0, 1], "擺": [8, 1, 1], "拉": [8, 2, 1], "推": [8, 3, 1], "打": [8, 4, 1], "擊": [8, 5, 1], "殺": [8, 6, 1], "破": [8, 7, 1], "修": [8, 8, 1], "理": [8, 9, 1], "造": [8, 10, 1], "建": [8, 11, 1], "蓋": [8, 12, 1], "拆": [8, 13, 1], "挖": [8, 14, 1], "砍": [8, 15, 1], "切": [8, 0, 2], "吃": [8, 1, 2], "喝": [8, 2, 2], "煮": [8, 3, 2], "工": [8, 4, 2], "作": [8, 5, 2], "完": [8, 6, 2], "成": [8, 7, 2], "準": [8, 8, 2], "備": [8, 9, 2], "始": [8, 10, 2], "結": [8, 11, 2], "束": [8, 12, 2], "試": [8, 13, 2], "動": [8, 14, 2], "變": [8, 15, 2], "發": [8, 0, 3], "現": [8, 1, 3], "藏": [8, 2, 3], "丟": [8, 3, 3], "失": [8, 4, 3], "守": [8, 5, 3], "封": [8, 6, 3], "鎖": [8, 7, 3], "選": [8, 8, 3], "擇": [8, 9, 3], "按": [8, 10, 3], "碰": [8, 11, 3], "觸": [8, 12, 3], "戴": [8, 13, 3], "裝": [8, 14, 3], "輸": [8, 15, 3], "分": [8, 0, 4], "合": [8, 1, 4], "交": [8, 2, 4], "加": [8, 3, 4], "減": [8, 4, 4], "點": [8, 5, 4], "創": [8, 6, 4], "製": [8, 7, 4], "研": [8, 8, 4], "究": [8, 9, 4], "船": [9, 0, 0], "舟": [9, 1, 0], "帆": [9, 2, 0], "槳": [9, 3, 0], "車": [9, 4, 0], "機": [9, 5, 0], "器": [9, 6, 0], "刀": [9, 7, 0], "劍": [9, 8, 0], "弓": [9, 9, 0], "箭": [9, 10, 0], "盾": [9, 11, 0], "斧": [9, 12, 0], "槍": [9, 13, 0], "武": [9, 14, 0], "具": [9, 15, 0], "鑰": [9, 0, 1], "匙": [9, 1, 1], "箱": [9, 2, 1], "盒": [9, 3, 1], "包": [9, 4, 1], "袋": [9, 5, 1], "衣": [9, 6, 1], "鞋": [9, 7, 1], "帽": [9, 8, 1], "杯": [9, 9, 1], "碗": [9, 10, 1], "桌": [9, 11, 1], "椅": [9, 12, 1], "鈴": [9, 13, 1], "鐘": [9, 14, 1], "鏡": [9, 15, 1], "繩": [9, 0, 2], "網": [9, 1, 2], "布": [9, 2, 2], "鐵": [9, 3, 2], "銅": [9, 4, 2], "礦": [9, 5, 2], "晶": [9, 6, 2], "玉": [9, 7, 2], "珠": [9, 8, 2], "粉": [9, 9, 2], "油": [9, 10, 2], "幣": [9, 11, 2], "票": [9, 12, 2], "卡": [9, 13, 2], "本": [9, 14, 2], "腦": [9, 15, 2], "遊": [9, 0, 3], "戲": [9, 1, 3], "軟": [9, 2, 3], "體": [9, 3, 3], "程": [9, 4, 3], "式": [9, 5, 3], "資": [9, 6, 3], "源": [9, 7, 3], "材": [9, 8, 3], "料": [9, 9, 3], "零": [9, 10, 3], "件": [9, 11, 3], "科": [9, 12, 3], "技": [9, 13, 3], "量": [9, 14, 3], "力": [9, 15, 3], "法": [9, 0, 4], "術": [9, 1, 4], "陣": [9, 2, 4], "碑": [9, 3, 4], "符": [9, 4, 4], "印": [9, 5, 4], "碎": [9, 6, 4], "片": [9, 7, 4], "卷": [9, 8, 4], "軸": [9, 9, 4], "輪": [9, 10, 4], "盤": [9, 11, 4], "置": [9, 12, 4], "設": [9, 13, 4], "系": [9, 14, 4], "統": [9, 15, 4], "今": [10, 0, 0], "昨": [10, 1, 0], "時": [10, 2, 0], "候": [10, 3, 0], "年": [10, 4, 0], "歲": [10, 5, 0], "週": [10, 6, 0], "期": [10, 7, 0], "秒": [10, 8, 0], "刻": [10, 9, 0], "午": [10, 10, 0], "半": [10, 11, 0], "每": [10, 12, 0], "常": [10, 13, 0], "總": [10, 14, 0], "已": [10, 15, 0], "經": [10, 0, 1], "剛": [10, 1, 1], "才": [10, 2, 1], "又": [10, 3, 1], "曾": [10, 4, 1], "將": [10, 5, 1], "慢": [10, 6, 1], "突": [10, 7, 1], "然": [10, 8, 1], "終": [10, 9, 1], "於": [10, 10, 1], "最": [10, 11, 1], "久": [10, 12, 1], "新": [10, 13, 1], "舊": [10, 14, 1], "一": [10, 15, 1], "暫": [10, 0, 2], "依": [10, 1, 2], "仍": [10, 2, 2], "尚": [10, 3, 2], "未": [10, 4, 2], "次": [10, 5, 2], "第": [10, 6, 2], "初": [10, 7, 2], "當": [10, 8, 2], "趁": [10, 9, 2], "二": [11, 0, 0], "三": [11, 1, 0], "四": [11, 2, 0], "五": [11, 3, 0], "六": [11, 4, 0], "七": [11, 5, 0], "八": [11, 6, 0], "九": [11, 7, 0], "十": [11, 8, 0], "百": [11, 9, 0], "千": [11, 10, 0], "萬": [11, 11, 0], "億": [11, 12, 0], "兩": [11, 13, 0], "幾": [11, 14, 0], "多": [11, 15, 0], "全": [11, 0, 1], "都": [11, 1, 1], "各": [11, 2, 1], "些": [11, 3, 1], "個": [11, 4, 1], "隻": [11, 5, 1], "條": [11, 6, 1], "張": [11, 7, 1], "座": [11, 8, 1], "把": [11, 9, 1], "位": [11, 10, 1], "群": [11, 11, 1], "艘": [11, 12, 1], "顆": [11, 13, 1], "雙": [11, 14, 1], "遍": [11, 15, 1], "份": [11, 0, 2], "塊": [11, 1, 2], "樣": [11, 2, 2], "堆": [11, 3, 2], "層": [11, 4, 2], "公": [11, 5, 2], "尺": [11, 6, 2], "里": [11, 7, 2], "元": [11, 8, 2], "倍": [11, 9, 2], "更": [11, 10, 2], "很": [11, 11, 2], "太": [11, 12, 2], "非": [11, 13, 2], "比": [11, 14, 2], "較": [11, 15, 2], "越": [11, 0, 3], "只": [11, 1, 3], "也": [11, 2, 3], "就": [11, 3, 3], "夠": [11, 4, 3], "差": [11, 5, 3], "滿": [11, 6, 3], "大": [11, 7, 3], "短": [11, 8, 3], "寬": [11, 9, 3], "窄": [11, 10, 3], "厚": [11, 11, 3], "薄": [11, 12, 3], "強": [11, 13, 3], "弱": [11, 14, 3], "輕": [11, 15, 3], "容": [11, 0, 4], "易": [11, 1, 4], "簡": [11, 2, 4], "單": [11, 3, 4], "特": [11, 4, 4], "別": [11, 5, 4], "同": [11, 6, 4], "不": [11, 7, 4], "的": [12, 0, 0], "了": [12, 1, 0], "是": [12, 2, 0], "在": [12, 3, 0], "有": [12, 4, 0], "沒": [12, 5, 0], "這": [12, 6, 0], "那": [12, 7, 0], "哪": [12, 8, 0], "何": [12, 9, 0], "麼": [12, 10, 0], "嗎": [12, 11, 0], "呢": [12, 12, 0], "吧": [12, 13, 0], "啊": [12, 14, 0], "呀": [12, 15, 0], "喔": [12, 0, 1], "啦": [12, 1, 1], "嘛": [12, 2, 1], "嗯": [12, 3, 1], "哈": [12, 4, 1], "欸": [12, 5, 1], "怎": [12, 6, 1], "為": [12, 7, 1], "因": [12, 8, 1], "但": [12, 9, 1], "如": [12, 10, 1], "雖": [12, 11, 1], "卻": [12, 12, 1], "而": [12, 13, 1], "且": [12, 14, 1], "或": [12, 15, 1], "和": [12, 0, 2], "與": [12, 1, 2], "及": [12, 2, 2], "被": [12, 3, 2], "著": [12, 4, 2], "之": [12, 5, 2], "其": [12, 6, 2], "此": [12, 7, 2], "彼": [12, 8, 2], "矣": [12, 9, 2], "乎": [12, 10, 2], "兮": [12, 11, 2], "乃": [12, 12, 2], "若": [12, 13, 2], "則": [12, 14, 2], "勿": [12, 15, 2], "禁": [12, 0, 3], "必": [12, 1, 3], "須": [12, 2, 3], "並": [12, 3, 3], "否": [12, 4, 3], "甚": [12, 5, 3], "什": [12, 6, 3], "哦": [12, 7, 3], "唉": [12, 8, 3], "嘿": [12, 9, 3]}, ["03 49 91/49 59", "04 38 71 95", "08 51 98 08/55 59", "09 21 58 72 99", "08 57 51/31 57 93", "04 94 68/50 59", "06 51 96 59 06", "09 14 56 91 99/56 59", "03 37 82/37 59 95", "09 12 82 99/43 59", "05 95/31 49 71", "08 48 51 58 98/21 25", "02 59 92/16 86"], ["00 56 91/56 49", "02 63 90/63 49 18", "00 49 91/42 72", "00 06 49 92/49 40", "01 94 59 21", "00 39 93/40 93", "01 41 49 96", "00 96 58/61 19", "02 51 96 49 02", "01 07 90 99", "00 54 90/54 29 89", "01 38 62 98", "03 91 49 40", "00 48 96/48 40 90", "03 90 69 24", "00 51 59 05/51 95"], ["", "13 38", "16 33", "21 29", "13 36 19", "33 16 39", "12 35/17 39", "11 29 36"], ["00 59 90", "01 58 91 98", "09 51 98/22 28", "04 92 69 21", "01 54 09/54 94", "09 31 69 92", "01 98/91 09", "04 92/31 58 96", "00 49 81/49 99", "09 01 97 51", "05 91 59/19 52", "01 98 90 09", "09 23 94 59", "00 07 92/42 59", "03 53 59 96/53 91", "01 59 96 01/51 59"], {"日": "12 61 94 48 12/34 65/48 49", "月": "21 75 39 86 71/03 26", "山": "08 25 48 51 78 95/48 79", "水": "20 45 19/60 85 59/04 23", "火": "08 44 32 60 57 84 79 29", "人": "11 63 80/63 49 25/55 98", "門": "19 12 60 89/35 74/54 57", "我": "03 49 91/49 59/12 61/56 94", "你": "03 49 91/49 59/01 22/56 98 91", "愛": "07 13 55 81 97 59 25 52/55 59", "島": "15 43 51 85 36/08 39 96", "夜": "11 85 48 91/04 28/52 50", "星": "04 92 57 31 69/50 63", "風": "02 61 94 59 12/34 65 48"}];
-const $=id=>document.getElementById(id), esc=c=>c.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function glyph(c){
-let d=''
-function draw(s,x,y,w,h){
-if(!s)return
-for(let line of s.split('/')){
-let pts=line.split(' ').map(p=>[x+p[0]*w/9,y+p[1]*h/9])
-for(let i=1;i<pts.length;i++){
-let [a,b]=pts[i-1],[u,v]=pts[i],t=Math.atan2(v-b,u-a),dx=Math.cos(t),dy=Math.sin(t),r=24+7*Math.abs(dy)
-d+='M'+[[a,b,-21,-r*.4],[a,b,8,-r],[u,v,15,-r*.67],[u,v,23,r*.38],[u,v,-8,r],[a,b,-13,r*.65]].map(([X,Y,m,n])=>Math.round(X+dx*m-dy*n)+','+Math.round(Y+dy*m+dx*n)).join(' ')+'Z'
-}}}
-let n=c.codePointAt(0)-0x3400
-if(special[c])draw(special[c],105,98,790,798)
-else if(codes[c]){
-let [i,j,k]=codes[c];draw(tops[i],117,100,751,343);draw(low[j],k?375:225,435,k?455:537,464);draw(side[k],56,470,599,408)
-}else if(n>=0&&n<27648){
-draw(tops.concat(extra)[n>>10],114,83,760,308);draw(low.concat(extra)[n>>5&31],75,487,327,380);draw(low.concat(extra)[n&31],603,487,327,380);draw('51 59',455,388,80,542)
-}else if('。，、！？；：'.includes(c)){
-draw(['15 51 95 59 15','31 66 29','21 78','50 55/58 59','12 51 93 55/58 59','51 52/35 68 29','51 52/56 57']['。，、！？；：'.indexOf(c)],295,260,410,495)
-}else return '<text x="500" y="750" text-anchor="middle" font-size="700">'+esc(c)+'</text>'
-return '<path d="'+d+'"/>'
+*{box-sizing:border-box}body{margin:0;background:#f9f7f0;color:#193f4b;font:16px/1.6 "Microsoft JhengHei",system-ui,sans-serif;--edge:#d6dcd6;--ink:#16637b;--paper:#fbf5e9}main{max-width:1110px;margin:auto;padding:0 4%}header,nav,.row,.tabs,.actions,.mark,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between}header{padding:24px 0 17px;border-bottom:1px solid var(--edge)}h1{font:700 29px serif;letter-spacing:5px;margin:0}.mark svg{width:40px}small,.hint,footer{font-size:13px;color:#586f74}small{letter-spacing:2px}.mark small{display:block;font:11px Georgia;letter-spacing:3px}.tabs{gap:6px}button,input,textarea,select{font:inherit;color:inherit}button,select,input[type=search]{border:1px solid var(--edge);background:#fffdf8;border-radius:8px;padding:7px 14px;cursor:pointer}button:hover,button.selected{border-color:#4998a7;background:#e6f4f4;color:#00546d}button.primary,.tabs button.selected{background:var(--ink);color:white;border-color:var(--ink)}.tabs button{background:none;border-color:transparent}.primary:hover{background:#124857}button:disabled{opacity:.42;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #56bad4;outline-offset:2px}button{transition:background .15s}h2{font:700 24px serif;letter-spacing:2px;margin:0}section{padding:26px 0}.row{justify-content:space-between}.chips{gap:6px}.chips button{font-size:14px;padding:4px 12px;border-radius:22px}textarea{width:100%;display:block;resize:vertical;min-height:80px;border-radius:10px;border:1px solid var(--edge);background:#fffefb;padding:12px 18px;font-size:19px;margin:15px 0 8px;line-height:1.55}.bare{background:none;border:none;font-size:14px;padding:2px 7px;color:var(--ink)}label{display:inline-flex;gap:6px;align-items:center;font-size:14px}input{accent-color:var(--ink)}input[type=checkbox]{width:16px;height:16px}input[type=range]{width:100px}#board{margin:17px 0;background:var(--paper);border-radius:14px;border:1px solid #e4dbca;padding:30px 20px;min-height:242px;max-height:62vh;overflow:auto;display:flex;align-items:safe center;justify-content:safe center}#drawing{display:block;flex:none}.actions{gap:9px}.help{margin-top:16px;font-size:14px;color:#536a6b}.help summary{cursor:pointer;color:var(--ink)}footer{padding:18px 0 30px;border-top:1px solid var(--edge)}[hidden]{display:none!important}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:10px;margin:18px 0}.grid button{padding:12px 10px 6px;background:var(--paper)}.grid button:hover{background:#eaf6f4}.grid svg{width:76%;display:block;margin:4px auto 10px}.grid span{display:block;font-size:16px}.grid em{font-size:11px;font-style:normal;color:#60787d}#query{max-width:100%;width:235px;cursor:text}#notice{color:#9a4e26}.tools{margin-top:17px}.tools select{max-width:100%}#pager{justify-content:center}#message{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);padding:8px 20px;background:#163f4d;color:white;border-radius:8px;font-size:14px;pointer-events:none;max-width:92%}.tip{font-size:14px;margin:6px 0;color:#5c7273}#draft{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dictionary .row:first-child{align-items:flex-start}
+@media(max-width:650px){header{padding:14px 0}.tabs button{padding:6px 9px}.mark small{font-size:9px}.mark svg{width:32px}h1{font-size:24px}.grid{grid-template-columns:repeat(4,1fr);gap:6px}.grid button{padding:7px 2px}.grid em{font-size:10px}#board{padding:18px 9px;min-height:185px}.actions{gap:6px}.actions button{padding:7px 10px}section{padding:18px 0}#query{width:145px}#count{margin-left:auto}#size{width:75px}.row{gap:10px}.chips button{font-size:13px;padding:4px 9px}h2{font-size:21px}small{font-size:11px}}
+</style></head><body><main>
+<header><div class="mark"><div id="logo"></div><div><h1>汐篆</h1><small>TIDE SEAL II</small></div></div><nav class="tabs"><button id="write" class="selected">刻文</button><button id="lookup">字典</button></nav></header>
+<section id="editor">
+<div class="row"><h2>中文轉寫</h2><nav class="chips" id="samples"></nav></div>
+<textarea id="source" aria-label="中文原文" placeholder="輸入中文，按 Enter 換行…" rows="2" maxlength="1200" spellcheck="false">月落之前，別開門。</textarea>
+<div class="row"><nav><label><input type="checkbox" id="vertical">直書</label><label><input type="checkbox" id="caption">中文對照</label><label><input type="checkbox" id="marks" checked>標點</label><label>每行 <input id="size" type="range" min="3" max="20" value="10"><output id="num">10</output> 字</label></nav><nav><span id="count" class="hint"></span><button id="clear" class="bare">清空</button></nav></div>
+<div id="board"><div id="drawing"></div></div>
+<div class="row"><nav><label><input id="transparent" type="checkbox">透明背景</label><span class="hint">匯出不含中文對照</span></nav><div class="actions"><button id="saveSVG">匯出 SVG</button><button id="savePNG" class="primary">匯出 PNG</button></div></div>
+<div id="backup" hidden class="help"><a id="manual" style="color:#16637b">另存檔案</a>　若未開始下載，可在下圖按右鍵或長按儲存。 <button class="bare" id="close">收起</button><img id="proof" style="display:block;max-width:100%;max-height:240px;margin:10px auto" alt="匯出預覽"></div>
+<div id="notice" role="status" class="tip"></div>
+<details class="help"><summary>怎麼寫、怎麼讀？</summary><p>沿用中文語序和讀音，一個漢字占一格。橫書從左往右，直書從右列開始、由上往下讀。開啟「中文對照」可逐字查看原文。想要碑文的語氣，可以把「不要回頭」簡寫為「勿回頭」。</p><p>這一版把 12 個樣字重新分配字義，其餘字用 16 種排列和共用刻紋組成。刻紋不代表漢字偏旁，字典分類只供查找。繁簡字分開編寫。英數會照原樣保留，常用標點會換成小刻記。</p><p>SVG 適合放大與編輯，PNG 適合遊戲貼圖。長文匯出 PNG 時會等比例縮小，建議分段匯出或保留 SVG。所有轉寫都在本機完成，關閉頁面前請匯出需要的內容。</p></details>
+</section>
+<section id="dictionary" hidden>
+<div class="row"><div><h2>汐篆字典</h2><p class="tip">點字加到文末。輸入整句可查出每個不同的字。</p></div><button id="return" class="primary">回到刻文</button></div>
+<div class="row tools"><nav><select id="category" aria-label="字表分類"></select><input type="search" placeholder="查字，例如 諾林" id="query" maxlength="1200" aria-label="查字"></nav><label><input type="checkbox" id="hide">隱藏字義</label></div>
+<div class="row"><div id="draft" class="tip"></div><button id="undo" class="bare">刪除末字</button></div>
+<div id="grid" class="grid"></div><nav id="pager"><button id="prev">上一頁</button><span id="page" class="hint"></span><button id="next">下一頁</button></nav>
+</section>
+<footer><span>汐篆　／　第二版</span><span>27,648 個字位　·　離線版</span></footer>
+</main><div id="message" hidden role="status"></div><script>
+'use strict';
+const atlas='月風家水星夜人日門心山火';
+const shapes=[
+'M2 84Q0 96 15 96C42 97 29 55 43 45C54 35 95 54 99 17Q98 -2 86 5C71 25 17 0 7 29Q1 42 2 84Z',
+'M6 93C-5 80 2 38 17 22Q28 6 73 3C102 -1 109 29 85 34Q49 38 42 68C32 98 12 103 6 93Z',
+'M15 95C32 104 46 81 42 65Q40 54 63 54C98 56 78 37 97 18Q103 1 85 5C72 22 36 4 35 34Q38 45 21 46C-3 45 -3 88 15 95Z',
+'M50 3C85 0 51 28 73 45C109 72 109 92 80 97C56 99 79 78 52 68C31 60 3 64 5 38Q8 7 50 3Z',
+'M3 23C6 1 52 -5 72 12C91 30 68 53 92 78C110 106 69 101 54 85C30 61 43 38 14 39Q0 39 3 23Z',
+'M7 96C-8 80 48 46 45 33Q44 26 28 28C-6 34 9 1 54 3Q110 3 94 36C82 57 51 56 55 64C59 72 93 65 92 85Q91 96 74 96Z',
+'M10 15Q33 -7 78 11C98 18 104 40 85 60Q62 81 28 95C4 104 -3 77 16 64L51 42Q65 31 38 34C9 43 -5 29 10 15Z',
+'M6 12C20 -7 46 8 47 31Q45 64 80 60Q106 60 95 83C88 98 42 104 24 83Q13 71 17 49Q19 29 6 24Q0 19 6 12Z',
+'M4 79C3 50 40 62 45 37Q47 2 77 3C106 6 102 28 87 43Q69 56 69 76C68 101 5 106 4 79Z',
+'M17 7Q37 -3 70 13C104 28 105 46 80 60Q62 70 63 89C60 104 25 95 29 75Q30 59 49 47C69 34 -16 37 17 7Z',
+'M5 19C16 -7 43 3 37 26C26 66 73 33 92 52C107 73 79 103 58 95C38 88 66 73 50 70C10 70 -8 52 5 19Z',
+'M5 68Q9 40 40 47Q52 49 57 21C61 -3 92 -2 96 18C104 42 83 73 67 75Q45 76 31 91C9 106 1 89 5 68Z',
+'M11 34C25 3 94 -11 97 31C102 70 54 98 26 96Q-9 93 11 34Z',
+'M2 53Q0 6 26 16L91 29C103 32 99 69 89 71L23 91Q2 93 2 53Z',
+'M7 78C6 61 42 11 75 4Q102 0 96 25C92 40 65 89 26 96Q5 100 7 78Z',
+'M2 75C2 59 14 53 36 44L85 6Q102 -2 98 22C93 46 52 84 20 96Q3 101 2 75Z',
+'M3 18C10 1 51 -3 66 15C81 32 73 60 94 81Q101 98 82 97C32 87 19 58 3 35Z',
+'M2 76C1 55 34 48 40 30C48 10 86 -6 96 12C105 31 79 39 75 60C69 86 8 119 2 76Z',
+'M5 58C10 39 32 36 43 17C59 -4 95 2 96 21Q98 41 73 51Q62 56 50 84C41 103 1 97 5 58Z',
+'M4 83C0 67 23 58 19 37Q14 4 44 3C74 2 74 44 94 63C106 79 85 101 66 95Q53 92 46 79Q39 68 32 83C25 101 4 101 4 83Z',
+'M5 22C4 7 24 -3 39 9C54 23 44 50 72 56C99 61 103 77 92 90Q81 104 51 89C12 73 6 47 5 22Z',
+'M6 95C-1 90 5 58 20 40C35 24 67 9 80 5Q102 -1 95 26C86 64 57 70 37 86Q16 100 6 95Z',
+'M4 73C8 39 55 5 85 4C106 4 94 36 76 47L22 93Q1 105 4 73Z',
+'M6 20C10 0 51 -3 71 14C90 29 80 43 95 77Q103 103 80 96C58 89 50 71 46 58Q43 44 19 41Q1 37 6 20Z'
+];
+function part(id,x,y,w,h,r=0){
+let d=shapes[id],i=0,X,Y;
+return d.replace(/-?\d+/g,s=>{let n=+s;if(!(i++%2)){X=n;return ''}Y=n;let a=r===1||r===2?100-X:X,b=r===2||r===3?100-Y:Y;if(r>=4){a=Y;b=r===5?100-X:X}return +(x+w*a/100).toFixed(1)+' '+ +(y+h*b/100).toFixed(1)})
 }
-let W,H,ink
-function render(){
-let v=$('vert').checked,l=$('gloss').checked,w=+$('width').value,rows=[],a=0,b=0
-$('num').textContent=w
-for(let line of $('src').value.split('\n')){
-let r=[...line];do{rows.push(r.splice(0,w))}while(r.length)}
-let m=Math.max(1,...rows.map(r=>r.length)),gap=l?1470:1150
-W=(v?rows.length*gap:m*1110)+160;H=(v?m*1110:rows.length*gap)+160
-ink='';let labels=''
-rows.forEach((r,i)=>r.forEach((c,j)=>{
-let x=135+(v?(rows.length-i-1)*gap:j*1110),y=135+(v?j*1110:i*gap)
-ink+='<g transform="translate('+x+' '+y+')">'+glyph(c)+'</g>'
-if(codes[c])a++;else if(/[㐀-鿿]/u.test(c))b++
-if(l)labels+='<text x="'+(x+(v?1190:500))+'" y="'+(y+(v?610:1300))+'" text-anchor="middle" font-size="295" fill="#cfb98e">'+esc(c)+'</text>'
-}))
-$('out').setAttribute('viewBox','0 0 '+W+' '+H);$('out').innerHTML='<g fill="currentColor">'+ink+labels+'</g>'
-$('out').style.maxWidth=(W/11)+'px';$('out').style.margin='auto'
-$('info').textContent='核心字 '+a+'　補字 '+b
+const originals=[
+[[0,2,0,58,61],[0,37,48,61,52,2],[12,39,32,31,17],[12,23,59,29,16]],
+[[13,4,3,43,14],[13,5,21,40,11],[13,69,3,28,93,4],[13,2,50,20,46,5],[15,21,34,48,35]],
+[[1,2,1,69,52],[2,22,25,56,50],[1,33,46,65,52,2]],
+[[17,0,1,26,97,1],[0,36,0,59,42,2],[0,38,46,58,32,1],[12,47,81,24,17]],
+[[9,0,23,33,52,1],[9,67,30,33,52],[14,44,0,30,47],[14,23,52,31,48]],
+[[0,1,1,53,54],[0,48,47,51,53,2],[12,42,24,23,34],[13,23,65,42,10]],
+[[16,7,3,36,22,2],[16,2,32,46,25,2],[0,1,62,46,35,2],[4,51,0,46,99]],
+[[0,0,0,54,53],[0,48,46,52,54,2],[15,22,19,60,38],[15,26,43,51,34]],
+[[17,3,1,30,64,1],[17,40,5,28,64,1],[0,0,69,67,30,3],[12,71,61,24,28]],
+[[13,1,0,22,93,5],[13,78,2,21,96,4],[2,23,23,54,47],[13,35,79,36,11]],
+[[0,0,2,61,45],[7,22,35,46,60],[0,62,46,38,54,1],[12,68,8,25,22]],
+[[13,3,1,16,33,4],[5,9,10,74,78],[13,80,57,17,41,5]]
+];
+const layouts=[
+[[2,1,56,48],[61,4,36,63],[3,56,52,42],[65,74,29,22]],
+[[1,2,38,65],[43,0,54,42],[46,47,51,51],[5,74,30,19]],
+[[1,0,43,42],[48,2,51,43],[25,49,50,50],[1,53,20,39],[78,52,19,36]],
+[[1,1,36,96],[41,0,58,35],[42,62,54,36],[50,40,40,16]],
+[[2,4,60,37],[0,45,56,53],[66,29,33,70],[68,2,26,22]],
+[[2,2,38,47],[60,1,38,45],[29,52,43,46],[43,8,15,32],[2,61,21,28],[78,59,18,28]],
+[[2,0,30,76],[36,21,28,57],[68,1,30,76],[23,83,54,14],[40,1,22,14]],
+[[1,2,63,35],[36,40,60,32],[1,43,31,55],[41,77,48,17],[72,5,22,24]],
+[[1,2,46,43],[51,4,48,48],[2,50,44,48],[55,58,36,31]],
+[[2,3,56,42],[62,0,36,49],[23,54,75,44],[2,56,17,36]],
+[[0,22,44,49],[47,1,50,41],[48,46,51,50],[5,2,31,15],[9,76,27,20]],
+[[0,0,35,46],[0,50,39,49],[45,20,54,60],[48,0,36,15],[54,85,38,13]],
+[[1,2,98,32],[2,40,41,58],[48,39,50,42],[54,85,32,13]],
+[[1,3,47,61],[54,4,42,59],[23,68,60,30],[3,72,14,21]],
+[[1,17,32,66],[36,1,62,47],[40,51,58,45],[3,2,28,10],[5,87,25,11]],
+[[1,1,50,48],[54,25,44,49],[2,53,48,45],[59,4,31,16],[61,80,31,16]]
+];
+shapes[24]=shapes[5];
+shapes[5]='M4 21C7 0 65 -1 85 13C108 29 97 51 73 53Q44 52 38 80C34 106 2 101 4 77Q6 50 44 35Q61 26 40 28C23 30 2 42 4 21Z';
+originals[11][1][0]=24;
+shapes[25]='M31 3C89 -3 92 14 66 36Q46 50 81 77C107 100 44 103 26 88C-3 65 -7 9 31 3Z';
+originals[3][0][0]=25;
+function seal(c){
+let k=atlas.indexOf(c);
+if(k>=0)return originals[k].map(p=>part(...p)).join('');
+let n=((c.codePointAt(0)-13312)*15619+10531)%27648,l=n%16,q=n>>4;
+return layouts[l].map((box,i)=>{
+let id=i<3?Math.floor(q/12**i)%12:12+(q+i*5+l)%7;
+let rot=(i*3+l+Math.floor(q/(i+1)))%4;
+if(i>=3&&box[3]>box[2]*1.5&&id===13)rot=4;
+return part(id,...box,rot)
+}).join('')
 }
-function save(blob,ext){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='汐篆.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-function output(png){
-let s=Math.min(.24,8000/Math.max(W,H)),w=Math.ceil(W*s),h=Math.ceil(H*s)
-let blob=new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+W+' '+H+'" fill="#153d39">'+ink+'</svg>'],{type:'image/svg+xml;charset=utf-8'})
-if(!png)return save(blob,'svg')
-let im=new Image();im.onload=()=>{let cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(im.src);cv.toBlob(b=>save(b,'png'))};im.src=URL.createObjectURL(blob)}
-$('svgBtn').onclick=()=>output(false);$('pngBtn').onclick=()=>output(true)
-for(let id of ['src','width','gloss','vert'])$(id).oninput=render
-for(let [name,s] of Object.entries({'石門':'月落之前，別開門。','問候':'你好，今天過得好嗎？','約定':'明天早上，我在港口等你。','求助':'你可以幫我找鑰匙嗎？','告白':'我喜歡你。','航海':'潮水退去時，古道便會出現。','警告':'若見雙月，勿回頭。','島名':'風眠島　星落島　霧門島'})){
-let btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{$('src').value=s;render()};$('samples').append(btn)}
-let book={'獨體字':Object.keys(special).join(''),...cats}
-for(let name in book)$('cat').add(new Option(name,name))
-function grid(){
-$('grid').replaceChildren()
-for(let c of new Set($('search').value||book[$('cat').value])){
-let btn=document.createElement('button');btn.innerHTML='<svg viewBox="0 0 1000 1000" fill="currentColor">'+glyph(c)+'</svg>'+esc(c)
-btn.onclick=()=>{if($('src').value.length<500){$('src').value+=c;render()}};$('grid').append(btn)}}
-$('search').oninput=grid;$('cat').onchange=()=>{$('search').value='';grid()};grid();render()
-</script></html>
 
+const cats={"人身":"我你他她它您咱們誰人男女孩兒子父母爸媽哥弟姊姐妹家族友伴客王民神老少夫婦妻兄親師生兵者眾敵主僕祖先自己身頭臉眼耳口鼻牙手足腳心血骨皮髮背指肩胸腿翼尾","水紋":"水海河雨湖洋溪泉浪潮汐流淚冰雪霧露濕洗清涼深淺沉浮泡游漂渴飲酒汁港灣池漁江渡湯溫澡洪沙灘滴淹波潛","天光":"日月星光天陽夜晨昏早晚明暗黑白亮雲風雷電火熱冷暖氣空晴陰霞影燈照燒煙灰焰紅藍綠黃紫色金銀虹","地石":"山島土地石岩岸峰谷洞路道徑坡平原野田城鎮村國世界方場所園區境邊角樓街站臺台井牆塔橋屋房門窗室店學校院廳床廚廁基宮殿廟遺跡墓","草木":"木林森樹果草花葉根枝種苗藤竹稻米飯麵茶菜肉魚鳥貓狗馬牛羊雞龍獸蟲蛇蛋狼鹿兔豬熊鼠飛羽爪香糧食物藥毒病死活命長春夏秋冬","方位":"上下左右前後東西南北中外內裡裏遠近高低旁間對面向頂底端回正反直橫周圍從往沿到出入進退離開關來去走跑過穿返轉繞跟隨停留等坐立起落掉跳爬追逃帶送接找尋遇見達搬移行駛航探","言語":"說話問答叫名字語文書寫讀聽看聞聲音歌唱告訴請謝再懂知想記忘念信認識習教解釋故事傳消息報通訊號密碼圖畫線錄頁紙筆令約誓真假謊言謎題意義思考算猜決定希望相應許","心緒":"愛喜歡樂快笑哭怕痛苦難受累好壞美醜安危險幸福運祝願情感覺得害擔憂傷怒討厭煩急奇怪驚訝悔惜重視珍貴寶永恆夢睡醒餓飽舒服玩趣無聊需要能會可以肯該敢讓幫忙救保護小","手作":"做用拿放給買賣錢付換借還收取抓採集擺拉推打擊殺破修理造建蓋拆挖砍切吃喝煮工作完成準備始結束試動變發現藏丟失守封鎖選擇按碰觸戴裝輸分合交加減點創製研究","器物":"船舟帆槳車機器刀劍弓箭盾斧槍武具鑰匙箱盒包袋衣鞋帽杯碗桌椅鈴鐘鏡繩網布鐵銅礦晶玉珠粉油幣票卡本腦遊戲軟體程式資源材料零件科技量力法術陣碑符印碎片卷軸輪盤置設系統","時序":"今昨時候年歲週期秒刻午半每常總已經剛才又曾將慢突然終於最久新舊一暫依仍尚未次第初當趁","數量":"二三四五六七八九十百千萬億兩幾多全都各些個隻條張座把位群艘顆雙遍份塊樣堆層公尺里元倍更很太非比較越只也就夠差滿大短寬窄厚薄強弱輕容易簡單特別同不","虛詞":"的了是在有沒這那哪何麼嗎呢吧啊呀喔啦嘛嗯哈欸怎為因但如雖卻而且或和與及被著之其此彼矣乎兮乃若則勿禁必須並否甚什哦唉嘿"};
+const $=s=>document.getElementById(s),src=$('source'),blue='#3db8db',paper='#fbf5e9',ns='http://www.w3.org/2000/svg';
+const han=c=>c.codePointAt(0)>=13312&&c.codePointAt(0)<=40959;
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const punct={'。':[[12,33,36,32,31]],'，':[[17,37,43,27,42]],'、':[[16,30,38,29,24]],'？':[[6,27,12,47,48],[12,38,69,18,17]],'！':[[13,39,14,19,47,4],[12,39,70,17,16]],'：':[[12,39,27,21,19],[12,39,56,21,19]],'；':[[12,39,23,21,19],[17,37,50,23,30]],'…':[[12,10,44,17,14],[12,42,44,17,14],[12,74,44,17,14]],'「':[[0,38,15,38,35]],'」':[[0,24,50,38,35,2]]};
+for(let [a,b] of Object.entries({'.':'。',',':'，','?':'？','!':'！',':':'：',';':'；'}))punct[a]=punct[b]
+let cache=new Map(),timer;
+function path(c){if(!cache.has(c))cache.set(c,seal(c));return cache.get(c)}
+function icon(c){return '<svg viewBox="-2 -2 104 104" fill="'+blue+'"><path d="'+path(c)+'"/></svg>'}
+$('logo').innerHTML=icon('月');
+function tip(s){$('message').textContent=s;$('message').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('message').hidden=true,1800)}
+let art='',W=0,H=0;
+function fit(){
+let area=$('board'),v=$('vertical').checked,available=area.clientWidth-(innerWidth<=650?18:40);
+let scale=Math.min(.95,available/W);
+if(v)scale=Math.min(scale,(innerHeight*.62-65)/H||1);
+scale=Math.max(.31,scale);
+$('drawing').style.width=Math.round(W*scale)+'px';
+}
+function render(){ $('backup').hidden=true;
+let v=$('vertical').checked,g=$('caption').checked,show=$('marks').checked,limit=+$('size').value,rows=[],total=0,other=0;
+$('num').textContent=limit;
+for(let str of src.value.split('\n')){
+let line=[...str].filter(c=>show||!(/\p{P}/u.test(c)&&c!=='々'));
+do{rows.push(line.splice(0,limit))}while(line.length)
+}
+let m=Math.max(1,...rows.map(r=>r.length)),pitch=128,cross=g?164:136;
+W=(v?rows.length*cross:m*pitch)+28;H=(v?m*pitch:rows.length*cross)+28;
+let body=[],labels=[],exported=[];
+rows.forEach((row,i)=>row.forEach((c,j)=>{
+if(/\s/u.test(c))return;
+let item;
+if(han(c)){total++;item='<path d="'+path(c)+'"/>'}
+else if(punct[c])item='<path d="'+punct[c].map(p=>part(...p)).join('')+'"/>';
+else{other++;item='<text x="50" y="73" text-anchor="middle" font-family="sans-serif" font-size="66">'+esc(c)+'</text>'}
+function at(step){return 'translate('+(28+(v?(rows.length-1-i)*step:j*pitch))+' '+(28+(v?j*pitch:i*step))+')'}
+body.push('<g transform="'+at(cross)+'">'+item+'</g>');
+exported.push('<g transform="'+at(136)+'">'+item+'</g>');
+if(g)labels.push('<g transform="'+at(cross)+'"><text x="'+(v?124:50)+'" y="'+(v?61:136)+'" font-size="29" fill="#305964" text-anchor="middle">'+esc(c)+'</text></g>')
+}));
+art=exported.join('');
+$('drawing').innerHTML=art?'<svg xmlns="'+ns+'" style="display:block;width:100%" viewBox="0 0 '+W+' '+H+'" fill="'+blue+'">'+body.join('')+labels.join('')+'</svg>':'<span class="hint">輸入中文後，刻文會出現在這裡。</span>';
+$('count').textContent=total+' 字';$('notice').textContent=other?'有 '+other+' 個字元保留原樣，匯出也會顯示。':'';
+$('savePNG').disabled=$('saveSVG').disabled=!art;
+if(art)fit();else $('drawing').style.width='auto';
+$('board').scrollLeft=v?$('board').scrollWidth:0;
+return [W-(v&&g?28*rows.length:0),H-(!v&&g?28*rows.length:0)]
+}
+let lasturl;
+$('close').onclick=()=>{$('backup').hidden=true};
+function download(blob,ext){
+let a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='汐篆-'+(src.value.match(/[㐀-鿿]/gu)||[]).slice(0,8).join('')+'.'+ext;document.body.append(a);a.click();a.remove();if(lasturl)URL.revokeObjectURL(lasturl);lasturl=url;
+$('manual').href=url;$('manual').download=a.download;$('manual').textContent='另存 '+ext.toUpperCase();$('proof').src=url;$('backup').hidden=false
+}
+async function save(png){
+let [x,y]=render();if(!art)return;
+let scale=png?Math.min(3,8000/Math.max(x,y),Math.sqrt(16000000/(x*y))):1;
+let w=Math.ceil(x*scale),h=Math.ceil(y*scale);
+let data='<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="0 0 '+x+' '+y+'" fill="'+blue+'">'+($('transparent').checked?'':'<rect width="100%" height="100%" fill="'+paper+'"/>')+art+'</svg>';
+let blob=new Blob([data],{type:'image/svg+xml;charset=utf-8'});
+if(!png)return download(blob,'svg');
+let url=URL.createObjectURL(blob);
+try{let img=new Image();img.src=url;await img.decode();let cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);let out=await new Promise(r=>cv.toBlob(r,'image/png'));if(!out)throw Error();download(out,'png')}catch{tip('無法產生 PNG，請縮短內容或匯出 SVG。')}finally{URL.revokeObjectURL(url)}
+}
+$('saveSVG').onclick=()=>save(false);$('savePNG').onclick=()=>save(true);
+for(let id of ['source','vertical','caption','marks','size'])$(id).oninput=render;
+$('clear').onclick=()=>{src.value='';render();src.focus()};
+for(let [name,s] of Object.entries({'十二字':atlas.match(/.{4}/g).join('\n'),'日常':'你今天過得好嗎？\n明天一起吃飯吧！','航海':'潮水退去，古道重現。','碑文':'月落之前，別開門。','誓言':'無論你在哪裡，\n我都會找到你。'})){
+let btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{src.value=s;render()};$('samples').append(btn)
+}
+let cat=$('category'),query=$('query'),page=0,per=48;
+let groups={'十二原字':atlas,...cats,'全部字位':Array.from({length:27648},(_,i)=>String.fromCodePoint(i+13312)).join('')};
+for(let name in groups)cat.add(new Option(name+' · '+groups[name].length,name));
+function draft(){$('draft').textContent='文稿　'+(src.value.replaceAll('\n','　')||'尚未輸入');$('undo').disabled=!src.value}
+function grid(){
+let chars=query.value?[...new Set([...query.value].filter(han))]:groups[cat.value];
+let pages=Math.ceil(chars.length/per);page=Math.min(Math.max(0,pages-1),Math.max(0,page));let grid=$('grid');grid.replaceChildren();
+if(!chars.length)grid.textContent='請輸入漢字查詢。';
+for(let c of chars.slice(page*per,page*per+per)){
+let btn=document.createElement('button');btn.innerHTML=icon(c)+($('hide').checked?'':'<span>'+c+'</span>')+'<em>U+'+c.codePointAt(0).toString(16).toUpperCase()+'</em>';
+btn.onclick=()=>{if(src.value.length>=1200)return tip('文稿已滿，請分段轉寫。');src.value+=c;draft();tip($('hide').checked?'已加入文稿':'已加入「'+c+'」')};grid.append(btn)
+}
+$('pager').hidden=pages<=1;$('page').textContent=(page+1)+' / '+pages;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;draft()
+}
+$('undo').onclick=()=>{src.value=[...src.value].slice(0,-1).join('');draft()};
+cat.onchange=()=>{query.value='';page=0;grid()};query.oninput=()=>{page=0;grid()};$('hide').onchange=grid;
+for(let [id,dir] of [['prev',-1],['next',1]])$(id).onclick=()=>{page+=dir;grid();scrollTo(0,0)};
+function tab(isDict){$('editor').hidden=isDict;$('dictionary').hidden=!isDict;$('lookup').classList.toggle('selected',isDict);$('write').classList.toggle('selected',!isDict);if(isDict)grid();else render();scrollTo(0,0)}
+$('write').onclick=$('return').onclick=()=>tab(false);$('lookup').onclick=()=>tab(true);
+$('transparent').oninput=()=>{$('backup').hidden=true};window.addEventListener('resize',()=>{if(!$('editor').hidden&&art)fit()});render();
+</script></body></html>
