@@ -42,7 +42,7 @@ const sound = createSound();
 
 // make 回傳模型；amount 是滑桿：[名稱, 一開始的值, 拉動時做什麼]；more 是更多滑桿，寫法一樣；act 是按鈕：[名稱, 按下時做什麼]
 const THINGS = {
-  chest: { name: "生鏽資源箱", make: chest, amount: ["打開多少", 0, (thing, k) => thing.open(k)] },
+  chest: { name: "基礎資源箱子", make: chest, amount: ["打開多少", 0, (thing, k) => thing.open(k)] },
   alchemy: { name: "初級煉金台", make: alchemy, amount: ["運轉多快", 0, (thing, k) => thing.work(k)] },
   sapling: { name: "樹苗", make: sapling, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
   crop: { name: "作物：燈籠果", make: crop, amount: ["長大多少", 1, (thing, k) => thing.grow(k)] },
