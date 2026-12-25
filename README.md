@@ -1,6 +1,6 @@
 # 遊戲草稿網站
 
-網址：https://ab-initio-z.github.io/
+網址：https://nocy-studio.github.io/
 
 用來快速預覽遊戲草稿。推到 `main` 後，網站會自動更新（通常一兩分鐘）。
 
@@ -20,7 +20,7 @@ node tools/version.mjs
 2. 在根目錄的 `index.html` 加一行連結
 3. 在新頁面的 `<head>` 加上 `<script src="../fresh.js" async></script>`，再執行 `node tools/version.mjs`
 4. 加上場景檢測，做法見下面的「場景檢測」
-5. 推上 `main`，網址就是 `https://ab-initio-z.github.io/my-game/`
+5. 推上 `main`，網址就是 `https://nocy-studio.github.io/my-game/`
 
 用到別的草稿的模組時，在 `<script type="importmap">` 加上 `data-with="資料夾"`，版本工具才會一起處理，多個資料夾用空格隔開（例子見 `block/index.html`）。
 
