@@ -1,7 +1,7 @@
 // 可以用勾索拉回來的碎片：石塊、鐵鎳合金、冰。每塊是什麼由 game/rules.js 的 drifting 決定
 import * as THREE from "three";
 import { TAU, randomFrom } from "../drift/models/kit.js";
-import { stonesV6 } from "../drift/models/asteroid-v6.js";
+import { stonesV7 } from "../drift/models/asteroid-v7.js";
 import { dry } from "./dry.js";
 import { ROUTE } from "./game/plan.js";
 import { drifting } from "./game/rules.js";
@@ -25,7 +25,7 @@ const NEAR = 9.5, WIDE = 8;      // 離航線多近、往外散多寬。左邊�
 
 // taken(key)：已經勾走的。avoid：島和遺跡的位置
 export function* flotsam({ seed: n, avoid, taken }) {
-  const random = randomFrom(n * 53 + 11), group = new THREE.Group(), pieces = [], shapes = stonesV6().filter((s) => s.small);
+  const random = randomFrom(n * 53 + 11), group = new THREE.Group(), pieces = [], shapes = stonesV7().filter((s) => s.small);
   for (let i = 0; i < ROUTE.flotsamEach; i++) {
     const key = `${n}:${i}`, { kind } = drifting(key), side = (n + i) % 2 ? 1 : -1;
     const at = new THREE.Vector3(side * (NEAR + random() * WIDE), 0.7 + random() * 2.6, (random() - 0.5) * ROUTE.flotsamEvery * 0.8);

@@ -1,8 +1,8 @@
-// 把 blender-models 的 V6 小行星轉成網頁用的檔案。模型有更新時，在這個倉庫執行：
-//   node tools/asteroid-v6.mjs ../blender-models/asteroid-belt/asteroid-belt.glb
+// 把 blender-models 的 V7 小行星轉成網頁用的檔案。模型有更新時，在這個倉庫執行：
+//   node tools/asteroid-v7.mjs ../blender-models/asteroid-belt-matte/asteroid-belt-matte.glb
 import { readFileSync, writeFileSync } from "node:fs";
 
-const file = readFileSync(process.argv[2] ?? "../blender-models/asteroid-belt/asteroid-belt.glb");
+const file = readFileSync(process.argv[2] ?? "../blender-models/asteroid-belt-matte/asteroid-belt-matte.glb");
 const jsonSize = file.readUInt32LE(12);
 const gltf = JSON.parse(file.subarray(20, 20 + jsonSize));
 const binary = file.subarray(28 + jsonSize);
@@ -19,6 +19,7 @@ function read(index) {
 const used = {};
 for (const node of gltf.nodes) if (node.mesh !== undefined) used[node.mesh] = (used[node.mesh] ?? 0) + 1;
 
+const RANGE = 1.25; // 座標的上限。放大的水晶會稍微超出 1
 const list = [], chunks = [];
 let offset = 0;
 const push = (array) => {
@@ -31,7 +32,8 @@ gltf.meshes.forEach((mesh, m) => {
     const position = read(part.attributes.POSITION), normal = read(part.attributes.NORMAL), color = read(part.attributes.COLOR_0), index = read(part.indices);
     const material = gltf.materials[part.material];
     const info = { material: material.name, emissive: material.emissiveFactor, at: offset, vertices: position.length / 3, indices: index.length };
-    push(Int16Array.from(position, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767)));
+    if (position.some((v) => Math.abs(v) > RANGE)) throw Error(`${mesh.name} 超出範圍，把 RANGE 調大`);
+    push(Int16Array.from(position, (v) => Math.round(v / RANGE * 32767)));
     push(Int8Array.from(normal, (v) => Math.round(v * 127)));
     push(Uint8Array.from(color, (v) => Math.round(Math.sqrt(Math.max(0, Math.min(1, v))) * 255))); // 開根號，暗色才不會失真
     push(Uint16Array.from(index));
@@ -39,8 +41,9 @@ gltf.meshes.forEach((mesh, m) => {
   });
   list.push({ name: mesh.name, used: used[m] ?? 0, parts });
 });
-const target = new URL("../drift/models/asteroid-v6-data.js", import.meta.url);
-writeFileSync(target, `// 由 tools/asteroid-v6.mjs 產生，不要手動改。來源：blender-models 的 asteroid-belt（Cyu 製作）
+const target = new URL("../drift/models/asteroid-v7-data.js", import.meta.url);
+writeFileSync(target, `// 由 tools/asteroid-v7.mjs 產生，不要手動改。來源：blender-models 的 asteroid-belt-matte（Cyu 製作）
+export const RANGE = ${RANGE};
 export const LIST = ${JSON.stringify(list)};
 export const DATA = "${Buffer.concat(chunks).toString("base64")}";
 `);

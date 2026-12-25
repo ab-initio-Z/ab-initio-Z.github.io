@@ -2,7 +2,7 @@
 // 要多看一種，在 SCENES 加一筆。make 是產生器，做一點就 yield，頁面才不會卡住；回傳 { group, eye, at, focus?, more? }
 import * as THREE from "three";
 import { Build, PALETTE as P, randomFrom, roughen } from "../drift/models/kit.js";
-import { stonesV6 } from "../drift/models/asteroid-v6.js";
+import { stonesV7 } from "../drift/models/asteroid-v7.js";
 import { KIND } from "../drift/models/surface.js";
 import { LOOKS, lookOf } from "../drift/models/style.js";
 import { createTraveler } from "../drift/models/traveler.js";
@@ -79,7 +79,7 @@ function* samples() {
   const inner = new THREE.Group(), group = new THREE.Group().add(inner), spots = new Map();
   const list = LOOKS.filter((l) => l.id !== "ruin");
   for (const [n, look] of list.entries()) {
-    const made = look.set === "town" ? townSample(look.slot) : look.id === "tree" ? treeSample() : look.id === "asteroid" ? stone(stonesV6().find((s) => !s.small), 0.62, V(0, 0.6, 0), [0.4, 1, 0]) : kitSample(look.id, look.id === "land" ? KIND.rock : look.slot);
+    const made = look.set === "town" ? townSample(look.slot) : look.id === "tree" ? treeSample() : look.id === "asteroid" ? stone(stonesV7().find((s) => !s.small), 0.62, V(0, 0.6, 0), [0.4, 1, 0]) : kitSample(look.id, look.id === "land" ? KIND.rock : look.slot);
     if (look.id === "land") made.traverse((o) => { if (o.isMesh) o.material = LAND; });
     const holder = new THREE.Group().add(made), row = Math.floor(n / WIDE);
     holder.position.set((n % WIDE - (WIDE - 1) / 2) * STEP, row * 0.85, -row * STEP); // 後排高一點，才不會被擋住
@@ -132,7 +132,7 @@ function* isle() {
 export const settleOn = (people) => (which = ISLANDS.findIndex((s) => settlerOf(s.order) === people));
 
 function* rocks() {
-  const group = new THREE.Group(), all = stonesV6(), random = randomFrom(8);
+  const group = new THREE.Group(), all = stonesV7(), random = randomFrom(8);
   for (const [i, [x, y, z, size]] of [[0, 0, 0, 3.4], [-6.5, 1.4, 2.5, 2.3], [5.8, -1.2, -3.2, 2.6], [2.6, 3.6, 5.6, 1.4], [-3.6, -2.8, -5.4, 1.7], [-1.6, 4.2, -3.4, 1], [7.4, 2.6, 2.6, 0.9]].entries()) {
     group.add(stone(all.filter((s) => !s.small)[(i * 3 + 1) % all.filter((s) => !s.small).length], size, V(x, y, z), [random() * 6, random() * 6, random() * 6]));
     yield;

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { TAU, randomFrom } from "../drift/models/kit.js";
 import { school } from "../drift/models/creatures.js";
-import { stonesV6 } from "../drift/models/asteroid-v6.js";
+import { stonesV7 } from "../drift/models/asteroid-v7.js";
 import { dry } from "./dry.js";
 
 // school 用第一個隨機數決定種類：這裡固定成想要的那一種
@@ -44,7 +44,7 @@ export function* jelly({ seed }) {
 export const BRIGHT = new THREE.Color(5.2, 5.4, 6);
 export const STONES_EVERY = 300;
 export function* stones({ seed, avoid }) { // avoid：不要放石頭的地方，圓形
-  const all = stonesV6(), random = randomFrom(seed * 31 + 5), lists = new Map(), group = new THREE.Group();
+  const all = stonesV7(), random = randomFrom(seed * 31 + 5), lists = new Map(), group = new THREE.Group();
   for (let i = 0; i < 130; i++) {
     const big = i < 34, choices = all.filter((s) => !s.small === big), shape = choices[Math.floor(random() * choices.length)];
     const size = big ? 1.6 + 15 * random() ** 3.5 : 0.25 + 1.3 * random() ** 2, side = random() < 0.5 ? -1 : 1;

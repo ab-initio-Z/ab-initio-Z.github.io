@@ -1,7 +1,7 @@
 // 隕石帶：一長條彎彎的石頭，緩緩轉動地沉在水面下，從木筏上往下看得到
 import * as THREE from "three";
 import { TAU } from "./kit.js";
-import { stonesV6 } from "./asteroid-v6.js";
+import { stonesV7 } from "./asteroid-v7.js";
 
 const BRIGHT = new THREE.Color(14, 14.5, 16); // 石頭本身很深，整個場景又很暗，要調亮才看得出顏色
 
@@ -15,7 +15,7 @@ function picker(list, random) {
 }
 
 export function belt(random) {
-  const all = stonesV6();
+  const all = stonesV7();
   const big = picker(all.filter((s) => !s.small), random), small = picker(all.filter((s) => s.small), random);
   const group = new THREE.Group();
   const R = 230 + random() * 120, sweep = 1.7 + random() * 0.5, turn = (random() - 0.5) * 1.2, depth = 26 + random() * 8;

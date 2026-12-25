@@ -1,9 +1,9 @@
-// V6 小行星（Cyu 用 Blender 製作）：手繪感的深色石頭、淺色稜線、發光的裂縫與水晶
-// 顏色直接畫在模型的頂點上。資料在 asteroid-v6-data.js，由 tools/asteroid-v6.mjs 產生。
+// V7 小行星（Cyu 用 Blender 製作）：無光澤的深色石頭，邊角沒有畫上去的亮線；有發光的裂縫與水晶
+// 顏色直接畫在模型的頂點上。資料在 asteroid-v7-data.js，由 tools/asteroid-v7.mjs 產生。
 import * as THREE from "three";
 import { SOLID, GLOW } from "./kit.js";
 import { KIND } from "./surface.js";
-import { DATA, LIST } from "./asteroid-v6-data.js";
+import { DATA, LIST, RANGE } from "./asteroid-v7-data.js";
 
 const GLOWS = { CrystalCyan: 0.55, CrystalViolet: 0.7, CrackCyan: 1.1, CrackLava: 1.3 }; // 各種發光部分的亮度
 
@@ -20,7 +20,7 @@ function unpack() {
         at += (part.byteLength + 3) & ~3;
         return part;
       };
-      const position = Float32Array.from(take(Int16Array, n), (v) => v / 32767);
+      const position = Float32Array.from(take(Int16Array, n), (v) => v / 32767 * RANGE);
       const normal = Float32Array.from(take(Int8Array, n), (v) => v / 127);
       const color = Float32Array.from(take(Uint8Array, n), (v) => (v / 255) ** 2);
       if (glow) for (let i = 0; i < n; i++) color[i] = (material.startsWith("Crack") ? emissive[i % 3] : color[i]) * glow;
@@ -41,11 +41,11 @@ function unpack() {
 }
 
 let stones = null;
-export const stonesV6 = () => (stones ??= unpack()); // 只解開一次
+export const stonesV7 = () => (stones ??= unpack()); // 只解開一次
 
 // 模型預覽用：隨機一顆
-export function asteroidV6(random) {
-  const all = stonesV6(), group = new THREE.Group();
+export function asteroidV7(random) {
+  const all = stonesV7(), group = new THREE.Group();
   for (const { geometry, material } of all[Math.floor(random() * all.length)].parts) group.add(new THREE.Mesh(geometry, material));
   return { group, blocks: [], update() {} };
 }
