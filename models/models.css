@@ -1,0 +1,22 @@
+/* 版面和元件沿用 planet.css 和 style.css，這裡只放 Blender 模型頁多出來的部分 */
+#stage { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+#tabs { grid-template-columns: repeat(3, 1fr); }
+#panel .row { grid-template-columns: 1fr 1fr; }
+#panel #bar { grid-template-columns: 1fr 1fr 1.4fr; }
+#line { position: absolute; inset: 0 auto 0 50%; width: 2px; margin-left: -1px; background: var(--line); pointer-events: none; }
+/* 左邊是正在調的，右邊是拿來比的 */
+.mark { max-width: calc(50% - 16px); overflow-wrap: anywhere; }
+#is { top: 8px; right: auto; bottom: auto; left: 8px; }
+#was { left: calc(50% + 8px); }
+#view.placing { cursor: cell; }
+
+#door { display: grid; gap: 12px; }
+#door ol { display: grid; gap: 8px; margin: 0; padding-left: 1.5em; }
+#door li a { padding: 0; }
+#door input { min-height: 44px; width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); font: inherit; }
+#keyError { padding: 8px 12px; border: 2px solid var(--accent); border-radius: 8px; }
+
+#spec { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#spec :is(th, td) { padding: 6px 0 6px 8px; border-bottom: 1px solid var(--raised); text-align: right; vertical-align: top; overflow-wrap: anywhere; }
+#spec :is(th, td):first-child { padding-left: 0; text-align: left; font-weight: 400; color: var(--soft); white-space: nowrap; }
+#foot { min-height: 76px; } /* 留兩行字的高度，提示變長時畫面才不會跳 */

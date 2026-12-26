@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blender 模型</title>
+  <script src="../fresh.js?v=0b9ef254" async></script>
+  <link rel="stylesheet" href="../planet/planet.css?v=0b9ef254">
+  <link rel="stylesheet" href="../style/style.css?v=0b9ef254">
+  <link rel="stylesheet" href="models.css?v=0b9ef254">
+  <script type="importmap" data-with="check drift drift2">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "../check/check.js": "../check/check.js?v=0b9ef254",
+        "../check/picture.js": "../check/picture.js?v=0b9ef254",
+        "../check/rules.js": "../check/rules.js?v=0b9ef254",
+        "../check/scene.js": "../check/scene.js?v=0b9ef254",
+        "../drift/blackhole.js": "../drift/blackhole.js?v=0b9ef254",
+        "../drift/footing.js": "../drift/footing.js?v=0b9ef254",
+        "../drift/galaxy-paint.js": "../drift/galaxy-paint.js?v=0b9ef254",
+        "../drift/galaxy.js": "../drift/galaxy.js?v=0b9ef254",
+        "../drift/lift.js": "../drift/lift.js?v=0b9ef254",
+        "../drift/main.js": "../drift/main.js?v=0b9ef254",
+        "../drift/models/alive.js": "../drift/models/alive.js?v=0b9ef254",
+        "../drift/models/asteroid-v7-data.js": "../drift/models/asteroid-v7-data.js?v=0b9ef254",
+        "../drift/models/asteroid-v7.js": "../drift/models/asteroid-v7.js?v=0b9ef254",
+        "../drift/models/asteroid.js": "../drift/models/asteroid.js?v=0b9ef254",
+        "../drift/models/belt.js": "../drift/models/belt.js?v=0b9ef254",
+        "../drift/models/creatures.js": "../drift/models/creatures.js?v=0b9ef254",
+        "../drift/models/debris.js": "../drift/models/debris.js?v=0b9ef254",
+        "../drift/models/gothic-ruin-data.js": "../drift/models/gothic-ruin-data.js?v=0b9ef254",
+        "../drift/models/gothic-ruin.js": "../drift/models/gothic-ruin.js?v=0b9ef254",
+        "../drift/models/island.js": "../drift/models/island.js?v=0b9ef254",
+        "../drift/models/kit.js": "../drift/models/kit.js?v=0b9ef254",
+        "../drift/models/raft.js": "../drift/models/raft.js?v=0b9ef254",
+        "../drift/models/reef.js": "../drift/models/reef.js?v=0b9ef254",
+        "../drift/models/ruin.js": "../drift/models/ruin.js?v=0b9ef254",
+        "../drift/models/shard.js": "../drift/models/shard.js?v=0b9ef254",
+        "../drift/models/style.js": "../drift/models/style.js?v=0b9ef254",
+        "../drift/models/surface.js": "../drift/models/surface.js?v=0b9ef254",
+        "../drift/models/traveler.js": "../drift/models/traveler.js?v=0b9ef254",
+        "../drift/observer.js": "../drift/observer.js?v=0b9ef254",
+        "../drift/post.js": "../drift/post.js?v=0b9ef254",
+        "../drift/raytrace.js": "../drift/raytrace.js?v=0b9ef254",
+        "../drift/shadow.js": "../drift/shadow.js?v=0b9ef254",
+        "../drift/sky.js": "../drift/sky.js?v=0b9ef254",
+        "../drift/things.js": "../drift/things.js?v=0b9ef254",
+        "../drift/walker.js": "../drift/walker.js?v=0b9ef254",
+        "../drift/zones.js": "../drift/zones.js?v=0b9ef254",
+        "../drift2/animals.js": "../drift2/animals.js?v=0b9ef254",
+        "../drift2/dry.js": "../drift2/dry.js?v=0b9ef254",
+        "../drift2/far.js": "../drift2/far.js?v=0b9ef254",
+        "../drift2/finale.js": "../drift2/finale.js?v=0b9ef254",
+        "../drift2/fishing.js": "../drift2/fishing.js?v=0b9ef254",
+        "../drift2/flotsam.js": "../drift2/flotsam.js?v=0b9ef254",
+        "../drift2/game/animals.js": "../drift2/game/animals.js?v=0b9ef254",
+        "../drift2/game/dice.js": "../drift2/game/dice.js?v=0b9ef254",
+        "../drift2/game/fish.js": "../drift2/game/fish.js?v=0b9ef254",
+        "../drift2/game/house.js": "../drift2/game/house.js?v=0b9ef254",
+        "../drift2/game/items.js": "../drift2/game/items.js?v=0b9ef254",
+        "../drift2/game/knobs.js": "../drift2/game/knobs.js?v=0b9ef254",
+        "../drift2/game/kun.js": "../drift2/game/kun.js?v=0b9ef254",
+        "../drift2/game/plan.js": "../drift2/game/plan.js?v=0b9ef254",
+        "../drift2/game/rain.js": "../drift2/game/rain.js?v=0b9ef254",
+        "../drift2/game/rules.js": "../drift2/game/rules.js?v=0b9ef254",
+        "../drift2/game/simulate.js": "../drift2/game/simulate.js?v=0b9ef254",
+        "../drift2/game/skills.js": "../drift2/game/skills.js?v=0b9ef254",
+        "../drift2/game/starts.js": "../drift2/game/starts.js?v=0b9ef254",
+        "../drift2/game/story.js": "../drift2/game/story.js?v=0b9ef254",
+        "../drift2/garden.js": "../drift2/garden.js?v=0b9ef254",
+        "../drift2/ground.js": "../drift2/ground.js?v=0b9ef254",
+        "../drift2/guide.js": "../drift2/guide.js?v=0b9ef254",
+        "../drift2/hologram.js": "../drift2/hologram.js?v=0b9ef254",
+        "../drift2/home.js": "../drift2/home.js?v=0b9ef254",
+        "../drift2/hook.js": "../drift2/hook.js?v=0b9ef254",
+        "../drift2/house.js": "../drift2/house.js?v=0b9ef254",
+        "../drift2/hud.js": "../drift2/hud.js?v=0b9ef254",
+        "../drift2/islands.js": "../drift2/islands.js?v=0b9ef254",
+        "../drift2/kun.js": "../drift2/kun.js?v=0b9ef254",
+        "../drift2/leaves.js": "../drift2/leaves.js?v=0b9ef254",
+        "../drift2/life.js": "../drift2/life.js?v=0b9ef254",
+        "../drift2/light.js": "../drift2/light.js?v=0b9ef254",
+        "../drift2/main.js": "../drift2/main.js?v=0b9ef254",
+        "../drift2/mist.js": "../drift2/mist.js?v=0b9ef254",
+        "../drift2/pets.js": "../drift2/pets.js?v=0b9ef254",
+        "../drift2/player.js": "../drift2/player.js?v=0b9ef254",
+        "../drift2/post.js": "../drift2/post.js?v=0b9ef254",
+        "../drift2/props/alchemy.js": "../drift2/props/alchemy.js?v=0b9ef254",
+        "../drift2/props/amber.js": "../drift2/props/amber.js?v=0b9ef254",
+        "../drift2/props/bigtree.js": "../drift2/props/bigtree.js?v=0b9ef254",
+        "../drift2/props/bottle.js": "../drift2/props/bottle.js?v=0b9ef254",
+        "../drift2/props/cherry.js": "../drift2/props/cherry.js?v=0b9ef254",
+        "../drift2/props/chest.js": "../drift2/props/chest.js?v=0b9ef254",
+        "../drift2/props/chime.js": "../drift2/props/chime.js?v=0b9ef254",
+        "../drift2/props/common.js": "../drift2/props/common.js?v=0b9ef254",
+        "../drift2/props/crop.js": "../drift2/props/crop.js?v=0b9ef254",
+        "../drift2/props/fence.js": "../drift2/props/fence.js?v=0b9ef254",
+        "../drift2/props/fishing.js": "../drift2/props/fishing.js?v=0b9ef254",
+        "../drift2/props/hookgun.js": "../drift2/props/hookgun.js?v=0b9ef254",
+        "../drift2/props/house.js": "../drift2/props/house.js?v=0b9ef254",
+        "../drift2/props/ice.js": "../drift2/props/ice.js?v=0b9ef254",
+        "../drift2/props/lamppost.js": "../drift2/props/lamppost.js?v=0b9ef254",
+        "../drift2/props/lantern.js": "../drift2/props/lantern.js?v=0b9ef254",
+        "../drift2/props/radio.js": "../drift2/props/radio.js?v=0b9ef254",
+        "../drift2/props/rug.js": "../drift2/props/rug.js?v=0b9ef254",
+        "../drift2/props/sapling.js": "../drift2/props/sapling.js?v=0b9ef254",
+        "../drift2/props/toolbox.js": "../drift2/props/toolbox.js?v=0b9ef254",
+        "../drift2/route.js": "../drift2/route.js?v=0b9ef254",
+        "../drift2/ruins.js": "../drift2/ruins.js?v=0b9ef254",
+        "../drift2/settlement.js": "../drift2/settlement.js?v=0b9ef254",
+        "../drift2/sky.js": "../drift2/sky.js?v=0b9ef254",
+        "../drift2/sound.js": "../drift2/sound.js?v=0b9ef254",
+        "../drift2/weather.js": "../drift2/weather.js?v=0b9ef254",
+        "./github.js": "./github.js?v=0b9ef254",
+        "./glb.js": "./glb.js?v=0b9ef254",
+        "./main.js": "./main.js?v=0b9ef254"
+      }
+    }
+  </script>
+  <script type="module" src="../check/check.js?v=0b9ef254"></script>
+</head>
+<body>
+  <main id="stage">
+    <div id="views">
+      <div id="scene">
+        <canvas id="view" tabindex="0" aria-label="3D 畫面。方向鍵轉動，加減鍵縮放。點模型的一個部位就能調它的材質。"></canvas>
+        <i id="line" hidden></i>
+        <span id="was" class="mark" hidden></span><span id="is" class="mark" hidden></span>
+      </div>
+    </div>
+    <div id="foot">
+      <p id="hint" role="status">載入中…</p>
+      <button id="game" type="button" role="switch" aria-checked="false" class="switch"><span>遊戲裡的光</span></button>
+      <button id="wire" type="button" role="switch" aria-checked="false" class="switch"><span>線框</span></button>
+      <button id="person" type="button" role="switch" aria-checked="false" class="switch"><span>1.8 公尺的人</span></button>
+      <button id="play" type="button" role="switch" aria-checked="false" class="switch" hidden><span>播放動作</span></button>
+    </div>
+  </main>
+
+  <aside id="panel" aria-label="模型和材質">
+    <div id="top">
+      <header>
+        <h1>Blender 模型</h1>
+        <a href="../">回草稿列表</a>
+      </header>
+      <div id="bar" class="row" hidden>
+        <button id="undo" type="button" title="Ctrl+Z">復原</button>
+        <button id="redo" type="button" title="Ctrl+Y">重做</button>
+        <button type="button" data-check="scene" hidden>場景檢測</button>
+      </div>
+      <div id="tabs" role="tablist" aria-label="分類" hidden>
+        <button id="tab-model" type="button" role="tab" aria-controls="page-model" aria-selected="true">模型</button>
+        <button id="tab-look" type="button" role="tab" aria-controls="page-look" aria-selected="false" tabindex="-1">材質</button>
+        <button id="tab-file" type="button" role="tab" aria-controls="page-file" aria-selected="false" tabindex="-1">帶走</button>
+      </div>
+    </div>
+
+    <form id="door" hidden>
+      <h2>貼上你的 GitHub 鑰匙</h2>
+      <p>模型放在私人倉庫，要用鑰匙才看得到。每個人用自己的，貼一次就好。</p>
+      <ol>
+        <li><a id="newKey" target="_blank" rel="noopener">到 GitHub 做一把鑰匙</a>，名稱、期限和唯讀權限會先填好。</li>
+        <li>Resource owner 選 <b>NOCY-studio</b>。</li>
+        <li>Repository access 選 <b>Only select repositories</b>，勾 <b>blender-models</b> 和 <b>Finish-models</b>。</li>
+        <li>Permissions 只留 <b>Contents：Read-only</b>。</li>
+        <li>按 Generate token，把 <code>github_pat_</code> 開頭的那一串貼在下面。</li>
+      </ol>
+      <label for="key">鑰匙</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+      <p id="keyError" role="alert" hidden></p>
+      <button id="enter" type="submit" class="main">打開模型</button>
+      <p class="note">鑰匙只存在這個瀏覽器，只會送給 GitHub。不要傳給別人；用公用電腦時，看完要清掉。</p>
+    </form>
+
+    <div id="page-model" class="page" role="tabpanel" aria-labelledby="tab-model" hidden>
+      <section>
+        <h2><label for="model">看哪一個</label></h2>
+        <select id="model"></select>
+      </section>
+      <section>
+        <h2><label for="against">和哪一個並排</label></h2>
+        <select id="against"></select>
+        <p class="note">兩邊用同一個比例，一起轉動。</p>
+      </section>
+      <section aria-labelledby="specTitle">
+        <h2 id="specTitle">規格</h2>
+        <table id="spec"></table>
+      </section>
+      <section aria-labelledby="eyeTitle">
+        <h2 id="eyeTitle">鏡頭</h2>
+        <div class="row">
+          <button id="whole" type="button">看整個模型</button>
+          <button id="near" type="button">靠近人</button>
+        </div>
+        <button id="stand" type="button" aria-pressed="false">讓人站到別的地方</button>
+      </section>
+      <section aria-labelledby="keyTitle">
+        <h2 id="keyTitle">鑰匙</h2>
+        <button id="forget" type="button">清掉這個瀏覽器裡的鑰匙</button>
+      </section>
+    </div>
+
+    <div id="page-look" class="page" role="tabpanel" aria-labelledby="tab-look" hidden>
+      <section>
+        <h2><label for="which">調哪一種材質</label></h2>
+        <select id="which"></select>
+        <p class="note">也可以直接點模型上的部位。</p>
+      </section>
+      <div id="knobs"></div>
+      <div class="row">
+        <button id="resetOne" type="button">還原這種材質</button>
+        <button id="resetAll" type="button">全部還原</button>
+      </div>
+      <p class="note">遊戲共用的木頭、岩石等材質，在<a href="../style/">材質設計</a>調。</p>
+    </div>
+
+    <div id="page-file" class="page" role="tabpanel" aria-labelledby="tab-file" hidden>
+      <section aria-labelledby="saveTitle">
+        <h2 id="saveTitle">存成新的模型</h2>
+        <button id="save" type="button" class="main">下載調過的 .glb</button>
+        <p class="note">倉庫裡的原檔不會變。形狀、貼圖和動畫都和原檔一樣，只有材質不同。</p>
+      </section>
+      <section aria-labelledby="doneTitle">
+        <h2 id="doneTitle">改了什麼</h2>
+        <p id="none" class="note">還沒有改動。</p>
+        <ul id="changes"></ul>
+        <button id="copy" type="button">複製改動</button>
+        <p class="note">Blender 原始檔也要照著改，不然下次重新匯出，顏色會變回去。把這份改動傳給做模型的人就好。</p>
+      </section>
+    </div>
+  </aside>
+  <script type="module" src="main.js?v=0b9ef254"></script>
+</body>
+</html>

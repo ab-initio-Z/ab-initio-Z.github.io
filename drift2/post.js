@@ -25,7 +25,7 @@ const DEPTH = /* glsl */ `
 const CONTACT = /* glsl */ `
   ${DEPTH}
   uniform vec2 uStep;
-  uniform float uContactPower; // 這幾個強度可以用風格編輯器調，平常的值在 drift/models/style.js
+  uniform float uContactPower; // 這幾個強度可以用材質設計調，平常的值在 drift/models/style.js
   varying vec2 vUv;
   const float FAR = 180.0;
   void main() {

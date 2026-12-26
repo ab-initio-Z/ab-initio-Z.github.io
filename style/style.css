@@ -1,4 +1,4 @@
-/* 版面和元件沿用星球設計的 planet.css，這裡只放風格編輯器多出來的部分 */
+/* 版面和元件沿用星球設計的 planet.css，這裡只放材質設計多出來的部分 */
 #stage { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 #scenes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
 #scenes button { width: auto; min-width: 4.5rem; padding: 4px 12px; }
@@ -54,3 +54,4 @@ code { font-family: var(--mono); overflow-wrap: anywhere; }
 #changes b { display: block; font-weight: 400; color: var(--soft); }
 body.over::after { content: "放開，當作參考圖"; position: fixed; inset: 12px; z-index: 9; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 12px; background: rgb(12 16 34 / 0.85); font-size: 1.5rem; pointer-events: none; }
 
+#tabs { grid-template-columns: 1fr 0.8fr 1.6fr 1fr; } /* 「現成風格」字比較多 */

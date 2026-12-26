@@ -1,4 +1,4 @@
-// 風格編輯器裡可以看的場景。東西都用遊戲裡同一支程式做，調出來的樣子才會和遊戲一樣
+// 材質設計裡可以看的場景。東西都用遊戲裡同一支程式做，調出來的樣子才會和遊戲一樣
 // 要多看一種，在 SCENES 加一筆。make 是產生器，做一點就 yield，頁面才不會卡住；回傳 { group, eye, at, focus?, more? }
 import * as THREE from "three";
 import { Build, PALETTE as P, randomFrom, roughen } from "../drift/models/kit.js";

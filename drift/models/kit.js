@@ -50,7 +50,7 @@ function withSea(material) {
         vec3 cleanColor = diffuseColor.rgb;
         surfaceLook(kind, vGrain.xyz, grainWidth, diffuseColor.rgb, kindRough, kindMetal);
         diffuseColor.rgb = mix(cleanColor, diffuseColor.rgb, surfaceDetail(kind)); // 乾淨的塊面，只留一點紋路
-        diffuseColor.rgb = toned(kind, diffuseColor.rgb); // 風格編輯器調的顏色和反光，見 style.js
+        diffuseColor.rgb = toned(kind, diffuseColor.rgb); // 材質設計調的顏色和反光，見 style.js
         polished(kind, kindRough, kindMetal);
         surfaceWet(vSea.y, diffuseColor.rgb, kindRough);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = kindRough;")

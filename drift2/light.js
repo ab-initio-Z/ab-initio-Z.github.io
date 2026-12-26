@@ -1,5 +1,5 @@
 // 遊戲的光。赤日是主光，四周的星光是底光，再從鏡頭這邊補一點，背光的面才看得出顏色
-// main.js、島嶼預覽和風格編輯器共用這一份。亮度和顏色可以用風格編輯器調，平常的顏色在 drift/models/style.js 的 LIGHTS
+// main.js、島嶼預覽和材質設計共用這一份。亮度和顏色可以用材質設計調，平常的顏色在 drift/models/style.js 的 LIGHTS
 import * as THREE from "three";
 import { applyStyle, clean, fromLink, lightOf, onStyle, setSteps } from "../drift/models/style.js";
 
@@ -26,7 +26,7 @@ export function createLight(renderer, scene) {
   return { sun, stars, fill, dim(to) { if (to !== k) { k = to; set(); } } };
 }
 
-// 套用風格：網址帶著 ?style= 就用它（從風格編輯器過來試玩），不然用 style.json。讀不到就維持平常的樣子
+// 套用風格：網址帶著 ?style= 就用它（從材質設計過來試玩），不然用 style.json。讀不到就維持平常的樣子
 // 等它好了再畫第一格，畫面才不會閃一下舊的樣子。網路太慢就先開始，晚一點到還是會套用
 export function loadStyle() {
   const trial = new URLSearchParams(location.search).get("style"), done = (trial === null ? gameStyle() : fromLink(trial)).then(applyStyle);

@@ -29,10 +29,10 @@ const GAP = 0.45; // 島和漂浮物之間留多寬
 export const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
 const SHINE = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(1.5) });
 SOLID.userData.shared = SHINE.userData.shared = true;
-SOLID.userData.look = "land"; // 在風格編輯器裡是哪一種材質
+SOLID.userData.look = "land"; // 在材質設計裡是哪一種材質
 SOLID.userData.toned = true; // 會跟著風格變，見 dry.js 的 dress
 onStyle(() => SHINE.color.setScalar(1.5 * lightOf("glow") / 100));
-// 平常是素面。風格編輯器把紋路或凹凸調高時，才長出岩石的紋路
+// 平常是素面。材質設計把紋路或凹凸調高時，才長出岩石的紋路
 SOLID.onBeforeCompile = (shader) => {
   Object.assign(shader.uniforms, surfaceUniforms);
   shader.vertexShader = shader.vertexShader

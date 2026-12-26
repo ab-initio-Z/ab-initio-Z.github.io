@@ -1,4 +1,4 @@
-// 風格編輯器：調材質、紋路和光，馬上看到在遊戲裡的樣子。畫面用遊戲同一套材質、光和後製
+// 材質設計：調材質、紋路和光，馬上看到在遊戲裡的樣子。畫面用遊戲同一套材質、光和後製
 // 數值的定義在 drift/models/style.js，場景在 scenes.js，現成的風格在 presets.js，參考圖在 photo.js
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -27,7 +27,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}
 const game = await gameStyle(); // 遊戲現在的樣子
 let values = clean(saved.values), memo = saved.memo ? clean(saved.memo) : null, look = [ALL, ...LOOKS].some((l) => l.id === saved.look) ? saved.look : "wood";
 if (pack(values) === (saved.base ?? "")) values = game; // 上次沒有改過，就跟著遊戲最新的樣子
-$("name").value = String(saved.name ?? "我的風格").slice(0, 40);
+$("name").value = String(saved.name ?? "我的材質").slice(0, 40);
 const past = [], future = [];
 function keep() {
   try { localStorage.setItem(SAVE, JSON.stringify({ values, memo, look, place, base: pack(game), name: $("name").value })); } catch { /* 記不了就算了 */ }
@@ -571,7 +571,7 @@ $("link").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(url); say("連結複製好了，貼給對方就行。"); } catch { say("瀏覽器不讓網頁複製，請改用「存成檔案」傳給對方。"); }
 });
 $("save").addEventListener("click", () => {
-  const url = URL.createObjectURL(new Blob([`${JSON.stringify({ name: $("name").value.trim() || "我的風格", values }, null, 2)}\n`], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify({ name: $("name").value.trim() || "我的材質", values }, null, 2)}\n`], { type: "application/json" }));
   make("a", { href: url, download: "style.json" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   say("存好了，檔名是 style.json。");
@@ -585,12 +585,12 @@ async function read(file) {
     change(to);
     keep();
     say(`讀好了「${$("name").value}」。`);
-  } catch { say("這不是風格編輯器存的檔案，目前的設計沒有動。"); }
+  } catch { say("這不是「材質設計」存的檔案，目前的設計沒有動。"); }
 }
 $("open").addEventListener("click", () => $("file").click());
 $("file").addEventListener("change", () => { if ($("file").files[0]) read($("file").files[0]); $("file").value = ""; });
 
-const TABS = ["style", "look", "light", "file"];
+const TABS = ["look", "light", "style", "file"];
 function tab(name, focus = false) {
   const was = $("page-" + name).hidden;
   for (const id of TABS) {

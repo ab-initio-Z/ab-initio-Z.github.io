@@ -91,13 +91,13 @@ node tools/version.mjs
 
 拉滑桿調整 `drift2/` 的數值，馬上畫出一位假設的玩家前 10 到 30 分鐘會遇到什麼，並檢查節奏（換不換得起樹苗、空檔會不會太長）。「用這些數值試玩」會打開帶著 `?tune=` 的遊戲，進度分開記。
 
-- 材質和光在「風格編輯器」調
+- 材質和光在「材質設計」調
 - 決定要用的數值後，按「複製改動」，照上面寫的檔案和欄位改
 - 要多調一個數值，在 `drift2/game/knobs.js` 的 `KNOBS` 加一筆
 - 「從這裡開始玩」直接跳到某個進度，例如第二座島靠岸前、只差一個符文。要多加一個，在 `drift2/game/starts.js` 的 `STARTS` 加一筆
 - 模擬的玩家在 `drift2/game/simulate.js`，用的是遊戲真正的規則；幾秒勾到一塊、在島上待多久是猜的
 
-## 風格編輯器（`style/`）
+## 材質設計（`style/`）
 
 校準材質和光。畫面用 `drift2/` 同一套模型、材質、光和後製，調出來就是遊戲裡的樣子。
 
@@ -109,10 +109,21 @@ node tools/version.mjs
 - 先不改遊戲、只想試玩：「帶走」分頁的「開新分頁試玩」，網址會帶著 `?style=`（壓縮過的，`z.` 開頭；沒壓縮的舊連結也能用）。`drift2/`、`islands/`、`props/` 都認得這個網址；「複製連結」是給對方接著調的
 - 照參考圖調：放一張圖、點圖吸顏色、選材質，按「調成這個顏色」。它會實際畫出來量，再修正色相、飽和和亮度，最後寫出色差（2 以下幾乎看不出差別）。圖只留在自己的瀏覽器
 - 每種材質能調什麼、範圍多大、平常的值：`drift/models/style.js` 的 `FIELDS`、`LOOKS`、`LIGHTS`。**平常的值就是遊戲最初的樣子，不要為了換風格改這裡**，改 `drift2/style.json`
+- 以前叫「風格編輯器」，網址和存下來的檔案都沒變。分頁順序是材質、光、現成風格、帶走
 - 現成的風格在 `style/presets.js`，加一筆就多一種。可以看的場景在 `style/scenes.js` 的 `SCENES`
 - 隕石和哥德遺跡的顏色畫在模型上，只能調顏色和反光，沒有紋路可以調
 - 會跟著變的程式：`drift/models/surface.js` 和 `kit.js`（共用材質）、`culture/material.js`（聚落）、`drift2/islands.js`（島嶼）、`drift2/leaves.js`（發光的樹）、`drift2/light.js`（光）、`drift2/post.js`（光暈、稜線、陰影）
 - 不會跟著變的：舊版 `drift/`、三個星球設計工具，以及少數自己有材質的小東西（鐵塊、玻璃缸、鯤、黑霧、全息影像、天空）
+
+## Blender 模型（`models/`）
+
+看私人倉庫 `Finish-models` 和 `blender-models` 裡的 `.glb`，調材質、和舊版並排，再存成新的 `.glb`。
+
+- **模型不放在這個公開的倉庫**。每個人在頁面上貼自己的 GitHub 鑰匙（只讀那兩個倉庫的 Contents），鑰匙只存在自己的瀏覽器。頁面上有做鑰匙的步驟
+- 推了新模型到 `main` 就會出現在清單裡，不用改網站。舊版直接從 git 歷史讀，也走 LFS；看過的檔案記在瀏覽器裡，不會每次重抓
+- 調材質只改 `.glb` 裡的顏色、粗糙、金屬感和發光，形狀、貼圖和動畫不動。`.blend` 要自己照著改，「帶走」分頁可以複製改動
+- `github.js`：鑰匙、清單、歷史和下載。`glb.js`：讀寫檔案裡的材質，改完執行 `node --test tools/test-models.mjs`。`main.js`：畫面和操作
+- 遊戲的光和天空用 `drift2/` 的 `light.js`、`sky.js`、`post.js`，人用 `drift/models/traveler.js`；版面沿用 `planet/planet.css` 和 `style/style.css`
 
 ## 道具預覽（`props/`）
 

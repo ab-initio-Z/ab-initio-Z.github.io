@@ -5,7 +5,7 @@ import { KIND } from "../drift/models/surface.js";
 
 const TAU = Math.PI * 2;
 export const LEAF = new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide });
-LEAF.userData.look = "tree"; // 在風格編輯器裡是哪一種材質
+LEAF.userData.look = "tree"; // 在材質設計裡是哪一種材質
 export const wind = { value: 0 }, leafGlow = { value: 0.42 };
 const eye = { value: new THREE.Vector3() }, man = { value: new THREE.Vector3() }, clear = { value: 0 };
 LEAF.onBeforeCompile = (shader) => {
